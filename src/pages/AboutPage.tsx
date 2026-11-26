@@ -51,15 +51,15 @@ export const AboutPage: React.FC = () => {
       {/* 1. HERO */}
       <section className="w-full bg-cream py-14 sm:py-20 border-b border-ink/5">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 text-center max-w-3xl">
-          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-marigold-light text-ink text-xs font-heading font-bold uppercase tracking-wider mb-4">
+          <span className="hero-copy inline-flex items-center gap-2 px-3 py-1 rounded-full bg-marigold-light text-ink text-xs font-heading font-bold uppercase tracking-wider mb-4">
             {t('about.badge')}
           </span>
 
-          <h1 className="font-heading font-extrabold text-3xl sm:text-4xl md:text-5xl text-ink uppercase tracking-tight leading-tight">
+          <h1 className="hero-copy hero-copy-2 font-heading font-extrabold text-3xl sm:text-4xl md:text-5xl text-ink uppercase tracking-tight leading-tight">
             {t('about.headline')}
           </h1>
 
-          <p className="mt-4 text-sm sm:text-base text-ink-60 font-body leading-relaxed max-w-2xl mx-auto">
+          <p className="hero-copy hero-copy-3 mt-4 text-sm sm:text-base text-ink-60 font-body leading-relaxed max-w-2xl mx-auto">
             {t('about.intro')}
           </p>
         </div>

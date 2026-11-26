@@ -30,20 +30,20 @@ export const ImpactPage: React.FC = () => {
       <section className="w-full bg-[#FAF7F0] py-14 sm:py-20 md:py-24 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="max-w-3xl mx-auto text-center">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-leaf-light text-leaf text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-leaf/20">
+            <span className="hero-copy inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-leaf-light text-leaf text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-leaf/20">
               <span className="w-2 h-2 rounded-full bg-leaf animate-pulse" />
               {t('impact.badge')}
             </span>
 
-            <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-6xl text-ink uppercase tracking-tight leading-[1.1]">
+            <h1 className="hero-copy hero-copy-2 font-heading font-black text-3xl sm:text-5xl lg:text-6xl text-ink uppercase tracking-tight leading-[1.1]">
               {t('impact.headline')}
             </h1>
 
-            <p className="mt-4 text-base sm:text-xl text-leaf font-heading font-bold">
+            <p className="hero-copy hero-copy-3 mt-4 text-base sm:text-xl text-leaf font-heading font-bold">
               {t('impact.sub')}
             </p>
 
-            <p className="mt-3 text-xs sm:text-sm text-ink-60 font-body max-w-2xl mx-auto leading-relaxed">
+            <p className="hero-copy hero-copy-4 mt-3 text-xs sm:text-sm text-ink-60 font-body max-w-2xl mx-auto leading-relaxed">
               {t('impact.desc')}
             </p>
           </div>

@@ -194,7 +194,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             <div>
               {/* Product Name + Share Button (Amazon style) */}
               <div className="flex items-start justify-between gap-4">
-                <h1 className="font-heading font-black text-2xl sm:text-3xl text-ink leading-tight">
+                <h1 className="hero-copy font-heading font-black text-2xl sm:text-3xl text-ink leading-tight">
                   {baseProduct.name}
                 </h1>
 
@@ -251,13 +251,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
               )}
 
               {/* Short Description */}
-              <p className="mt-5 text-xs sm:text-sm text-ink-60 font-body leading-relaxed">
+              <p className="hero-copy hero-copy-2 mt-5 text-xs sm:text-sm text-ink-60 font-body leading-relaxed">
                 {t(`product.desc.${baseProduct.id}`)}
               </p>
             </div>
 
             {/* Price Row directly above large BUY NOW button */}
-            <div className="mt-8 pt-6 border-t border-ink/10">
+            <div className="hero-copy hero-copy-3 mt-8 pt-6 border-t border-ink/10">
               {typeof baseProduct.rating === 'number' && (
                 <div className="mb-3">
                   <StarRating rating={baseProduct.rating} />

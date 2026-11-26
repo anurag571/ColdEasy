@@ -253,25 +253,25 @@ export const SciencePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             {/* Left Column: Headlines & Action Buttons */}
             <div className="lg:col-span-7 flex flex-col items-start text-left">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-white/10">
+              <span className="hero-copy inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-white/10">
                 {t('science.badge')}
               </span>
 
-              <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-[58px] text-[#EDE8DE] leading-[1.1] tracking-tight">
+              <h1 className="hero-copy hero-copy-2 font-heading font-black text-3xl sm:text-5xl lg:text-[58px] text-[#EDE8DE] leading-[1.1] tracking-tight">
                 {t('science.title_before')}
                 <span className="text-sky">{t('science.title_accent')}</span>
                 {t('science.title_after')}
               </h1>
 
-              <p className="mt-4 text-base sm:text-xl text-[#EDE8DE]/90 font-heading font-bold">
+              <p className="hero-copy hero-copy-3 mt-4 text-base sm:text-xl text-[#EDE8DE]/90 font-heading font-bold">
                 {t('science.sub')}
               </p>
 
-              <p className="mt-3 text-xs sm:text-sm text-[#EDE8DE]/70 font-body max-w-xl leading-relaxed">
+              <p className="hero-copy hero-copy-3 mt-3 text-xs sm:text-sm text-[#EDE8DE]/70 font-body max-w-xl leading-relaxed">
                 {t('science.body')}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="hero-copy hero-copy-4 mt-8 flex flex-wrap items-center gap-4">
                 <a
                   href="#/products/coldeasy-box"
                   className="py-3.5 px-8 rounded-full bg-leaf text-white font-heading font-extrabold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-md flex items-center gap-2 active:scale-95 cursor-pointer"
@@ -635,7 +635,7 @@ export const SciencePage: React.FC = () => {
           ========================================================================= */}
       <section className="w-full bg-white py-16 sm:py-24 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="copy-reveal text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-heading font-bold uppercase tracking-wider text-chilli">
               {t('sci.lose_kicker')}
             </span>
@@ -647,7 +647,7 @@ export const SciencePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <div className="copy-reveal copy-reveal-2 mx-auto grid max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <EnvironmentDiagram
               src="/assets/science/high-temperature.webp"
               title={t('sci.hot')}
