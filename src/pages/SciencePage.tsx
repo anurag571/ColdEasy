@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Thermometer, Droplets, ShoppingBag, Info, RotateCcw, Activity } from 'lucide-react';
 import { SeecAnimationPlayer } from '../components/SeecAnimationPlayer';
 import { OptimizedImage } from '../components/OptimizedImage';
-import { ImageComparison } from '../components/ImageComparison';
 import { WaveDivider } from '../components/WaveDivider';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -53,32 +52,7 @@ const CROP_DAYS: Partial<Record<CropName, Partial<Record<number, Partial<Record<
   },
 };
 
-type PreviewReadout = {
-  freshness: string;
-  marketability: string;
-  weightLoss: string;
-  ph: string;
-  firmness: number;
-};
-
-// TODO(client): replace these preview figures with laboratory values.
-// Ambient day 8 marketability stays the client's ~13%. The other numbers only
-// let the cards move with the day slider until real results are added.
-const PREVIEW_READOUT: Record<StorageSide, Record<number, PreviewReadout>> = {
-  ambient: {
-    1: { freshness: '98%', marketability: '97%', weightLoss: '0.6%', ph: '4.5', firmness: 8 },
-    3: { freshness: '74%', marketability: '68%', weightLoss: '3.2%', ph: '4.4', firmness: 34 },
-    5: { freshness: '46%', marketability: '38%', weightLoss: '6.8%', ph: '4.2', firmness: 58 },
-    7: { freshness: '28%', marketability: '21%', weightLoss: '9.4%', ph: '4.0', firmness: 72 },
-    8: { freshness: '18%', marketability: '~13%', weightLoss: '11%', ph: '3.9', firmness: 78 },
-  },
-  box: {
-    1: { freshness: '98%', marketability: '97%', weightLoss: '0.6%', ph: '4.5', firmness: 8 },
-    3: { freshness: '94%', marketability: '93%', weightLoss: '1.1%', ph: '4.5', firmness: 12 },
-    5: { freshness: '90%', marketability: '88%', weightLoss: '1.6%', ph: '4.4', firmness: 16 },
-    8: { freshness: '86%', marketability: '84%', weightLoss: '2.1%', ph: '4.4', firmness: 20 },
-  },
-};
+const BOARD_DAYS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 function daysFor(crop: CropName, side: StorageSide) {
   const frames = CROP_DAYS[crop];
@@ -150,8 +124,7 @@ export const SciencePage: React.FC = () => {
   const { language, t } = useLanguage();
   const [selectedCrop, setSelectedCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
   const [isColdEasyView, setIsColdEasyView] = useState(false);
-  const [cropDay, setCropDay] = useState(1);
-  const [comparePos, setComparePos] = useState(50);
+  const [cropDay, setCropDay] = useState(8);
   const [selectedLabCrop, setSelectedLabCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
 
   // Tomato decay time-lapse. Loops while the hero is on screen.
@@ -221,24 +194,23 @@ export const SciencePage: React.FC = () => {
   }, []);
 
   const storageSide: StorageSide = isColdEasyView ? 'box' : 'ambient';
+  const boardDay = BOARD_DAYS.includes(cropDay) ? cropDay : 8;
   const seriesDays = daysFor(selectedCrop, storageSide);
-  const activeDay =
-    seriesDays.find((day) => day === cropDay) ??
+  const imageDay =
+    seriesDays.find((day) => day === boardDay) ??
     seriesDays.reduce(
-      (nearest, day) => (Math.abs(day - cropDay) < Math.abs(nearest - cropDay) ? day : nearest),
+      (nearest, day) => (Math.abs(day - boardDay) < Math.abs(nearest - boardDay) ? day : nearest),
       seriesDays[0] ?? 1,
     );
-  const seriesSrc = CROP_DAYS[selectedCrop]?.[activeDay]?.[storageSide];
-  const ambientFrame = CROP_DAYS[selectedCrop]?.[activeDay]?.ambient;
-  const boxFrame = CROP_DAYS[selectedCrop]?.[activeDay]?.box;
-  const canCompare = Boolean(ambientFrame && boxFrame && ambientFrame !== boxFrame);
-  const hasDaySeries = seriesDays.length > 0;
-  const dayLabel = t('sci.day_n', { day: activeDay });
-  const freshLook = hasDaySeries ? activeDay === 1 || isColdEasyView : isColdEasyView;
-  const showSkinChip = !hasDaySeries || !freshLook || !(isColdEasyView && activeDay === 8);
-  const readout = PREVIEW_READOUT[storageSide][activeDay] ?? PREVIEW_READOUT[storageSide][1];
-  const marketability =
-    storageSide === 'ambient' && activeDay === 8 ? t('sci.ambient_market') : readout.marketability;
+  const seriesSrc = CROP_DAYS[selectedCrop]?.[imageDay]?.[storageSide];
+  const dayLabel = t('sci.day_n', { day: boardDay });
+  const freshLook = isColdEasyView || boardDay <= 2;
+  const firmnessLabel = freshLook
+    ? t('sci.holding')
+    : boardDay >= 7
+      ? t('sci.overripe')
+      : t('sci.softening');
+  const showMarketFigure = !isColdEasyView && boardDay === 8;
 
   return (
     <div className="w-full bg-cream text-ink">
@@ -386,12 +358,10 @@ export const SciencePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Crop freshness: one board, toggled between ambient storage and ColdEasy Box.
-          Figures are the tomato board in the client crop-freshness note. The same
-          board is shown for banana and mango; blanks stay "Data to be added". */}
+      {/* Crop freshness board. Layout follows the client dashboard; copy stays in the locale files. */}
       <section className="relative w-full bg-cream py-16 sm:py-24">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <div className="rounded-[32px] bg-[#F7F3EA] p-5 sm:p-8">
+          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="font-heading text-sm font-bold uppercase tracking-[0.16em] text-leaf">
                 {t('sci.fresh_kicker')}
@@ -400,251 +370,236 @@ export const SciencePage: React.FC = () => {
                 {isColdEasyView ? t('sci.fresh_box_sub') : t('sci.fresh_ambient_sub')}
               </p>
             </div>
+            <div
+              className="inline-flex w-fit flex-nowrap items-center gap-1 rounded-full bg-[#E6E0D4] p-1"
+              role="group"
+              aria-label={t('sci.fresh_kicker')}
+            >
+              {(['Banana', 'Tomato', 'Mango'] as const).map((crop) => (
+                <button
+                  key={crop}
+                  type="button"
+                  onClick={() => setSelectedCrop(crop)}
+                  aria-pressed={selectedCrop === crop}
+                  className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-3 font-heading text-[11px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf ${
+                    selectedCrop === crop ? 'bg-[#F7F4EC] text-ink shadow-sm' : 'text-[#5E554E] hover:text-ink'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      crop === 'Banana' ? 'bg-marigold' : crop === 'Tomato' ? 'bg-chilli' : 'bg-[#E07A1F]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {t(CROP_KEYS[crop])}
+                </button>
+              ))}
+            </div>
+          </div>
 
-            <div className="crop-board mt-6 overflow-hidden rounded-[28px] p-5 text-white sm:p-8">
-              <div className="grid items-center gap-8 lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                  <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2">
-                    <div className="inline-flex max-w-full flex-nowrap items-center justify-center gap-0.5 rounded-full bg-[#F7F4EC] p-1 shadow-sm">
-                      {(['Banana', 'Tomato', 'Mango'] as const).map((crop) => (
-                        <button
-                          key={crop}
-                          type="button"
-                          onClick={() => setSelectedCrop(crop)}
-                          className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2.5 font-heading text-[10px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#102616] sm:px-3 sm:text-[11px] sm:tracking-wider ${
-                            selectedCrop === crop ? 'bg-[#487537] text-white' : 'text-[#5E554E] hover:text-[#251A10]'
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              crop === 'Banana' ? 'bg-marigold' : crop === 'Tomato' ? 'bg-chilli' : 'bg-[#E07A1F]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          {t(CROP_KEYS[crop])}
-                        </button>
-                      ))}
-                    </div>
-                    <div
-                      className="inline-flex max-w-full flex-nowrap items-center justify-center gap-0.5 rounded-full bg-[#F7F4EC] p-1 shadow-sm"
-                      role="group"
-                      aria-label={t('sci.fresh_kicker')}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsColdEasyView(false);
-                          setComparePos(10);
-                        }}
-                        aria-pressed={!isColdEasyView}
-                        className={`min-h-11 cursor-pointer rounded-full px-2.5 font-heading text-[10px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#102616] sm:px-3 sm:text-[11px] sm:tracking-wider ${
-                          isColdEasyView ? 'text-[#5E554E] hover:text-[#251A10]' : 'bg-[#251A10] text-white'
-                        }`}
-                      >
-                        {t('sci.ambient_storage')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsColdEasyView(true);
-                          setComparePos(90);
-                        }}
-                        aria-pressed={isColdEasyView}
-                        className={`min-h-11 cursor-pointer rounded-full px-2.5 font-heading text-[10px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#102616] sm:px-3 sm:text-[11px] sm:tracking-wider ${
-                          isColdEasyView ? 'bg-[#487537] text-white' : 'text-[#5E554E] hover:text-[#251A10]'
-                        }`}
-                      >
-                        {t('sci.in_box')}
-                      </button>
-                    </div>
-                  </div>
-                  <h3 className="mt-6 text-center font-heading text-3xl font-bold sm:text-4xl">
-                    {t(CROP_KEYS[selectedCrop])}
-                  </h3>
-                  <p className="mt-1 text-center font-body text-sm text-white/75">
-                    {isColdEasyView ? t('sci.in_box') : t('sci.ambient_storage')}
-                  </p>
+          <div className="crop-board overflow-hidden rounded-[28px] p-5 text-white sm:p-7 lg:p-8">
+            <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+              <div className="lg:col-span-7">
+                <h3 className="font-heading text-4xl font-black tracking-tight sm:text-5xl">
+                  {t(CROP_KEYS[selectedCrop])}
+                </h3>
+                <p className="mt-1 font-body text-base text-white/80">
+                  {isColdEasyView ? t('sci.in_box') : t('sci.ambient_storage')}
+                </p>
+                <span className="mt-4 inline-flex rounded-full bg-black/40 px-3 py-1 font-heading text-[11px] font-bold uppercase tracking-wider text-white">
+                  {dayLabel}
+                </span>
 
-                  <div className={`relative mx-auto mt-6 flex w-full max-w-md items-center justify-center ${canCompare ? '' : 'h-72'}`}>
-                    {canCompare && ambientFrame && boxFrame ? (
-                      <ImageComparison
-                        beforeSrc={ambientFrame}
-                        afterSrc={boxFrame}
-                        beforeLabel={t('sci.ambient_storage')}
-                        afterLabel={t('sci.in_box')}
+                <div className="relative mx-auto mt-2 h-72 w-full max-w-lg sm:h-80">
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/30 sm:h-64 sm:w-64"
+                    aria-hidden="true"
+                  />
+                  {seriesSrc ? (
+                    <div className="absolute left-1/2 top-1/2 flex h-44 w-44 -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full sm:h-52 sm:w-52">
+                      <OptimizedImage
+                        src={seriesSrc}
                         alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${dayLabel}`}
-                        badge={t('sci.illustrative_badge')}
-                        position={comparePos}
+                        className={`h-full w-full ${selectedCrop === 'Tomato' ? 'object-cover' : 'object-contain'}`}
                       />
-                    ) : (
-                      <>
-                        <div className="pointer-events-none absolute h-64 w-64 rounded-full border border-white/15" aria-hidden="true" />
-                        {seriesSrc ? (
-                          <div className="flex h-56 w-56 items-center justify-center overflow-hidden rounded-full bg-black/40 shadow-lg sm:h-64 sm:w-64">
-                            <OptimizedImage
-                              src={seriesSrc}
-                              alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${dayLabel}`}
-                              className={`h-full w-full ${selectedCrop === 'Tomato' ? 'object-cover' : 'object-contain'}`}
-                            />
-                          </div>
-                        ) : (
-                          <CropPortrait
-                            crop={selectedCrop}
-                            fresh={isColdEasyView}
-                            alt={t(isColdEasyView ? 'sci.photo_fresh' : 'sci.photo_ambient', {
-                              crop: t(CROP_KEYS[selectedCrop]),
-                            })}
-                          />
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {hasDaySeries && (
-                    <div className="mx-auto mt-4 w-full max-w-md">
-                      <div className="mb-1 flex items-center justify-between font-heading text-[11px] font-bold uppercase tracking-wider text-white/80">
-                        <span>{t('sci.drag_days')}</span>
-                        <span>{dayLabel}</span>
-                      </div>
-                      <div className="relative">
-                        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/25" aria-hidden="true">
-                          <div
-                            className="h-full rounded-full bg-white"
-                            style={{ width: `${(seriesDays.indexOf(activeDay) / (seriesDays.length - 1)) * 100}%` }}
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          className="crop-day-range relative z-10"
-                          min={0}
-                          max={seriesDays.length - 1}
-                          step={1}
-                          value={seriesDays.indexOf(activeDay)}
-                          aria-label={t('sci.drag_days')}
-                          aria-valuetext={dayLabel}
-                          onChange={(event) => setCropDay(seriesDays[Number(event.target.value)])}
-                        />
-                      </div>
-                      <div className="mt-1 flex justify-between">
-                        {seriesDays.map((day) => (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => setCropDay(day)}
-                            className={`cursor-pointer font-heading text-[11px] font-bold ${
-                              day === activeDay ? 'text-white' : 'text-white/55 hover:text-white'
-                            }`}
-                            aria-pressed={day === activeDay}
-                          >
-                            {t('sci.day_n', { day })}
-                          </button>
-                        ))}
-                      </div>
+                    </div>
+                  ) : (
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                      <CropPortrait
+                        crop={selectedCrop}
+                        fresh={isColdEasyView}
+                        alt={t(isColdEasyView ? 'sci.photo_fresh' : 'sci.photo_ambient', {
+                          crop: t(CROP_KEYS[selectedCrop]),
+                        })}
+                      />
                     </div>
                   )}
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-black/25 px-3 py-1 font-heading text-[11px] font-bold text-white">
-                      {freshLook ? t('sci.index_high') : t('sci.index_low')}
-                    </span>
-                    <span className="rounded-full bg-black/25 px-3 py-1 font-heading text-[11px] font-bold text-white">
-                      {freshLook ? t('sci.firm_high') : t('sci.firm_low')}
-                    </span>
-                    {showSkinChip && (
-                      <span className="rounded-full bg-black/25 px-3 py-1 font-heading text-[11px] font-bold text-white">
-                        {freshLook ? t('sci.gloss_note') : t('sci.spoil_note')}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-4 font-body text-sm text-white/85">
-                    {isColdEasyView ? (
-                      <>
-                        {t('sci.box_cool')}
-                        <span className="mt-1 block text-white/70">{t('sci.zero_power')}</span>
-                      </>
-                    ) : (
-                      t('sci.room_heat')
-                    )}
-                  </p>
+                  <span className="absolute left-0 top-1/2 hidden max-w-[9.5rem] -translate-y-1/2 rounded-lg bg-black/55 px-2.5 py-1.5 text-left font-heading text-[11px] font-semibold leading-tight sm:block">
+                    {freshLook ? t('sci.index_high') : t('sci.index_low')}
+                  </span>
+                  <span className="absolute right-0 top-[18%] hidden max-w-[8.5rem] rounded-lg bg-black/55 px-2.5 py-1.5 text-left font-heading text-[11px] font-semibold leading-tight sm:block">
+                    {freshLook ? t('sci.firm_high') : t('sci.firm_low')}
+                  </span>
+                  <span className="absolute bottom-[14%] right-0 hidden max-w-[8.5rem] rounded-lg bg-black/55 px-2.5 py-1.5 text-left font-heading text-[11px] font-semibold leading-tight sm:block">
+                    {freshLook ? t('sci.gloss_note') : t('sci.spoil_note')}
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 lg:col-span-5">
-                  <div className="rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
+                <div className="mt-1 flex flex-wrap gap-2 sm:hidden">
+                  <span className="rounded-lg bg-black/45 px-2.5 py-1 font-heading text-[11px] font-semibold">
+                    {freshLook ? t('sci.index_high') : t('sci.index_low')}
+                  </span>
+                  <span className="rounded-lg bg-black/45 px-2.5 py-1 font-heading text-[11px] font-semibold">
+                    {freshLook ? t('sci.firm_high') : t('sci.firm_low')}
+                  </span>
+                  <span className="rounded-lg bg-black/45 px-2.5 py-1 font-heading text-[11px] font-semibold">
+                    {freshLook ? t('sci.gloss_note') : t('sci.spoil_note')}
+                  </span>
+                </div>
+
+                <p className="mt-4 font-body text-sm text-white/90">
+                  <span
+                    className={`mr-2 inline-block h-2 w-2 rounded-full ${isColdEasyView ? 'bg-sky' : 'bg-chilli'}`}
+                    aria-hidden="true"
+                  />
+                  {isColdEasyView ? t('sci.box_cool') : t('sci.room_heat')}
+                  {isColdEasyView && (
+                    <span className="mt-1 block pl-4 text-white/70">{t('sci.zero_power')}</span>
+                  )}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 lg:col-span-5">
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
+                  <div>
                     <span className="block font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
                       {t('sci.freshness')}
                     </span>
-                    <div className="mt-1 font-heading text-3xl font-semibold leading-none">
-                      {readout.freshness}
-                    </div>
-                    <span className="mt-1 block font-body text-[10px] text-[#8A8176]">{t('sci.fresh_score')}</span>
+                    <span className="mt-1 block max-w-[9rem] font-body text-[11px] leading-snug text-[#8A8176]">
+                      {t('sci.days_watch')}
+                    </span>
                   </div>
+                  <div className="text-right font-heading leading-none">
+                    <span className="text-4xl font-semibold">{boardDay}</span>
+                    <span className="ml-1 text-xl font-semibold">{t('sci.days')}</span>
+                  </div>
+                </div>
 
-                  <div className="rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
+                  <div>
                     <span className="block font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
                       {t('sci.marketability')}
                     </span>
-                    <div
-                      className={`mt-1 font-heading text-3xl font-semibold leading-none ${
-                        storageSide === 'ambient' && activeDay > 1 ? 'text-chilli' : ''
-                      }`}
-                    >
-                      {marketability}
-                    </div>
-                    <span className="mt-1 block font-body text-[10px] text-[#8A8176]">{t('sci.saleable')}</span>
+                    <span className="mt-1 block max-w-[10rem] font-body text-[11px] leading-snug text-[#8A8176]">
+                      {t('sci.saleable')}
+                    </span>
                   </div>
+                  <div className="flex flex-col items-center">
+                    <span
+                      className="grid h-11 w-11 place-items-center rounded-full"
+                      style={{
+                        background: showMarketFigure
+                          ? 'conic-gradient(#EC2727 0 13%, #E4DDD2 13% 100%)'
+                          : '#E4DDD2',
+                      }}
+                      aria-hidden="true"
+                    >
+                      <span className="h-8 w-8 rounded-full bg-[#F7F4EC]" />
+                    </span>
+                    <span className={`mt-1 font-heading text-xs font-bold ${showMarketFigure ? 'text-chilli' : 'text-[#8A8176]'}`}>
+                      {showMarketFigure ? t('sci.ambient_market') : t('sci.data')}
+                    </span>
+                  </div>
+                </div>
 
+                <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
                     <span className="block font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
                       {t('sci.weight')}
                     </span>
-                    <div className="mt-1 font-heading text-3xl font-semibold leading-none">{readout.weightLoss}</div>
-                    <span className="mt-1 block font-body text-[10px] text-[#8A8176]">{t('sci.weight_since')}</span>
+                    <span className="mt-2 block font-heading text-lg leading-none text-[#C4BBB0]" aria-hidden="true">—</span>
+                    <span className="mt-1 block font-body text-[11px] text-[#8A8176]">{t('sci.data')}</span>
                   </div>
-
                   <div className="rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
                     <span className="block font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
                       {t('sci.ph')}
                     </span>
-                    <div className="mt-1 font-heading text-3xl font-semibold leading-none">{readout.ph}</div>
-                    <span className="mt-1 block font-body text-[10px] text-[#8A8176]">{t('sci.ph_note')}</span>
+                    <span className="mt-2 block font-heading text-lg leading-none text-[#C4BBB0]" aria-hidden="true">—</span>
+                    <span className="mt-1 block font-body text-[11px] text-[#8A8176]">{t('sci.data')}</span>
                   </div>
+                </div>
 
-                  <div className="col-span-2 rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
-                        {t('sci.firmness')}
-                      </span>
-                      <span
-                        className={`font-heading text-sm font-semibold ${
-                          freshLook ? 'text-leaf' : 'text-chilli'
-                        }`}
-                      >
-                        {freshLook ? t('sci.holding') : t('sci.declining')}
-                      </span>
+                <div className="rounded-2xl bg-[#F7F4EC] px-4 py-3 text-[#251A10]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-heading text-[10px] font-bold uppercase tracking-wider text-[#7A7268]">
+                      {t('sci.firmness')}
+                    </span>
+                    <span className={`font-heading text-sm font-semibold ${freshLook ? 'text-leaf' : boardDay >= 7 ? 'text-chilli' : 'text-[#C47A12]'}`}>
+                      {firmnessLabel}
+                    </span>
+                  </div>
+                  <div className="relative mt-3 h-7">
+                    <div className="pointer-events-none absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-leaf via-marigold to-chilli" />
+                    <input
+                      type="range"
+                      className="firmness-range absolute inset-0"
+                      min={1}
+                      max={8}
+                      step={1}
+                      value={boardDay}
+                      aria-label={t('sci.drag_days')}
+                      aria-valuetext={dayLabel}
+                      onChange={(event) => setCropDay(Number(event.target.value))}
+                    />
+                  </div>
+                  <div className="mt-2 flex justify-between font-body text-[10px] text-[#8A8176]">
+                    <span>{t('sci.firm')}</span>
+                    <span>{t('sci.softening')}</span>
+                    <span>{t('sci.overripe')}</span>
+                  </div>
+                  <div className="relative mt-2 h-7">
+                    <div className="pointer-events-none flex h-full items-center justify-between px-2">
+                      {BOARD_DAYS.map((day) => (
+                        <span
+                          key={day}
+                          className={`font-heading text-[10px] font-bold ${
+                            day === boardDay ? 'text-ink' : 'text-[#8A8176]'
+                          }`}
+                        >
+                          {day}
+                        </span>
+                      ))}
                     </div>
-                    <div className="relative mt-3 h-1.5 rounded-full bg-gradient-to-r from-leaf via-marigold to-chilli">
-                      <span
-                        className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 border-white bg-[#251A10] shadow"
-                        style={{ left: `${readout.firmness}%` }}
-                      />
-                    </div>
-                    <div className="mt-2 flex justify-between font-body text-[10px] text-[#8A8176]">
-                      <span>{t('sci.firm')}</span>
-                      <span>{t('sci.softening')}</span>
-                      <span>{t('sci.overripe')}</span>
-                    </div>
-                    {!freshLook && (
-                      <span className="mt-1 block font-body text-[10px] text-[#8A8176]">{t('sci.turgor')}</span>
-                    )}
+                    <input
+                      type="range"
+                      className="firmness-range absolute inset-0"
+                      min={1}
+                      max={8}
+                      step={1}
+                      value={boardDay}
+                      aria-label={t('sci.drag_days')}
+                      aria-valuetext={dayLabel}
+                      onChange={(event) => setCropDay(Number(event.target.value))}
+                    />
                   </div>
                 </div>
               </div>
             </div>
+          </div>
 
-            <p className="mt-5 max-w-md font-body text-xs text-[#8A8176]">
+          <div className="mt-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <p className="max-w-md font-body text-xs text-[#8A8176]">
               {t('sci.figures_note')} {t('sci.photo_credit')}
             </p>
+            <button
+              type="button"
+              onClick={() => setIsColdEasyView((current) => !current)}
+              className="cursor-pointer rounded-full bg-leaf px-5 py-3 font-heading text-xs font-bold uppercase tracking-wider text-white hover:bg-leaf/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2"
+            >
+              {isColdEasyView
+                ? t('sci.view_ambient', { crop: t(CROP_KEYS[selectedCrop]) })
+                : t('sci.view_box', { crop: t(CROP_KEYS[selectedCrop]) })}
+            </button>
           </div>
         </div>
         <WaveDivider

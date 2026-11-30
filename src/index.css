@@ -739,6 +739,51 @@ html.dark .shadow-2xl {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+.firmness-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: grab;
+}
+
+.firmness-range:active {
+  cursor: grabbing;
+}
+
+.firmness-range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: transparent;
+}
+
+.firmness-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 2px solid #487537;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(37, 26, 16, 0.28);
+}
+
+.firmness-range::-moz-range-track {
+  height: 6px;
+  background: transparent;
+  border: 0;
+}
+
+.firmness-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #487537;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(37, 26, 16, 0.28);
+}
+
 .animate-science-pulse {
   animation: scienceDataPulse 3.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
