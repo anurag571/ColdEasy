@@ -233,8 +233,7 @@ export const SciencePage: React.FC = () => {
   const boxFrame = CROP_DAYS[selectedCrop]?.[activeDay]?.box;
   const canCompare = Boolean(ambientFrame && boxFrame && ambientFrame !== boxFrame);
   const hasDaySeries = seriesDays.length > 0;
-  const stageNumber = Math.max(1, seriesDays.indexOf(activeDay) + 1);
-  const stageLabel = t('sci.stage_n', { n: stageNumber });
+  const dayLabel = t('sci.day_n', { day: activeDay });
   const freshLook = hasDaySeries ? activeDay === 1 || isColdEasyView : isColdEasyView;
   const showSkinChip = !hasDaySeries || !freshLook || !(isColdEasyView && activeDay === 8);
   const readout = PREVIEW_READOUT[storageSide][activeDay] ?? PREVIEW_READOUT[storageSide][1];
@@ -473,7 +472,7 @@ export const SciencePage: React.FC = () => {
                         afterSrc={boxFrame}
                         beforeLabel={t('sci.ambient_storage')}
                         afterLabel={t('sci.in_box')}
-                        alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${stageLabel}`}
+                        alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${dayLabel}`}
                         badge={t('sci.illustrative_badge')}
                         position={comparePos}
                       />
@@ -484,7 +483,7 @@ export const SciencePage: React.FC = () => {
                           <div className="flex h-56 w-56 items-center justify-center overflow-hidden rounded-full bg-black/40 shadow-lg sm:h-64 sm:w-64">
                             <OptimizedImage
                               src={seriesSrc}
-                              alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${stageLabel}`}
+                              alt={`${t(isColdEasyView ? 'sci.in_box' : 'sci.ambient_storage')}, ${dayLabel}`}
                               className={`h-full w-full ${selectedCrop === 'Tomato' ? 'object-cover' : 'object-contain'}`}
                             />
                           </div>
@@ -504,8 +503,8 @@ export const SciencePage: React.FC = () => {
                   {hasDaySeries && (
                     <div className="mx-auto mt-4 w-full max-w-md">
                       <div className="mb-1 flex items-center justify-between font-heading text-[11px] font-bold uppercase tracking-wider text-white/80">
-                        <span>{t('sci.drag_stages')}</span>
-                        <span>{stageLabel}</span>
+                        <span>{t('sci.drag_days')}</span>
+                        <span>{dayLabel}</span>
                       </div>
                       <div className="relative">
                         <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/25" aria-hidden="true">
@@ -521,8 +520,8 @@ export const SciencePage: React.FC = () => {
                           max={seriesDays.length - 1}
                           step={1}
                           value={seriesDays.indexOf(activeDay)}
-                          aria-label={t('sci.drag_stages')}
-                          aria-valuetext={stageLabel}
+                          aria-label={t('sci.drag_days')}
+                          aria-valuetext={dayLabel}
                           onChange={(event) => setCropDay(seriesDays[Number(event.target.value)])}
                         />
                       </div>
@@ -537,7 +536,7 @@ export const SciencePage: React.FC = () => {
                             }`}
                             aria-pressed={day === activeDay}
                           >
-                            {t('sci.stage_n', { n: seriesDays.indexOf(day) + 1 })}
+                            {t('sci.day_n', { day })}
                           </button>
                         ))}
                       </div>

@@ -20,10 +20,10 @@ export const TestimonialsSection: React.FC = () => {
             <span className="h-full flex-1 bg-chilli" />
             <span className="h-full flex-1 bg-leaf" />
           </div>
-          <h2 className="font-heading text-2xl font-extrabold uppercase tracking-wider text-ink sm:text-3xl md:text-4xl">
+          <h2 className="copy-reveal font-heading text-2xl font-extrabold uppercase tracking-wider text-ink sm:text-3xl md:text-4xl">
             {t('testimonials.title')}
           </h2>
-          <p className="mx-auto mt-3 max-w-xl font-body text-base text-ink-60 md:text-lg">
+          <p className="copy-reveal copy-reveal-2 mx-auto mt-3 max-w-xl font-body text-base text-ink-60 md:text-lg">
             {t('testimonials.subtitle')}
           </p>
         </header>
