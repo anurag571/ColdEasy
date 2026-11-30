@@ -376,6 +376,7 @@
   "sci.resp": "Respiration",
   "sci.ripe": "Ripening",
   "sci.decay": "Deterioration",
+  "sci.dry_kicker": "What dryness does",
   "sci.dry": "Low Humidity",
   "sci.dry_body": "Draws moisture out of crop skin and foliage, causing immediate weight loss, physical shrinkage, surface wrinkling, and wilting.",
   "sci.moist": "Moisture Loss",
