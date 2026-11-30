@@ -720,15 +720,79 @@ export const SciencePage: React.FC = () => {
             </p>
           </div>
 
-          <figure className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[28px] border border-ink/10 shadow-xs">
-            <OptimizedImage
-              src="/assets/science/box-breakup.webp"
-              width={1024}
-              height={896}
-              alt={t('sci.box_diagram_alt')}
-              className="block h-auto w-full"
-              loading="lazy"
-            />
+          <figure className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[28px] border border-ink/10 bg-[#f3ecdf] shadow-xs">
+            <div className="@container relative">
+              <OptimizedImage
+                src="/assets/science/box-diagram.webp"
+                width={912}
+                height={657}
+                alt={t('sci.box_diagram_alt')}
+                className="block h-auto w-full"
+                loading="lazy"
+              />
+              <svg
+                viewBox="0 0 912 657"
+                className="pointer-events-none absolute inset-0 h-full w-full"
+                aria-hidden="true"
+              >
+                <defs>
+                  <marker id="pad-arrow-red" viewBox="0 0 10 10" markerWidth="4.2" markerHeight="4.2" refX="8.5" refY="5" orient="auto">
+                    <path d="M0 0.6 L9.2 5 L0 9.4 Z" fill="#EC2727" />
+                  </marker>
+                  <marker id="pad-arrow-blue" viewBox="0 0 10 10" markerWidth="4.2" markerHeight="4.2" refX="8.5" refY="5" orient="auto">
+                    <path d="M0 0.6 L9.2 5 L0 9.4 Z" fill="#249CC4" />
+                  </marker>
+                </defs>
+                <g fill="none" stroke="#251A10" strokeWidth="1.6" strokeLinecap="round">
+                  <path d="M300 74 H334" />
+                  <circle cx="334" cy="74" r="2.6" fill="#251A10" stroke="none" />
+                  <path d="M280 310 H328" />
+                  <circle cx="328" cy="310" r="2.6" fill="#251A10" stroke="none" />
+                  <path d="M757 205 H697" />
+                  <circle cx="697" cy="205" r="2.6" fill="#251A10" stroke="none" />
+                  <path d="M736 467 H705" />
+                  <circle cx="705" cy="467" r="2.6" fill="#251A10" stroke="none" />
+                </g>
+                <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <g stroke="#3a2414" strokeWidth="5">
+                    <path d="M492 242 V158" />
+                    <path d="M519 250 V148" />
+                    <path d="M546 242 V158" />
+                  </g>
+                  <g stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
+                    <path d="M258 188 H330" />
+                    <path d="M258 222 H330" />
+                    <path d="M746 188 H712" />
+                    <path d="M746 222 H712" />
+                  </g>
+                  <g stroke="#249CC4" strokeWidth="3.2" markerEnd="url(#pad-arrow-blue)">
+                    <path d="M492 242 V158" />
+                    <path d="M519 250 V148" />
+                    <path d="M546 242 V158" />
+                  </g>
+                </g>
+              </svg>
+
+              <div className="pointer-events-none absolute inset-0 text-left text-[#251A10]">
+                <div className="absolute left-[2%] top-[1.5%] w-[30%]">
+                  <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.lid_title')}</p>
+                  <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.lid_body')}</p>
+                </div>
+                <div className="absolute left-[2%] top-[40%] w-[28%]">
+                  <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.housing_title')}</p>
+                  <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.housing_body')}</p>
+                </div>
+                <div className="absolute left-[83%] top-[11%] w-[15.5%] border border-[#251A10] bg-[#f7f3ea]/95 px-[0.8cqw] py-[0.7cqw]">
+                  <p className="font-heading text-[1.85cqw] font-bold leading-tight">{t('sci.diagram.core_title')}</p>
+                  <p className="mt-[0.35cqw] font-body text-[1.5cqw] leading-snug text-[#5e554e]">{t('sci.diagram.core_body')}</p>
+                </div>
+                <div className="absolute left-[81%] top-[61%] w-[17%]">
+                  <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.tray_title')}</p>
+                  <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.tray_body')}</p>
+                </div>
+                <p className="absolute bottom-[2.2%] left-[6%] right-[6%] text-center font-body text-[1.75cqw] leading-snug text-[#5e554e]">{t('sci.diagram.footer')}</p>
+              </div>
+            </div>
           </figure>
         </div>
       </section>
