@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Thermometer, Droplets, ShoppingBag, Info, RotateCcw, Activity } from 'lucide-react';
 import { HeatDiagram } from '../components/HeatDiagram';
+import { HumidityDiagram } from '../components/HumidityDiagram';
 import { SeecAnimationPlayer } from '../components/SeecAnimationPlayer';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { WaveDivider } from '../components/WaveDivider';
@@ -62,51 +63,6 @@ function daysFor(crop: CropName, side: StorageSide) {
     .sort((a, b) => a - b);
 }
 
-function EnvironmentDiagram({
-  src,
-  title,
-  body,
-  steps,
-  accentClass,
-  delay,
-  showCaption,
-}: {
-  src: string;
-  title: string;
-  body: string;
-  steps: [string, string, string];
-  accentClass: string;
-  delay: string;
-  showCaption: boolean;
-}) {
-  return (
-    <figure className="relative overflow-hidden rounded-[28px] border border-ink/10 bg-[#FBFAF5] shadow-xs">
-      <span
-        className={`pointer-events-none absolute inset-0 z-10 rounded-[28px] border animate-science-pulse ${accentClass}`}
-        style={{ animationDelay: delay }}
-        aria-hidden="true"
-      />
-      <OptimizedImage
-        src={src}
-        width={1024}
-        height={1024}
-        alt=""
-        className="relative block h-auto w-full"
-        loading="lazy"
-      />
-      <figcaption
-        className={showCaption ? 'border-t border-black/10 px-5 py-4 text-left sm:px-6' : 'sr-only'}
-      >
-        <h3 className="font-heading text-lg font-black uppercase tracking-wider text-[#251A10]">{title}</h3>
-        <p className="mt-2 font-body text-xs leading-relaxed text-[#5E554E] sm:text-sm">{body}</p>
-        <p className="mt-3 font-heading text-xs font-bold text-[#251A10]">
-          {steps[0]} → {steps[1]} → {steps[2]}
-        </p>
-      </figcaption>
-    </figure>
-  );
-}
-
 function CropPortrait({ crop, fresh, alt }: { crop: CropName; fresh: boolean; alt: string }) {
   return (
     <div className="flex h-56 w-56 items-center justify-center overflow-hidden rounded-full bg-black/10 shadow-lg sm:h-64 sm:w-64">
@@ -120,7 +76,7 @@ function CropPortrait({ crop, fresh, alt }: { crop: CropName; fresh: boolean; al
 }
 
 export const SciencePage: React.FC = () => {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const [selectedCrop, setSelectedCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
   const [isColdEasyView, setIsColdEasyView] = useState(false);
   const [cropDay, setCropDay] = useState(8);
@@ -623,15 +579,7 @@ export const SciencePage: React.FC = () => {
 
           <div className="mx-auto grid max-w-[1160px] grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <HeatDiagram />
-            <EnvironmentDiagram
-              src="/assets/science/low-humidity.webp"
-              title={t('sci.dry')}
-              body={t('sci.dry_body')}
-              steps={[t('sci.moist'), t('sci.weight'), t('sci.wilt')]}
-              accentClass="border-sky/40"
-              delay="1200ms"
-              showCaption={language !== 'en'}
-            />
+            <HumidityDiagram />
           </div>
 
           {/* Converging Banner: LOWER QUALITY + SHORTER SELLING WINDOW */}
