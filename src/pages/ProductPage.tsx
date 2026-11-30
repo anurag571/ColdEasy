@@ -1,7 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { PRODUCTS, Product } from '../data/mock';
 import { useCart } from '../context/CartContext';
-import { ChevronRight, Share2, ChevronDown, Sun, Zap, Sparkles } from 'lucide-react';
+import {
+  ChevronRight,
+  Share2,
+  ChevronDown,
+  ChevronLeft,
+  Sun,
+  Zap,
+  Snowflake,
+  Wind,
+  Shield,
+  Leaf,
+  X,
+} from 'lucide-react';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { track } from '../lib/track';
 import { useLanguage } from '../context/LanguageContext';
@@ -19,6 +31,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
   const { buyNow } = useCart();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // AutoBox Variant Switch: Solar vs AC Grid
   const isAutoBox = baseProduct.id.includes('autobox');
@@ -64,6 +77,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   // Reset selected gallery thumbnail when switching product or power variant
   useEffect(() => {
     setSelectedImageIndex(0);
+    setLightboxOpen(false);
   }, [baseProduct.id, powerVariant]);
 
   // Gallery items (variant-aware for AutoBox Solar vs AC Grid)
@@ -92,9 +106,72 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
           ];
 
   const currentItem = galleryItems[selectedImageIndex] || galleryItems[0];
-  const showcaseImageUrl = galleryItems[0]?.url || baseProduct.images.main.url;
   const hasPrice = displayPrice !== null;
   const isAvailableForPurchase = baseProduct.inStock && hasPrice;
+  const description = t(`product.desc.${baseProduct.id}`);
+  const heroLead = description.split(/(?<=\.)\s/)[0] || description;
+  const savings =
+    baseProduct.mrp != null && displayPrice != null ? baseProduct.mrp - displayPrice : null;
+
+  const highlightStats = [
+    ...activeHighlights.flatMap((item) =>
+      /faster cooling/i.test(item) ? [{ value: '3.5x', label: t('product.stat.cooling') }] : [],
+    ),
+    ...activeHighlights.flatMap((item) =>
+      /cooling delta/i.test(item) ? [{ value: '12°C', label: t('product.stat.delta') }] : [],
+    ),
+    ...activeHighlights.flatMap((item) =>
+      /relative humidity/i.test(item) ? [{ value: '90%', label: t('product.stat.humidity') }] : [],
+    ),
+    ...activeHighlights.flatMap((item) =>
+      /^capacity/i.test(item)
+        ? [{ value: item.replace(/^capacity\s*/i, ''), label: t('product.stat.capacity') }]
+        : [],
+    ),
+  ];
+
+  const highlightChips = [
+    ...activeHighlights.flatMap((item) => {
+      if (!/^capacity/i.test(item)) return [];
+      return [{ label: t('product.stat.capacity'), value: item.replace(/^capacity\s*/i, '') }];
+    }),
+    ...(activeHighlights.some((item) => /water-based/i.test(item))
+      ? [{ label: t('product.chip.cooling'), value: t('product.chip.water') }]
+      : []),
+    ...(baseProduct.highlights || []).flatMap((item) => {
+      if (!item.includes('[TBC]') || !/tomato|spinach/i.test(item)) return [];
+      return [{ label: item.replace(/\s*\[TBC]\s*/i, '').trim(), value: t('product.to_add') }];
+    }),
+  ];
+
+  const boxFeatures =
+    baseProduct.id === 'coldeasy-box'
+      ? [
+          { icon: Snowflake, title: t('product.feature.cold'), body: t('product.feature.cold_sub') },
+          { icon: Wind, title: t('product.feature.vent'), body: t('product.feature.vent_sub') },
+          { icon: Shield, title: t('product.feature.durable'), body: t('product.feature.durable_sub') },
+          { icon: Leaf, title: t('product.feature.life'), body: t('product.feature.life_sub') },
+        ]
+      : [];
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLightboxOpen(false);
+      if (event.key === 'ArrowRight') {
+        setSelectedImageIndex((index) => (index + 1) % galleryItems.length);
+      }
+      if (event.key === 'ArrowLeft') {
+        setSelectedImageIndex((index) => (index - 1 + galleryItems.length) % galleryItems.length);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxOpen, galleryItems.length]);
+
+  const showPhoto = (step: number) => {
+    setSelectedImageIndex((index) => (index + step + galleryItems.length) % galleryItems.length);
+  };
 
   // Amazon-style Share handler
   const handleShare = async () => {
@@ -149,65 +226,85 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
         </nav>
       </div>
 
-      {/* TOP SECTION: TWO COLUMNS (Build once, reuse) */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 mt-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          {/* LEFT COLUMN: Large image with 4-5 thumbnails */}
-          <div className="lg:col-span-7 flex flex-col justify-between">
-            {/* Main Display Image */}
-            <div className="relative rounded-[28px] bg-white p-4 sm:p-6 border border-ink/10 shadow-sm flex items-center justify-center overflow-hidden aspect-[4/3] sm:aspect-[16/11] product-image-stage">
+      <div className="max-w-[1100px] mx-auto px-4 sm:px-6 mt-6">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-10">
+          <div>
+            <div className="relative flex items-center justify-center overflow-hidden">
               {currentItem?.url ? (
-                <OptimizedImage
-                  src={currentItem.url}
-                  alt={currentItem.label || baseProduct.name}
-                  className="w-full h-full object-contain transition-transform duration-300"
-                  width={1400}
-                  height={1050}
-                  loading="eager"
-                />
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="group relative w-full cursor-zoom-in"
+                  aria-label={t('product.enlarge')}
+                >
+                  <OptimizedImage
+                    src={currentItem.url}
+                    alt={currentItem.label || baseProduct.name}
+                    className="w-full rounded-[28px] bg-white object-contain drop-shadow-[0_18px_40px_rgba(37,26,16,0.12)]"
+                    width={1400}
+                    height={1050}
+                    loading="eager"
+                  />
+                  <span className="absolute bottom-4 right-4 rounded-full bg-white/90 px-3 py-1 font-heading text-[10px] font-bold uppercase tracking-wider text-ink opacity-0 shadow-sm transition group-hover:opacity-100">
+                    {t('product.enlarge')}
+                  </span>
+                </button>
               ) : (
-                <div className="p-8 text-center">
-                  <p className="font-heading font-bold text-sm uppercase tracking-wider text-ink">
-                    Images coming soon
+                <div className="w-full rounded-[28px] bg-white p-8 text-center">
+                  <p className="font-heading text-sm font-bold uppercase tracking-wider text-ink">
+                    {t('product.images_soon')}
                   </p>
                   <p className="mt-2 text-xs text-ink-60">{baseProduct.name}</p>
                 </div>
               )}
-
-              {/* Status Badge */}
-              <div className="absolute top-4 left-4 z-10">
-                {!baseProduct.inStock ? (
-                  <span className="px-3 py-1 rounded-full bg-chilli text-white text-xs font-heading font-bold uppercase tracking-wider shadow-xs">
-                    OUT OF STOCK
-                  </span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full bg-leaf text-white text-xs font-heading font-bold uppercase tracking-wider shadow-xs">
-                    In Stock
-                  </span>
-                )}
-              </div>
             </div>
+
+            {galleryItems.length > 1 && (
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                {galleryItems.map((item, index) => (
+                  <button
+                    key={item.id || item.url}
+                    type="button"
+                    onClick={() => setSelectedImageIndex(index)}
+                    aria-label={item.label || baseProduct.name}
+                    aria-pressed={index === selectedImageIndex}
+                    className={`h-16 w-16 overflow-hidden rounded-2xl border bg-white p-1 transition ${
+                      index === selectedImageIndex
+                        ? 'border-leaf ring-2 ring-leaf/30'
+                        : 'border-ink/10 hover:border-leaf/40'
+                    }`}
+                  >
+                    <img src={item.url} alt="" className="h-full w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* RIGHT COLUMN: Name + Share, rating, price directly above large BUY NOW whose bottom edge lines up */}
-          <div className="lg:col-span-5 flex flex-col justify-between bg-white rounded-[28px] p-6 sm:p-8 border border-ink/10 shadow-sm">
+          <div className="lg:pt-4">
             <div>
-              {/* Product Name + Share Button (Amazon style) */}
               <div className="flex items-start justify-between gap-4">
-                <h1 className="font-heading font-black text-2xl sm:text-3xl text-ink leading-tight">
+                <h1 className="font-heading text-3xl font-black leading-tight text-ink sm:text-4xl">
                   {baseProduct.name}
                 </h1>
 
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="p-2.5 rounded-full bg-sand hover:bg-leaf-light text-ink hover:text-leaf transition-colors cursor-pointer shrink-0"
-                  aria-label="Share product"
-                  title="Share product link"
+                  className="shrink-0 cursor-pointer rounded-full p-2 text-ink/70 transition-colors hover:bg-white hover:text-leaf"
+                  aria-label={t('product.share')}
+                  title={t('product.share')}
                 >
-                  <Share2 className="w-5 h-5" />
+                  <Share2 className="h-5 w-5" />
                 </button>
               </div>
+
+              {typeof baseProduct.rating === 'number' && (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <StarRating rating={baseProduct.rating} />
+                  <span className="font-body text-sm text-ink-60">{t('product.verified_rating')}</span>
+                </div>
+              )}
 
               {/* AutoBox Variant Switch: Solar vs AC Grid Toggle */}
               {isAutoBox && (
@@ -250,50 +347,52 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                 </div>
               )}
 
-              {/* Short Description */}
-              <p className="mt-5 text-xs sm:text-sm text-ink-60 font-body leading-relaxed">
-                {t(`product.desc.${baseProduct.id}`)}
-              </p>
+              <p className="mt-4 max-w-md font-body text-sm leading-relaxed text-ink-70">{heroLead}</p>
             </div>
 
-            {/* Price Row directly above large BUY NOW button */}
-            <div className="mt-8 pt-6 border-t border-ink/10">
-              {typeof baseProduct.rating === 'number' && (
-                <div className="mb-3">
-                  <StarRating rating={baseProduct.rating} />
-                </div>
-              )}
-              <div className="flex items-baseline gap-3 flex-wrap mb-4">
-                {baseProduct.mrp != null && (
-                  <span className="font-heading text-lg font-medium text-ink-40 line-through sm:text-xl">
-                    ₹{baseProduct.mrp.toLocaleString('en-IN')}
-                  </span>
-                )}
+            <div className="mt-6 rounded-[24px] border border-ink/10 bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-baseline gap-3">
                 {hasPrice ? (
-                  <span className="font-heading font-black text-3xl sm:text-4xl text-ink">
+                  <span className="font-heading text-4xl font-black text-ink">
                     ₹{displayPrice!.toLocaleString('en-IN')}
                   </span>
                 ) : (
-                  <span className="text-base font-heading font-bold text-leaf bg-leaf-light px-4 py-1.5 rounded-full">
-                    Price coming soon
+                  <span className="rounded-full bg-leaf-light px-4 py-1.5 font-heading text-base font-bold text-leaf">
+                    {t('product.price_soon')}
+                  </span>
+                )}
+                {baseProduct.mrp != null && (
+                  <span className="font-heading text-lg font-medium text-ink-40 line-through">
+                    ₹{baseProduct.mrp.toLocaleString('en-IN')}
+                  </span>
+                )}
+                {savings != null && savings > 0 && (
+                  <span className="font-heading text-sm font-bold text-leaf">
+                    {t('product.save_label', { amount: savings.toLocaleString('en-IN') })}
                   </span>
                 )}
               </div>
 
-              {/* BUY NOW whose bottom edge lines up with the bottom of the main image */}
+              <p className="mt-3 flex items-center gap-2 font-body text-sm text-ink-70">
+                <span
+                  className={`h-2 w-2 rounded-full ${baseProduct.inStock ? 'bg-leaf' : 'bg-chilli'}`}
+                />
+                {baseProduct.inStock ? t('product.in_stock') : t('product.quiet_stock')}
+              </p>
+
               {isAvailableForPurchase ? (
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="buy-press w-full py-4 px-8 rounded-full bg-leaf text-white font-heading font-extrabold text-sm sm:text-base uppercase tracking-wider hover:bg-leaf/90 transition-colors text-center shadow-md cursor-pointer"
+                  className="buy-press mt-5 w-full cursor-pointer rounded-full bg-leaf px-8 py-4 text-center font-heading text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition-colors hover:bg-leaf/90"
                 >
-                  BUY NOW
+                  {t('product.buy_now')}
                 </button>
               ) : !baseProduct.inStock ? (
                 <div className="space-y-2 text-center">
                   <button
                     disabled
-                    className="w-full py-4 px-8 rounded-full bg-ink/10 text-ink-40 font-heading font-bold text-sm uppercase tracking-wider cursor-not-allowed"
+                    className="mt-5 w-full rounded-full bg-ink/10 px-8 py-4 font-heading text-sm font-bold uppercase tracking-wider text-ink-40 cursor-not-allowed"
                   >
                     SOLD OUT
                   </button>
@@ -306,7 +405,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                   href="https://api.whatsapp.com/send/?phone=919182968542&text&type=phone_number&app_absent=0"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-4 px-8 rounded-full border-2 border-ink text-ink font-heading font-bold text-sm uppercase tracking-wider hover:bg-ink hover:text-white transition-all text-center inline-block"
+                  className="mt-5 inline-block w-full rounded-full border-2 border-ink px-8 py-4 text-center font-heading text-sm font-bold uppercase tracking-wider text-ink transition-all hover:bg-ink hover:text-white"
                 >
                   Enquire on WhatsApp
                 </a>
@@ -316,95 +415,87 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
         </div>
       </div>
 
-      {/* THEN IN EXACT ORDER BELOW: */}
-      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 mt-16 sm:mt-20 space-y-16">
-        {/* 1. DESCRIPTION (centered title with divider) */}
+      <div className="mx-auto mt-16 max-w-[1000px] space-y-16 px-4 sm:mt-20 sm:px-6">
         <section className="text-center">
-          <div className="flex items-center justify-center gap-4 mb-6">
-            <span className="h-px bg-ink/15 flex-1 max-w-[120px]" />
-            <h2 className="font-heading font-black text-xl sm:text-2xl uppercase tracking-widest text-ink">
-              DESCRIPTION
-            </h2>
-            <span className="h-px bg-ink/15 flex-1 max-w-[120px]" />
-          </div>
-
-          <p className="max-w-2xl mx-auto text-sm sm:text-base text-ink-80 font-body leading-relaxed">
-            {t(`product.desc.${baseProduct.id}`)}
+          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.22em] text-leaf">
+            {t('product.description')}
+          </h2>
+          <p className="mx-auto mt-5 max-w-2xl font-body text-sm leading-relaxed text-ink-80 sm:text-base">
+            {description}
           </p>
         </section>
 
-        {/* 2. LARGE PRODUCT IMAGE */}
-        <section className="flex justify-center">
-          <div className="w-full max-w-2xl rounded-[32px] bg-white product-image-stage p-6 sm:p-10 border border-ink/10 shadow-md overflow-hidden flex items-center justify-center">
-            <img
-              src={showcaseImageUrl}
-              alt={`${baseProduct.name} Showcase`}
-              className="w-full max-h-[440px] object-contain drop-shadow-sm"
-              loading="lazy"
-            />
-          </div>
-        </section>
-
-        {/* 3. HIGHLIGHTS STRIP */}
-        {activeHighlights.length > 0 && (
-          <section className="bg-white rounded-[28px] p-6 sm:p-8 border border-ink/10 shadow-xs">
-            <div className="flex items-center gap-2 mb-6 justify-center">
-              <Sparkles className="w-5 h-5 text-marigold" />
-              <h3 className="font-heading font-extrabold text-sm sm:text-base uppercase tracking-wider text-ink">
-                Product Highlights
-              </h3>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {activeHighlights.map((hl, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-2.5 p-3 rounded-2xl bg-sand/50 border border-ink/5 text-xs sm:text-sm font-semibold text-ink"
-                >
-                  <span className="w-2 h-2 rounded-full bg-leaf shrink-0" />
-                  <span>{hl}</span>
-                </div>
-              ))}
-            </div>
+        {boxFeatures.length > 0 && (
+          <section className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            {boxFeatures.map((feature) => (
+              <div key={feature.title} className="text-center">
+                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-leaf/10 text-leaf">
+                  <feature.icon className="h-5 w-5" strokeWidth={1.75} />
+                </span>
+                <h3 className="mt-3 font-heading text-sm font-bold text-ink">{feature.title}</h3>
+                <p className="mt-1 font-body text-xs leading-relaxed text-ink-60">{feature.body}</p>
+              </div>
+            ))}
           </section>
         )}
 
-        {/* 4. "POWERED BY STRUCTURALLY ENHANCED EVAPORATIVE COOLING TECHNOLOGY"
-               (centered, Learn more bottom right -> links to /science) */}
-        <section className="bg-white rounded-[28px] p-6 sm:p-10 border border-ink/10 shadow-xs relative">
-          <h3 className="font-heading font-black text-lg sm:text-xl md:text-2xl uppercase tracking-tight text-ink text-center mb-4">
-            Powered by Structurally Enhanced Evaporative Cooling Technology
+        {highlightStats.length > 0 && (
+          <section className="overflow-hidden rounded-[32px] bg-leaf px-5 py-10 text-white sm:px-8">
+            <p className="text-center font-heading text-[11px] font-bold uppercase tracking-[0.22em] text-white/70">
+              {t('product.highlights_kicker')}
+            </p>
+            <h2 className="mt-3 text-center font-heading text-3xl font-black sm:text-4xl">
+              {t('product.highlights_line')}{' '}
+              <span className="text-marigold">{t('product.highlights_em')}</span>
+            </h2>
+            <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
+              {highlightStats.map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <p className="font-heading text-4xl font-black text-marigold">{stat.value}</p>
+                  <p className="mt-1 font-body text-xs text-white/80">{stat.label}</p>
+                </div>
+              ))}
+            </div>
+            {highlightChips.length > 0 && (
+              <div className="mt-8 grid grid-cols-2 overflow-hidden rounded-2xl bg-[#F7F4EC] text-ink sm:grid-cols-4">
+                {highlightChips.map((chip) => (
+                  <div key={chip.label} className="px-4 py-4 text-center">
+                    <p className="font-heading text-[10px] font-bold uppercase tracking-wider text-ink-60">
+                      {chip.label}
+                    </p>
+                    <p className="mt-1 font-heading text-sm font-bold">{chip.value}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="grid items-start gap-6 md:grid-cols-2 md:gap-12">
+          <h3 className="font-heading text-3xl font-black leading-tight text-ink sm:text-4xl">
+            {baseProduct.seecSection?.headline ||
+              'Powered by Structurally Enhanced Evaporative Cooling Technology'}
           </h3>
-
-          <p className="text-xs sm:text-sm text-ink-70 font-body leading-relaxed text-center max-w-2xl mx-auto">
-            {baseProduct.seecSection?.copy ||
-              'ColdEasy uses passive Structurally Enhanced Evaporative Cooling (SEEC) physics to create a temperature-controlled, high-humidity microclimate without compressors, chemical refrigerants, or electricity.'}
-          </p>
-
-          <div className="mt-6 text-right">
+          <div>
+            <p className="font-body text-sm leading-relaxed text-ink-70">
+              {baseProduct.seecSection?.copy ||
+                'ColdEasy uses passive Structurally Enhanced Evaporative Cooling (SEEC) physics to create a temperature-controlled, high-humidity microclimate without compressors, chemical refrigerants, or electricity.'}
+            </p>
             <a
-              href="#/science"
-              className="inline-flex items-center gap-1.5 font-heading font-bold text-xs uppercase tracking-wider text-leaf hover:underline"
+              href={baseProduct.seecSection?.learnMoreHref || '#/science'}
+              className="mt-5 inline-flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-leaf hover:underline"
             >
-              <span>Learn more</span>
+              <span>{t('product.learn_more')}</span>
               <span>→</span>
             </a>
           </div>
         </section>
 
-        {/* 5. PRODUCT INFORMATION WITH EXACTLY 3 ACCORDIONS:
-               Measurements, Features & Specs, Materials & Care (no other accordions) */}
-        <section className="bg-white rounded-[28px] p-6 sm:p-8 border border-ink/10 shadow-xs">
-          <div className="text-center mb-8">
-            <h3 className="font-heading font-black text-lg sm:text-xl uppercase tracking-wider text-ink">
-              Product Information
-            </h3>
-            <p className="text-xs text-ink-60 font-body mt-1">
-              Specifications, dimensions and materials verified by client data.
-            </p>
-          </div>
+        <section>
+          <h3 className="font-heading text-2xl font-black text-ink">{t('product.info')}</h3>
+          <p className="mt-1 font-body text-xs text-ink-60">{t('product.info_sub')}</p>
 
-          <div className="divide-y divide-ink/10">
+          <div className="mt-6 divide-y divide-ink/10">
             {/* Accordion 1: Measurements */}
             <div className="py-4">
               <button
@@ -517,7 +608,60 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             </div>
           </div>
         </section>
+
+        <p className="text-center font-body text-xs text-ink-40">{t('product.figures_note')}</p>
       </div>
+
+      {lightboxOpen && currentItem?.url && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-leaf/90 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={currentItem.label || baseProduct.name}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white"
+            aria-label={t('product.close')}
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {galleryItems.length > 1 && (
+            <button
+              type="button"
+              onClick={() => showPhoto(-1)}
+              className="absolute left-3 rounded-full bg-white/15 p-3 text-white sm:left-6"
+              aria-label={t('product.prev')}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+          )}
+          <div className="w-full max-w-3xl">
+            <img
+              src={currentItem.url}
+              alt={currentItem.label || baseProduct.name}
+              className="max-h-[70vh] w-full rounded-[28px] bg-[#F7F4EC] object-contain"
+            />
+            <p className="mt-4 text-center font-heading text-sm font-bold text-white">
+              {currentItem.label}
+            </p>
+            <p className="text-center font-body text-xs text-white/70">
+              {selectedImageIndex + 1}/{galleryItems.length}
+            </p>
+          </div>
+          {galleryItems.length > 1 && (
+            <button
+              type="button"
+              onClick={() => showPhoto(1)}
+              className="absolute right-3 rounded-full bg-white/15 p-3 text-white sm:right-6"
+              aria-label={t('product.next')}
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
