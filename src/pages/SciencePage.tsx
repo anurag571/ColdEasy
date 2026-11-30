@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Thermometer, Droplets, ShoppingBag, Info, RotateCcw, Activity } from 'lucide-react';
+import { HeatDiagram } from '../components/HeatDiagram';
 import { SeecAnimationPlayer } from '../components/SeecAnimationPlayer';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { WaveDivider } from '../components/WaveDivider';
@@ -620,16 +621,8 @@ export const SciencePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2">
-            <EnvironmentDiagram
-              src="/assets/science/high-temperature.webp"
-              title={t('sci.hot')}
-              body={t('sci.hot_body')}
-              steps={[t('sci.resp'), t('sci.ripe'), t('sci.decay')]}
-              accentClass="border-chilli/30"
-              delay="0ms"
-              showCaption={language !== 'en'}
-            />
+          <div className="mx-auto grid max-w-[1160px] grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <HeatDiagram />
             <EnvironmentDiagram
               src="/assets/science/low-humidity.webp"
               title={t('sci.dry')}
