@@ -245,7 +245,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                     height={1050}
                     loading="eager"
                   />
-                  <span className="absolute bottom-4 right-4 rounded-full bg-white/90 px-3 py-1 font-heading text-[10px] font-bold uppercase tracking-wider text-ink opacity-0 shadow-sm transition group-hover:opacity-100">
+                  <span className="absolute bottom-4 right-4 rounded-full bg-white/90 px-3 py-1 font-heading text-xs font-bold uppercase tracking-wider text-ink opacity-0 shadow-sm transition-opacity duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
                     {t('product.enlarge')}
                   </span>
                 </button>
@@ -265,13 +265,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                   <button
                     key={item.id || item.url}
                     type="button"
+                    onMouseEnter={() => setSelectedImageIndex(index)}
+                    onFocus={() => setSelectedImageIndex(index)}
                     onClick={() => setSelectedImageIndex(index)}
                     aria-label={item.label || baseProduct.name}
                     aria-pressed={index === selectedImageIndex}
-                    className={`h-16 w-16 overflow-hidden rounded-2xl border bg-white p-1 transition ${
+                    className={`h-16 w-16 overflow-hidden rounded-2xl border bg-white p-1 transition-[border-color,box-shadow] duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-leaf ${
                       index === selectedImageIndex
                         ? 'border-leaf ring-2 ring-leaf/30'
-                        : 'border-ink/10 hover:border-leaf/40'
+                        : 'border-ink/10'
                     }`}
                   >
                     <img src={item.url} alt="" className="h-full w-full object-contain" />
@@ -284,14 +286,14 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
           <div className="lg:pt-4">
             <div>
               <div className="flex items-start justify-between gap-4">
-                <h1 className="font-heading text-3xl font-black leading-tight text-ink sm:text-4xl">
+                <h1 className="font-heading text-3xl font-extrabold leading-tight text-ink sm:text-4xl">
                   {baseProduct.name}
                 </h1>
 
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="shrink-0 cursor-pointer rounded-full p-2 text-ink/70 transition-colors hover:bg-white hover:text-leaf"
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/70 transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white hover:text-leaf"
                   aria-label={t('product.share')}
                   title={t('product.share')}
                 >
@@ -347,13 +349,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                 </div>
               )}
 
-              <p className="mt-4 max-w-md font-body text-sm leading-relaxed text-ink-70">{heroLead}</p>
+              <p className="mt-4 max-w-md font-body text-base leading-relaxed text-ink-70">{heroLead}</p>
             </div>
 
             <div className="mt-6 rounded-[24px] border border-ink/10 bg-white p-5 sm:p-6">
               <div className="flex flex-wrap items-baseline gap-3">
                 {hasPrice ? (
-                  <span className="font-heading text-4xl font-black text-ink">
+                  <span className="font-heading text-4xl font-extrabold text-ink">
                     ₹{displayPrice!.toLocaleString('en-IN')}
                   </span>
                 ) : (
@@ -362,7 +364,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                   </span>
                 )}
                 {baseProduct.mrp != null && (
-                  <span className="font-heading text-lg font-medium text-ink-40 line-through">
+                  <span className="font-heading text-lg font-medium text-ink-60 line-through">
                     ₹{baseProduct.mrp.toLocaleString('en-IN')}
                   </span>
                 )}
@@ -384,7 +386,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                 <button
                   type="button"
                   onClick={handleBuyNow}
-                  className="buy-press mt-5 w-full cursor-pointer rounded-full bg-leaf px-8 py-4 text-center font-heading text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition-colors hover:bg-leaf/90"
+                  className="buy-press mt-5 w-full cursor-pointer rounded-full bg-leaf px-8 py-4 text-center font-heading text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-leaf/90"
                 >
                   {t('product.buy_now')}
                 </button>
@@ -417,10 +419,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
       <div className="mx-auto mt-16 max-w-[1000px] space-y-16 px-4 sm:mt-20 sm:px-6">
         <section className="text-center">
-          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.22em] text-leaf">
+          <h2 className="font-heading text-xs font-bold uppercase tracking-wider text-leaf">
             {t('product.description')}
           </h2>
-          <p className="mx-auto mt-5 max-w-2xl font-body text-sm leading-relaxed text-ink-80 sm:text-base">
+          <p className="mx-auto mt-5 max-w-2xl font-body text-base leading-relaxed text-ink-80">
             {description}
           </p>
         </section>
@@ -428,12 +430,12 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
         {boxFeatures.length > 0 && (
           <section className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {boxFeatures.map((feature) => (
-              <div key={feature.title} className="text-center">
+              <div key={feature.title} className="px-3 py-4 text-center">
                 <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-leaf/10 text-leaf">
                   <feature.icon className="h-5 w-5" strokeWidth={1.75} />
                 </span>
-                <h3 className="mt-3 font-heading text-sm font-bold text-ink">{feature.title}</h3>
-                <p className="mt-1 font-body text-xs leading-relaxed text-ink-60">{feature.body}</p>
+                <h3 className="mt-3 font-heading text-sm font-semibold text-ink">{feature.title}</h3>
+                <p className="mt-1 font-body text-sm leading-relaxed text-ink-60">{feature.body}</p>
               </div>
             ))}
           </section>
@@ -441,26 +443,26 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
         {highlightStats.length > 0 && (
           <section className="overflow-hidden rounded-[32px] bg-leaf px-5 py-10 text-white sm:px-8">
-            <p className="text-center font-heading text-[11px] font-bold uppercase tracking-[0.22em] text-white/70">
+            <p className="text-center font-heading text-xs font-bold uppercase tracking-wider text-white/70">
               {t('product.highlights_kicker')}
             </p>
-            <h2 className="mt-3 text-center font-heading text-3xl font-black sm:text-4xl">
+            <h2 className="mt-3 text-center font-heading text-3xl font-bold sm:text-4xl">
               {t('product.highlights_line')}{' '}
               <span className="text-marigold">{t('product.highlights_em')}</span>
             </h2>
             <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
               {highlightStats.map((stat) => (
-                <div key={stat.label} className="text-center">
-                  <p className="font-heading text-4xl font-black text-marigold">{stat.value}</p>
-                  <p className="mt-1 font-body text-xs text-white/80">{stat.label}</p>
+                <div key={stat.label} className="px-2 py-3 text-center">
+                  <p className="font-heading text-4xl font-extrabold text-marigold">{stat.value}</p>
+                  <p className="mt-1 font-body text-sm text-white/80">{stat.label}</p>
                 </div>
               ))}
             </div>
             {highlightChips.length > 0 && (
-              <div className="mt-8 grid grid-cols-2 overflow-hidden rounded-2xl bg-[#F7F4EC] text-ink sm:grid-cols-4">
+              <div className="mt-8 grid grid-cols-2 gap-2 rounded-2xl bg-[#F7F4EC] p-2 text-ink sm:grid-cols-4">
                 {highlightChips.map((chip) => (
-                  <div key={chip.label} className="px-4 py-4 text-center">
-                    <p className="font-heading text-[10px] font-bold uppercase tracking-wider text-ink-60">
+                  <div key={chip.label} className="rounded-xl px-4 py-4 text-center">
+                    <p className="font-heading text-xs font-bold uppercase tracking-wider text-ink-60">
                       {chip.label}
                     </p>
                     <p className="mt-1 font-heading text-sm font-bold">{chip.value}</p>
@@ -472,7 +474,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
         )}
 
         <section className="grid items-start gap-6 md:grid-cols-2 md:gap-12">
-          <h3 className="font-heading text-3xl font-black leading-tight text-ink sm:text-4xl">
+          <h3 className="font-heading text-3xl font-bold leading-tight text-ink sm:text-4xl">
             {baseProduct.seecSection?.headline ||
               'Powered by Structurally Enhanced Evaporative Cooling Technology'}
           </h3>
@@ -492,7 +494,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
         </section>
 
         <section>
-          <h3 className="font-heading text-2xl font-black text-ink">{t('product.info')}</h3>
+          <h3 className="font-heading text-2xl font-bold text-ink">{t('product.info')}</h3>
           <p className="mt-1 font-body text-xs text-ink-60">{t('product.info_sub')}</p>
 
           <div className="mt-6 divide-y divide-ink/10">
@@ -501,7 +503,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
               <button
                 type="button"
                 onClick={() => toggleAccordion('measurements')}
-                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer"
+                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer rounded-xl px-2 transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-sand"
                 aria-expanded={openAccordions.measurements}
               >
                 <span>Measurements</span>
@@ -538,7 +540,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
               <button
                 type="button"
                 onClick={() => toggleAccordion('features')}
-                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer"
+                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer rounded-xl px-2 transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-sand"
                 aria-expanded={openAccordions.features}
               >
                 <span>Features & Specs</span>
@@ -575,7 +577,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
               <button
                 type="button"
                 onClick={() => toggleAccordion('materials')}
-                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer"
+                className="w-full flex items-center justify-between text-left font-heading font-bold text-sm sm:text-base uppercase tracking-wider text-ink py-2 cursor-pointer rounded-xl px-2 transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-sand"
                 aria-expanded={openAccordions.materials}
               >
                 <span>Materials & Care</span>
@@ -622,7 +624,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
           <button
             type="button"
             onClick={() => setLightboxOpen(false)}
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white"
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white"
             aria-label={t('product.close')}
           >
             <X className="h-5 w-5" />
@@ -631,7 +633,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             <button
               type="button"
               onClick={() => showPhoto(-1)}
-              className="absolute left-3 rounded-full bg-white/15 p-3 text-white sm:left-6"
+              className="absolute left-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white sm:left-6"
               aria-label={t('product.prev')}
             >
               <ChevronLeft className="h-5 w-5" />
@@ -654,7 +656,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             <button
               type="button"
               onClick={() => showPhoto(1)}
-              className="absolute right-3 rounded-full bg-white/15 p-3 text-white sm:right-6"
+              className="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white sm:right-6"
               aria-label={t('product.next')}
             >
               <ChevronRight className="h-5 w-5" />
