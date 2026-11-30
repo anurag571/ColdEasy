@@ -153,7 +153,7 @@ export const MediaSection: React.FC = () => {
             <span className="w-full h-1/4 bg-chilli" />
             <span className="w-full h-1/4 bg-leaf" />
           </div>
-          <h2 className="font-heading font-bold text-xl sm:text-2xl md:text-3xl uppercase tracking-wider text-ink">
+          <h2 className="copy-reveal font-heading font-bold text-xl sm:text-2xl md:text-3xl uppercase tracking-wider text-ink">
             {t('media.featured')}
           </h2>
           <button

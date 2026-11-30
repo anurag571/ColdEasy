@@ -427,8 +427,6 @@
   "sci.photo_ambient": "{crop} after ambient storage",
   "sci.day_n": "Day {day}",
   "sci.drag_days": "Drag to follow the days",
-  "sci.stage_n": "Stage {n}",
-  "sci.drag_stages": "Drag to see each stage",
   "sci.compare_label": "Compare ambient storage and ColdEasy Box",
   "sci.illustrative_badge": "Illustrative, not test data",
   "sci.tomato_day_alt": "{storage}, day {day}",

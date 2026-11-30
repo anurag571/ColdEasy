@@ -488,7 +488,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       }}
     >
       <div className="relative z-10 max-w-[900px] mx-auto px-4 sm:px-6 py-14 sm:py-16 md:py-20 text-center">
-        <SectionHeading title={t('works.title')} isCentered />
+        <SectionHeading title={t('works.title')} isCentered titleClassName="copy-reveal" />
 
         <div className="mt-6 mb-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
           <button

@@ -38,15 +38,15 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center">
             <div className="relative z-10 lg:col-span-6 flex flex-col items-start text-left">
-              <h1 className="font-heading font-black text-4xl sm:text-5xl lg:text-[52px] text-ink leading-[1.05] tracking-tight break-words">
+              <h1 className="hero-copy font-heading font-black text-4xl sm:text-5xl lg:text-[52px] text-ink leading-[1.05] tracking-tight break-words">
                 {t('hero.headline')}
               </h1>
 
-              <p className="mt-4 max-w-md text-sm sm:text-base text-ink-60 font-body leading-relaxed">
+              <p className="hero-copy hero-copy-2 mt-4 max-w-md text-sm sm:text-base text-ink-60 font-body leading-relaxed">
                 {t('hero.desc')}
               </p>
 
-              <ul className="mt-5 flex flex-wrap gap-2">
+              <ul className="hero-copy hero-copy-3 mt-5 flex flex-wrap gap-2">
                 {[
                   { icon: Droplets, label: t('hero.chip.evap') },
                   { icon: ZapOff, label: t('hero.chip.power') },
@@ -62,7 +62,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
                 ))}
               </ul>
 
-              <div className="mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+              <div className="hero-copy hero-copy-4 mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => buyNow('coldeasy-box')}
@@ -102,7 +102,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
       <section id="bestsellers" className="home-fade home-fade-works relative w-full bg-cream pb-16 pt-10 md:pb-24 md:pt-14">
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="mb-8 flex items-center justify-between">
-            <h2 className="font-heading font-black text-2xl sm:text-3xl uppercase tracking-wider text-ink">
+            <h2 className="copy-reveal font-heading font-black text-2xl sm:text-3xl uppercase tracking-wider text-ink">
               {t('bestsellers.title')}
             </h2>
             <a

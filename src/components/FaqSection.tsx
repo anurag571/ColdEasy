@@ -29,7 +29,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ title, subtitle, classNa
   return (
     <section className={`home-fade home-fade-studio relative w-full bg-cream py-16 md:py-24 ${className}`}>
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-        <SectionHeading title={displayTitle} subtitle={displaySubtitle} />
+        <SectionHeading title={displayTitle} subtitle={displaySubtitle} titleClassName="copy-reveal" />
 
         {/* 2-Column Accordion on Desktop, 1-Column on Mobile */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
