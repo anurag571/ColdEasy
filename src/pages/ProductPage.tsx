@@ -115,6 +115,15 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   const isAvailableForPurchase = baseProduct.inStock && hasPrice;
   const description = t(`product.desc.${baseProduct.id}`);
   const heroLead = description.split(/(?<=\.)\s/)[0] || description;
+  const seecHeadline =
+    baseProduct.seecSection?.headline ||
+    'Powered by Structurally Enhanced Evaporative Cooling Technology';
+  const seecCopy =
+    baseProduct.seecSection?.copy ||
+    'ColdEasy uses passive Structurally Enhanced Evaporative Cooling (SEEC) physics to create a temperature-controlled, high-humidity microclimate without compressors, chemical refrigerants, or electricity.';
+  const seecSplit = seecCopy.indexOf('. ');
+  const seecLead = seecSplit > 0 ? seecCopy.slice(0, seecSplit + 1) : seecCopy;
+  const seecRest = seecSplit > 0 ? seecCopy.slice(seecSplit + 2) : '';
   const savings =
     baseProduct.mrp != null && displayPrice != null ? baseProduct.mrp - displayPrice : null;
 
@@ -261,13 +270,13 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
-                  className="group relative w-full cursor-zoom-in"
+                  className="product-image-stage group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-[28px] bg-white"
                   aria-label={t('product.enlarge')}
                 >
                   <OptimizedImage
                     src={currentItem.url}
                     alt={currentItem.label || baseProduct.name}
-                    className="w-full rounded-[28px] bg-white object-contain drop-shadow-[0_18px_40px_rgba(37,26,16,0.12)]"
+                    className="absolute inset-0 h-full w-full object-contain"
                     width={1400}
                     height={1050}
                     loading="eager"
@@ -545,24 +554,25 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
           </section>
         )}
 
-        <section className="grid items-start gap-6 md:grid-cols-2 md:gap-12">
-          <h3 className="font-heading text-3xl font-bold leading-tight text-ink sm:text-4xl">
-            {baseProduct.seecSection?.headline ||
-              'Powered by Structurally Enhanced Evaporative Cooling Technology'}
+        <section className="rounded-[28px] border border-ink/10 bg-sand px-6 py-10 sm:px-10 sm:py-12">
+          <h3 className="max-w-3xl font-heading text-3xl font-bold leading-[1.1] text-ink sm:text-5xl">
+            {seecHeadline}
           </h3>
-          <div>
-            <p className="font-body text-sm leading-relaxed text-ink-70">
-              {baseProduct.seecSection?.copy ||
-                'ColdEasy uses passive Structurally Enhanced Evaporative Cooling (SEEC) physics to create a temperature-controlled, high-humidity microclimate without compressors, chemical refrigerants, or electricity.'}
+          <div className="mt-8 grid gap-6 border-t border-ink/15 pt-8 md:grid-cols-2 md:gap-12">
+            <p className="border-l-2 border-marigold pl-4 font-heading text-lg font-semibold leading-snug text-ink">
+              {seecLead}
             </p>
-            <a
-              href={baseProduct.seecSection?.learnMoreHref || '#/science'}
-              className="mt-5 inline-flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-leaf hover:underline"
-            >
-              <span>{t('product.learn_more')}</span>
-              <span>→</span>
-            </a>
+            {seecRest && (
+              <p className="font-body text-base leading-relaxed text-ink/80">{seecRest}</p>
+            )}
           </div>
+          <a
+            href={baseProduct.seecSection?.learnMoreHref || '#/science'}
+            className="mt-8 inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 font-heading text-xs font-bold uppercase tracking-wider text-cream transition duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sand"
+          >
+            <span>{t('product.learn_more')}</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </a>
         </section>
 
         <section>
