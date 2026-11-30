@@ -47,6 +47,8 @@
   "comparison.alt": "రెఫ్రిజిరేటర్ మరియు ColdEasy పోలిక",
   "comparison.fridge_title": "సాధారణ ఫ్రిజ్",
   "comparison.coldeasy_title": "ColdEasy Box",
+  "comparison.fridge_sub": "Needs a plug",
+  "comparison.coldeasy_sub": "No plug needed",
   "comparison.pt1_fridge": "విద్యుత్తు కావాలి",
   "comparison.pt1_coldeasy": "విద్యుత్తు లేకుండా పని చేస్తుంది",
   "comparison.pt2_fridge": "మాంసం, చేపలు మరియు పాల ఉత్పత్తులు పెట్టవచ్చు",
