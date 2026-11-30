@@ -13,6 +13,9 @@ import {
   Shield,
   Leaf,
   X,
+  Droplets,
+  Thermometer,
+  Weight,
 } from 'lucide-react';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { track } from '../lib/track';
@@ -32,6 +35,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   const { buyNow } = useCart();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [activeFeature, setActiveFeature] = useState<string | null>(null);
 
   // AutoBox Variant Switch: Solar vs AC Grid
   const isAutoBox = baseProduct.id.includes('autobox');
@@ -78,6 +82,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   useEffect(() => {
     setSelectedImageIndex(0);
     setLightboxOpen(false);
+    setActiveFeature(null);
   }, [baseProduct.id, powerVariant]);
 
   // Gallery items (variant-aware for AutoBox Solar vs AC Grid)
@@ -147,12 +152,34 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   const boxFeatures =
     baseProduct.id === 'coldeasy-box'
       ? [
-          { icon: Snowflake, title: t('product.feature.cold'), body: t('product.feature.cold_sub') },
-          { icon: Wind, title: t('product.feature.vent'), body: t('product.feature.vent_sub') },
-          { icon: Shield, title: t('product.feature.durable'), body: t('product.feature.durable_sub') },
-          { icon: Leaf, title: t('product.feature.life'), body: t('product.feature.life_sub') },
+          {
+            icon: Snowflake,
+            title: t('product.feature.cold'),
+            body: t('product.feature.cold_sub'),
+            detail: t('product.feature.cold_desc'),
+          },
+          {
+            icon: Wind,
+            title: t('product.feature.vent'),
+            body: t('product.feature.vent_sub'),
+            detail: t('product.feature.vent_desc'),
+          },
+          {
+            icon: Shield,
+            title: t('product.feature.durable'),
+            body: t('product.feature.durable_sub'),
+            detail: t('product.feature.durable_desc'),
+          },
+          {
+            icon: Leaf,
+            title: t('product.feature.life'),
+            body: t('product.feature.life_sub'),
+            detail: t('product.feature.life_desc'),
+          },
         ]
       : [];
+
+  const featured = boxFeatures.find((feature) => feature.title === activeFeature) ?? null;
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -418,54 +445,99 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
       </div>
 
       <div className="mx-auto mt-16 max-w-[1000px] space-y-16 px-4 sm:mt-20 sm:px-6">
-        <section className="text-center">
+        <section className="text-center" aria-live="polite">
           <h2 className="font-heading text-xs font-bold uppercase tracking-wider text-leaf">
-            {t('product.description')}
+            {featured ? featured.title : t('product.description')}
           </h2>
-          <p className="mx-auto mt-5 max-w-2xl font-body text-base leading-relaxed text-ink-80">
-            {description}
+          <p className="mx-auto mt-5 min-h-24 max-w-2xl font-body text-base leading-relaxed text-ink-80">
+            {featured ? featured.detail : description}
           </p>
         </section>
 
         {boxFeatures.length > 0 && (
           <section className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-            {boxFeatures.map((feature) => (
-              <div key={feature.title} className="px-3 py-4 text-center">
-                <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-leaf/10 text-leaf">
-                  <feature.icon className="h-5 w-5" strokeWidth={1.75} />
-                </span>
-                <h3 className="mt-3 font-heading text-sm font-semibold text-ink">{feature.title}</h3>
-                <p className="mt-1 font-body text-sm leading-relaxed text-ink-60">{feature.body}</p>
-              </div>
-            ))}
+            {boxFeatures.map((feature) => {
+              const selected = activeFeature === feature.title;
+              return (
+                <button
+                  key={feature.title}
+                  type="button"
+                  aria-pressed={selected}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') setActiveFeature(feature.title);
+                  }}
+                  onPointerLeave={(event) => {
+                    if (event.pointerType === 'mouse') {
+                      setActiveFeature((current) => (current === feature.title ? null : current));
+                    }
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === 'mouse') return;
+                    setActiveFeature((current) => (current === feature.title ? null : feature.title));
+                  }}
+                  onFocus={() => setActiveFeature(feature.title)}
+                  onBlur={() =>
+                    setActiveFeature((current) => (current === feature.title ? null : current))
+                  }
+                  className={`cursor-pointer rounded-2xl px-3 py-4 text-center transition duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:bg-white hover:shadow-[0_12px_28px_rgba(37,26,16,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf ${
+                    selected ? '-translate-y-1 bg-white shadow-[0_12px_28px_rgba(37,26,16,0.08)]' : ''
+                  }`}
+                >
+                  <span
+                    className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full transition duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      selected ? 'scale-110 bg-leaf text-white' : 'bg-leaf/10 text-leaf'
+                    }`}
+                  >
+                    <feature.icon className="h-5 w-5" strokeWidth={1.75} />
+                  </span>
+                  <h3 className="mt-3 font-heading text-sm font-semibold text-ink">{feature.title}</h3>
+                  <p className="mt-1 font-body text-sm leading-relaxed text-ink-60">{feature.body}</p>
+                </button>
+              );
+            })}
           </section>
         )}
 
         {highlightStats.length > 0 && (
-          <section className="overflow-hidden rounded-[32px] bg-leaf px-5 py-10 text-white sm:px-8">
-            <p className="text-center font-heading text-xs font-bold uppercase tracking-wider text-white/70">
-              {t('product.highlights_kicker')}
-            </p>
-            <h2 className="mt-3 text-center font-heading text-3xl font-bold sm:text-4xl">
-              {t('product.highlights_line')}{' '}
-              <span className="text-marigold">{t('product.highlights_em')}</span>
-            </h2>
-            <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
-              {highlightStats.map((stat) => (
-                <div key={stat.label} className="px-2 py-3 text-center">
-                  <p className="font-heading text-4xl font-extrabold text-marigold">{stat.value}</p>
-                  <p className="mt-1 font-body text-sm text-white/80">{stat.label}</p>
-                </div>
-              ))}
+          <section className="overflow-hidden rounded-[28px] bg-[#1c3218] px-6 py-8 text-[#F7F4EC] sm:px-10 sm:py-10 dark:bg-[#101a0e] dark:ring-1 dark:ring-[#F7F4EC]/10">
+            <div className="max-w-xl">
+              <p className="font-heading text-xs font-bold uppercase tracking-wider text-marigold">
+                {t('product.highlights_kicker')}
+              </p>
+              <h2 className="mt-3 font-heading text-3xl font-bold leading-tight sm:text-4xl">
+                {t('product.highlights_line')}{' '}
+                <span className="text-marigold">{t('product.highlights_em')}</span>
+              </h2>
+            </div>
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {highlightStats.map((stat) => {
+                const StatIcon =
+                  stat.label === t('product.stat.cooling')
+                    ? Wind
+                    : stat.label === t('product.stat.delta')
+                      ? Thermometer
+                      : stat.label === t('product.stat.humidity')
+                        ? Droplets
+                        : Weight;
+                return (
+                  <div key={stat.label} className="rounded-2xl bg-white/10 px-4 py-5">
+                    <StatIcon className="h-5 w-5 text-marigold" strokeWidth={1.75} aria-hidden="true" />
+                    <p className="mt-4 font-heading text-3xl font-extrabold text-[#F7F4EC] sm:text-4xl">
+                      {stat.value}
+                    </p>
+                    <p className="mt-1 font-body text-sm text-[#F7F4EC]/80">{stat.label}</p>
+                  </div>
+                );
+              })}
             </div>
             {highlightChips.length > 0 && (
-              <div className="mt-8 grid grid-cols-2 gap-2 rounded-2xl bg-[#F7F4EC] p-2 text-ink sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#F7F4EC]/15 pt-3 sm:grid-cols-4">
                 {highlightChips.map((chip) => (
-                  <div key={chip.label} className="rounded-xl px-4 py-4 text-center">
-                    <p className="font-heading text-xs font-bold uppercase tracking-wider text-ink-60">
+                  <div key={chip.label} className="px-1 py-3">
+                    <p className="font-heading text-xs font-bold uppercase tracking-wider text-[#F7F4EC]/70">
                       {chip.label}
                     </p>
-                    <p className="mt-1 font-heading text-sm font-bold">{chip.value}</p>
+                    <p className="mt-1 font-heading text-sm font-bold text-[#F7F4EC]">{chip.value}</p>
                   </div>
                 ))}
               </div>
