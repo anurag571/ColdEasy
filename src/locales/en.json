@@ -50,6 +50,8 @@
   "comparison.alt": "Refrigerator vs ColdEasy Comparison",
   "comparison.fridge_title": "Conventional Fridge",
   "comparison.coldeasy_title": "ColdEasy Box",
+  "comparison.fridge_sub": "Needs a plug",
+  "comparison.coldeasy_sub": "No plug needed",
   "comparison.pt1_fridge": "Requires electricity",
   "comparison.pt1_coldeasy": "Works without electricity",
   "comparison.pt2_fridge": "Can store meat, fish & dairy products",
