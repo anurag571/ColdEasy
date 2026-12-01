@@ -125,8 +125,8 @@ export const SciencePage: React.FC = () => {
           Copy on the left. Tomato photos roll in along the day timeline on the right.
           ========================================================================= */}
       <section className="relative w-full overflow-hidden border-b border-white/10 bg-[#14100B] py-10 text-[#EDE8DE] sm:py-14">
-        <div className="relative z-10 mx-auto max-w-[1100px] px-4 sm:px-6">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-10">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)] lg:gap-8">
             <div className="flex flex-col items-start text-left">
               <span className="mb-3 inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1 font-heading text-[10px] font-bold uppercase tracking-wider text-[#EDE8DE]/80">
                 {t('science.badge')}
