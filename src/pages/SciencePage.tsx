@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Thermometer, Droplets, ShoppingBag, Info, RotateCcw, Activity } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Thermometer, Droplets, Info, Activity } from 'lucide-react';
 import { HeatDiagram } from '../components/HeatDiagram';
+import { ScienceHeroTimeline } from '../components/ScienceHeroTimeline';
 import { HumidityDiagram } from '../components/HumidityDiagram';
 import { SeecAnimationPlayer } from '../components/SeecAnimationPlayer';
 import { OptimizedImage } from '../components/OptimizedImage';
@@ -82,55 +83,6 @@ export const SciencePage: React.FC = () => {
   const [cropDay, setCropDay] = useState(8);
   const [selectedLabCrop, setSelectedLabCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
 
-  // Tomato decay time-lapse. Loops while the hero is on screen.
-  const tomatoVideoRef = useRef<HTMLVideoElement>(null);
-  const tomatoStageRef = useRef<HTMLDivElement>(null);
-  const [decayProgress, setDecayProgress] = useState(0);
-
-  const freshnessStages = [
-    { id: 'fresh', at: 0, key: 'science.stage.fresh' },
-    { id: 'holding', at: 0.34, key: 'science.stage.holding' },
-    { id: 'ageing', at: 0.67, key: 'science.stage.ageing' },
-  ] as const;
-
-  const activeStage =
-    [...freshnessStages].reverse().find((stage) => decayProgress >= stage.at) ?? freshnessStages[0];
-
-  const updateDecayProgress = () => {
-    const video = tomatoVideoRef.current;
-    if (!video || !video.duration) return;
-    setDecayProgress(Math.min(1, video.currentTime / video.duration));
-  };
-
-  const startTomatoAnimation = () => {
-    const video = tomatoVideoRef.current;
-    if (!video) return;
-    video.currentTime = 0;
-    video.muted = true;
-    video.play().catch(() => {});
-  };
-
-  useEffect(() => {
-    const stage = tomatoStageRef.current;
-    const video = tomatoVideoRef.current;
-    if (!stage || !video) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
-          video.play().catch(() => {});
-        } else if (!entry.isIntersecting) {
-          video.pause();
-        }
-      },
-      { threshold: [0, 0.35, 0.6] },
-    );
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, []);
-
   const scrollToIntro = () => {
     const el = document.getElementById('science-intro');
     if (el) {
@@ -169,116 +121,50 @@ export const SciencePage: React.FC = () => {
   return (
     <div className="w-full bg-cream text-ink">
       {/* =========================================================================
-          1. HERO: DARK CINEMATIC SECTION
-          Headline: "The Science of Freshness" with "Science" in sky accent
-          Subline: "How science keeps your produce fresher for longer."
-          Buttons: GET STARTED (ColdEasy Box) & LEARN MORE (smooth scroll)
-          Tomato decay time-lapse loops while this hero is on screen
+          1. HERO: compact dark band
+          Copy on the left. Tomato photos roll in along the day timeline on the right.
           ========================================================================= */}
-      <section className="relative w-full bg-[#14100B] text-[#EDE8DE] py-16 sm:py-24 md:py-28 overflow-hidden border-b border-white/10">
-        {/* Ambient atmospheric glow */}
-        <div
-          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-sky/15 rounded-full blur-[120px] pointer-events-none"
-          aria-hidden="true"
-        />
-
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            {/* Left Column: Headlines & Action Buttons */}
-            <div className="lg:col-span-7 flex flex-col items-start text-left">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-white/10">
+      <section className="relative w-full overflow-hidden border-b border-white/10 bg-[#14100B] py-10 text-[#EDE8DE] sm:py-14">
+        <div className="relative z-10 mx-auto max-w-[1100px] px-4 sm:px-6">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-10">
+            <div className="flex flex-col items-start text-left">
+              <span className="mb-3 inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1 font-heading text-[10px] font-bold uppercase tracking-wider text-[#EDE8DE]/80">
                 {t('science.badge')}
               </span>
 
-              <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-[58px] text-[#EDE8DE] leading-[1.1] tracking-tight">
+              <h1 className="font-heading text-3xl font-black leading-[1.05] tracking-tight text-[#EDE8DE] sm:text-4xl lg:text-5xl">
                 {t('science.title_before')}
                 <span className="text-sky">{t('science.title_accent')}</span>
                 {t('science.title_after')}
               </h1>
 
-              <p className="mt-4 text-base sm:text-xl text-[#EDE8DE]/90 font-heading font-bold">
+              <p className="mt-3 font-heading text-base font-bold text-[#EDE8DE]/90 sm:text-lg">
                 {t('science.sub')}
               </p>
 
-              <p className="mt-3 text-xs sm:text-sm text-[#EDE8DE]/70 font-body max-w-xl leading-relaxed">
+              <p className="mt-2 max-w-md font-body text-xs leading-relaxed text-[#EDE8DE]/70 sm:text-sm">
                 {t('science.body')}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a
                   href="#/products/coldeasy-box"
-                  className="py-3.5 px-8 rounded-full bg-leaf text-white font-heading font-extrabold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-md flex items-center gap-2 active:scale-95 cursor-pointer"
+                  className="cursor-pointer rounded-full bg-leaf px-6 py-2.5 font-heading text-xs font-extrabold uppercase tracking-wider text-white shadow-md transition-all hover:bg-leaf/90 active:scale-95"
                 >
-                  <ShoppingBag className="w-4 h-4" />
                   {t('science.cta')}
                 </a>
 
                 <button
                   type="button"
                   onClick={scrollToIntro}
-                  className="py-3.5 px-7 rounded-full border-2 border-[#EDE8DE]/30 text-[#EDE8DE] font-heading font-bold text-xs uppercase tracking-wider hover:bg-white/10 transition-all cursor-pointer active:scale-95"
+                  className="cursor-pointer rounded-full border border-[#EDE8DE]/30 px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider text-[#EDE8DE] transition-all hover:bg-white/10 active:scale-95"
                 >
                   {t('science.more')}
                 </button>
               </div>
             </div>
 
-            {/* Right Column: Tomato decay time-lapse */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center">
-              <div
-                ref={tomatoStageRef}
-                className="w-full max-w-[460px] p-4 rounded-[28px] bg-white/5 border border-white/10 shadow-2xl backdrop-blur-xs flex flex-col items-center"
-              >
-                <div className="w-full flex items-center justify-between text-[11px] font-heading font-bold uppercase tracking-wider text-[#EDE8DE]/60 px-2 pb-2 border-b border-white/10">
-                  <span>{t('science.decay')}</span>
-                  <span className="text-chilli font-extrabold">{t('science.ambient')}</span>
-                </div>
-
-                <div className="relative mt-3 w-full">
-                  <video
-                    ref={tomatoVideoRef}
-                    src="/video/tomato-decaying-timelapse-1080.mp4"
-                    className="w-full h-auto block rounded-2xl bg-black/20"
-                    muted
-                    loop
-                    playsInline
-                    preload="auto"
-                    onTimeUpdate={updateDecayProgress}
-                  />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-2xl bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pb-3 pt-12">
-                    <span className="font-heading text-sm font-bold text-white">{t(activeStage.key)}</span>
-                    <div className="relative mx-1 mt-2 h-1.5 rounded-full bg-white/25">
-                      <div
-                        className="absolute inset-y-0 left-0 rounded-full bg-white/80"
-                        style={{ width: `${decayProgress * 100}%` }}
-                      />
-                    </div>
-                    <div className="mt-1.5 flex justify-between font-heading text-[10px] font-bold text-white/80">
-                      {freshnessStages.map((stage) => (
-                        <span key={stage.id} className={stage.id === activeStage.id ? 'text-white' : ''}>
-                          {t(stage.key)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3 w-full flex justify-end">
-                  <button
-                    type="button"
-                    onClick={startTomatoAnimation}
-                    className="inline-flex items-center gap-1 text-[11px] font-heading font-semibold text-sky hover:text-white transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>{t('science.replay')}</span>
-                  </button>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-[#EDE8DE]/70 mt-3 text-center max-w-xs">
-                {t('science.illustrative')}
-              </p>
-            </div>
+            <ScienceHeroTimeline />
           </div>
         </div>
       </section>

@@ -243,7 +243,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   };
 
   return (
-    <div className="w-full bg-[#FAF7F0] pb-24 md:pb-20">
+    <div className="page-wash w-full pb-24 md:pb-20">
       {/* Breadcrumb */}
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6 pb-2">
         <nav

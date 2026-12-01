@@ -262,7 +262,7 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
   const currentPolicy = policyMeta[type];
 
   return (
-    <div className="w-full bg-cream py-10 md:py-16">
+    <div className="page-wash w-full py-10 md:py-16">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6">
         {/* Banner at top of each page */}
         <div className="mb-8 p-3.5 rounded-2xl bg-sand border border-ink/10 flex items-center justify-center gap-2.5 text-center text-xs text-ink font-body">

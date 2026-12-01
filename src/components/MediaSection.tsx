@@ -142,57 +142,59 @@ export const MediaSection: React.FC = () => {
 
   return (
     <section className="home-fade home-fade-cream relative w-full bg-studio py-16 md:py-24">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-        <div className="mb-8 md:mb-12 flex items-center gap-3">
-          <div
-            className="w-1 h-7 sm:h-8 rounded-full overflow-hidden flex flex-col shrink-0"
-            aria-hidden="true"
-          >
-            <span className="w-full h-1/4 bg-sky" />
-            <span className="w-full h-1/4 bg-marigold" />
-            <span className="w-full h-1/4 bg-chilli" />
-            <span className="w-full h-1/4 bg-leaf" />
-          </div>
-          <h2 className="copy-reveal font-heading font-bold text-xl sm:text-2xl md:text-3xl uppercase tracking-wider text-ink">
-            {t('media.featured')}
-          </h2>
-          <button
-            type="button"
-            onClick={() => {
-              if (reducedMotion) return;
-              setIsPaused((paused) => !paused);
-            }}
-            aria-pressed={isPaused || reducedMotion}
-            className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-1.5 font-heading text-xs font-bold uppercase tracking-wider text-ink"
-          >
-            {isPaused || reducedMotion ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            {isPaused || reducedMotion ? t('media.play') : t('media.pause')}
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={`media-marquee relative w-full overflow-hidden ${reducedMotion ? 'overflow-x-auto snap-x snap-mandatory' : ''}`}
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
-      >
-        <div
-          className={`flex w-max gap-6 px-4 sm:gap-8 sm:px-6 ${
-            reducedMotion || isPaused ? '' : `media-marquee-track ${isPaused ? 'is-paused' : ''}`
-          }`}
-        >
-          {loop.map(({ item, copy }) => (
-            <div key={`${item.id}-${copy}`} className={reducedMotion ? 'snap-start' : undefined}>
-              <MediaCard
-                item={item}
-                copy={copy}
-                readLabel={t('media.read')}
-                instagramLabel={t('media.view_instagram')}
-              />
+      <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6">
+        <div className="overflow-hidden rounded-[28px] border border-ink/10 bg-white shadow-xs">
+          <div className="flex items-center gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
+            <div
+              className="flex h-7 w-1 shrink-0 flex-col overflow-hidden rounded-full sm:h-8"
+              aria-hidden="true"
+            >
+              <span className="h-1/4 w-full bg-sky" />
+              <span className="h-1/4 w-full bg-marigold" />
+              <span className="h-1/4 w-full bg-chilli" />
+              <span className="h-1/4 w-full bg-leaf" />
             </div>
-          ))}
+            <h2 className="copy-reveal font-heading text-xl font-bold uppercase tracking-wider text-ink sm:text-2xl md:text-3xl">
+              {t('media.featured')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                if (reducedMotion) return;
+                setIsPaused((paused) => !paused);
+              }}
+              aria-pressed={isPaused || reducedMotion}
+              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-ink/15 bg-sand px-3 py-1.5 font-heading text-xs font-bold uppercase tracking-wider text-ink"
+            >
+              {isPaused || reducedMotion ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {isPaused || reducedMotion ? t('media.play') : t('media.pause')}
+            </button>
+          </div>
+
+          <div
+            className={`media-marquee relative mt-6 w-full pb-6 ${reducedMotion ? 'snap-x snap-mandatory overflow-x-auto' : ''}`}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onTouchStart={() => setIsPaused(true)}
+            onTouchEnd={() => setIsPaused(false)}
+          >
+            <div
+              className={`flex w-max gap-6 px-5 sm:gap-8 sm:px-7 ${
+                reducedMotion || isPaused ? '' : `media-marquee-track ${isPaused ? 'is-paused' : ''}`
+              }`}
+            >
+              {loop.map(({ item, copy }) => (
+                <div key={`${item.id}-${copy}`} className={reducedMotion ? 'snap-start' : undefined}>
+                  <MediaCard
+                    item={item}
+                    copy={copy}
+                    readLabel={t('media.read')}
+                    instagramLabel={t('media.view_instagram')}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>
