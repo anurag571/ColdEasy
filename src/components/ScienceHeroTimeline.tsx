@@ -43,7 +43,7 @@ export function ScienceHeroTimeline() {
   const lineStops = STAGES.map((_, index) => index / (STAGES.length - 1));
 
   return (
-    <div ref={ref} className="w-full">
+    <div ref={ref} className="w-full" style={{ containerType: 'inline-size' }}>
       <div className="grid items-end" style={{ gridTemplateColumns: COLUMNS }}>
         {STAGES.map((stage, index) => (
           <div key={stage.day} className="flex justify-center">
@@ -53,9 +53,9 @@ export function ScienceHeroTimeline() {
               width={1024}
               height={1024}
               aria-hidden="true"
-              className="block h-auto max-h-32 w-full object-contain sm:max-h-40 lg:max-h-56"
+              className="block h-auto max-w-none object-contain"
               style={{
-                width: `${stage.scale * 100}%`,
+                width: `${stage.scale * 24}cqw`,
                 maskImage: 'radial-gradient(circle at 50% 44%, #000 46%, transparent 72%)',
                 WebkitMaskImage: 'radial-gradient(circle at 50% 44%, #000 46%, transparent 72%)',
               }}
