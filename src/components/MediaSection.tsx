@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import mediaData from '../content/media.json';
 
@@ -124,7 +123,6 @@ const MediaCard: React.FC<{
 
 export const MediaSection: React.FC = () => {
   const { t } = useLanguage();
-  const [isPaused, setIsPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -141,9 +139,9 @@ export const MediaSection: React.FC = () => {
   }));
 
   return (
-    <section className="home-fade home-fade-cream relative w-full bg-studio py-16 md:py-24">
+    <section className="home-fade home-fade-cream relative w-full bg-cream py-16 md:py-24">
       <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6">
-        <div className="overflow-hidden rounded-[28px] border border-ink/10 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-[28px] border border-ink/10 bg-studio shadow-xs">
           <div className="flex items-center gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
             <div
               className="flex h-7 w-1 shrink-0 flex-col overflow-hidden rounded-full sm:h-8"
@@ -157,31 +155,15 @@ export const MediaSection: React.FC = () => {
             <h2 className="copy-reveal font-heading text-xl font-bold uppercase tracking-wider text-ink sm:text-2xl md:text-3xl">
               {t('media.featured')}
             </h2>
-            <button
-              type="button"
-              onClick={() => {
-                if (reducedMotion) return;
-                setIsPaused((paused) => !paused);
-              }}
-              aria-pressed={isPaused || reducedMotion}
-              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-ink/15 bg-sand px-3 py-1.5 font-heading text-xs font-bold uppercase tracking-wider text-ink"
-            >
-              {isPaused || reducedMotion ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              {isPaused || reducedMotion ? t('media.play') : t('media.pause')}
-            </button>
           </div>
 
           <div
             className={`media-marquee relative mt-6 w-full pb-6 ${reducedMotion ? 'snap-x snap-mandatory overflow-x-auto' : ''}`}
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
-            onTouchStart={() => setIsPaused(true)}
-            onTouchEnd={() => setIsPaused(false)}
           >
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-studio to-transparent sm:w-16" aria-hidden="true" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-studio to-transparent sm:w-16" aria-hidden="true" />
             <div
-              className={`flex w-max gap-6 px-5 sm:gap-8 sm:px-7 ${
-                reducedMotion || isPaused ? '' : `media-marquee-track ${isPaused ? 'is-paused' : ''}`
-              }`}
+              className={`flex w-max gap-6 px-5 sm:gap-8 sm:px-7 ${reducedMotion ? '' : 'media-marquee-track'}`}
             >
               {loop.map(({ item, copy }) => (
                 <div key={`${item.id}-${copy}`} className={reducedMotion ? 'snap-start' : undefined}>
