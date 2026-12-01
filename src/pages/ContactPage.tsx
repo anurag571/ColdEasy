@@ -16,6 +16,7 @@ export const ContactPage: React.FC = () => {
     name: '',
     mobile: '',
     email: '',
+    enquiryType: 'customer',
     userRole: 'Farmer',
     state: 'Maharashtra',
     pincode: '',
@@ -53,6 +54,7 @@ export const ContactPage: React.FC = () => {
     console.log('[ColdEasy Contact Form Submission]:', formData);
     track('generate_lead', {
       form_type: 'contact',
+      enquiry_type: formData.enquiryType,
       state: formData.state,
     });
     setIsSubmitted(true);
@@ -242,6 +244,22 @@ export const ContactPage: React.FC = () => {
                 />
               </div>
 
+              <div>
+                <label className="block text-xs font-heading font-bold uppercase tracking-wider text-ink mb-1.5">
+                  {t('contact.enquiry')}
+                </label>
+                <select
+                  value={formData.enquiryType}
+                  onChange={(e) => setFormData({ ...formData, enquiryType: e.target.value })}
+                  className="min-h-[44px] w-full rounded-full border border-ink-40/60 bg-white px-4 py-3 text-xs font-medium focus:border-leaf focus:outline-hidden sm:text-sm"
+                >
+                  <option value="customer">{t('contact.enquiry.customer')}</option>
+                  <option value="bulk">{t('contact.enquiry.bulk')}</option>
+                  <option value="partner">{t('contact.enquiry.partner')}</option>
+                  <option value="media">{t('contact.enquiry.media')}</option>
+                </select>
+              </div>
+
               {/* I am a */}
               <div>
                 <label className="block text-xs font-heading font-bold uppercase tracking-wider text-ink mb-1.5">
@@ -337,6 +355,7 @@ export const ContactPage: React.FC = () => {
                     name: '',
                     mobile: '',
                     email: '',
+                    enquiryType: 'customer',
                     userRole: 'Farmer',
                     state: 'Maharashtra',
                     pincode: '',

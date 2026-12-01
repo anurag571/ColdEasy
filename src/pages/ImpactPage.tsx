@@ -1,8 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { SectionHeading } from '../components/SectionHeading';
 import { IMPACT_METRICS, TESTIMONIAL_STORIES } from '../data/mock';
+import deploymentsFile from '../content/deployments.json';
 import { Leaf, TrendingUp, Users, ShieldCheck, BookOpen, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+
+type DeploymentPhoto = {
+  src: string;
+  place: string;
+  date: string;
+  alt: string;
+  consent: string;
+};
+
+const deploymentStates = [...deploymentsFile.states].sort((a, b) => a.name.localeCompare(b.name));
+
+function publishedPhotos(photos: DeploymentPhoto[]) {
+  return photos.filter((photo) => photo.place && photo.date && photo.consent);
+}
 
 const METRIC_KEYS: Record<string, string> = {
   'Units deployed': 'impact.units',
@@ -343,25 +358,30 @@ export const ImpactPage: React.FC = () => {
             </p>
           </div>
 
+          {/* TODO(client): stories list Latur (Maharashtra) and Andhra Pradesh, which are not in the deployment list. Confirm. */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
-              <span className="font-heading font-bold text-base text-ink block">Bihar</span>
-              <span className="text-[11px] text-ink-60 font-body">{t('impact.bihar')}</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
-              <span className="font-heading font-bold text-base text-ink block">Maharashtra</span>
-              <span className="text-[11px] text-ink-60 font-body">{t('impact.mh')}</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
-              <span className="font-heading font-bold text-base text-ink block">
-                Andhra Pradesh
-              </span>
-              <span className="text-[11px] text-ink-60 font-body">{t('impact.ap')}</span>
-            </div>
-            <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
-              <span className="font-heading font-bold text-base text-ink block">Karnataka</span>
-              <span className="text-[11px] text-ink-60 font-body">{t('impact.ka')}</span>
-            </div>
+            {deploymentStates.map((state) => {
+              const photos = publishedPhotos(state.photos as DeploymentPhoto[]);
+              return (
+                <div key={state.id}>
+                  <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
+                    <span className="font-heading font-bold text-base text-ink block">{state.name}</span>
+                  </div>
+                  {photos.length > 0 && (
+                    <div className="mt-2 flex gap-2 overflow-x-auto">
+                      {photos.map((photo) => (
+                        <img
+                          key={photo.src}
+                          src={photo.src}
+                          alt={photo.alt}
+                          className="h-24 w-24 shrink-0 rounded-xl object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>

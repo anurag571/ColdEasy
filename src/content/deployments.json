@@ -1,0 +1,9 @@
+{
+  "notes": "Source: ColdEasy Field Deployments tab, 1 Dec 2026. Photos go in public/impact/deployments/<state-id>/ after download from the client's Drive and consent check. place and date are required before a photo is shown.",
+  "states": [
+    { "id": "bihar", "name": "Bihar", "photos": [] },
+    { "id": "karnataka", "name": "Karnataka", "photos": [] },
+    { "id": "nagaland", "name": "Nagaland", "photos": [] },
+    { "id": "telangana", "name": "Telangana", "photos": [] }
+  ]
+}

@@ -111,6 +111,10 @@ export const CheckoutPage: React.FC = () => {
       setContactError('checkout.err.mobile');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setContactError('checkout.err.email');
+      return;
+    }
     setContactError('');
     setActiveStep(2);
   };
@@ -155,6 +159,7 @@ export const CheckoutPage: React.FC = () => {
 
   // Calculations
   const isFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD;
+  // TODO(client): shipping charge comes from the courier API (Amazon Shipping) in the production build. Flat ₹250 / free above ₹5,000 is still sample data.
   const shippingAmount = isFreeShipping ? 0 : 250;
   const totalAmount = subtotal + shippingAmount;
   const isEmiAvailable = totalAmount >= EMI_THRESHOLD;
@@ -421,6 +426,7 @@ export const CheckoutPage: React.FC = () => {
 
                 {activeStep === 1 && (
                   <form
+                    noValidate
                     onSubmit={handleContactSubmit}
                     className="p-5 sm:p-6 space-y-4 animate-in fade-in duration-200"
                   >
@@ -445,7 +451,9 @@ export const CheckoutPage: React.FC = () => {
                           autoFocus
                         />
                       </div>
-                      {contactError && <p className="text-xs text-chilli mt-1">{contactError ? t(contactError) : ''}</p>}
+                      {contactError === 'checkout.err.mobile' && (
+                        <p className="text-xs text-chilli mt-1">{t(contactError)}</p>
+                      )}
                     </div>
 
                     <div>
@@ -454,11 +462,19 @@ export const CheckoutPage: React.FC = () => {
                       </label>
                       <input
                         type="email"
+                        required
+                        autoComplete="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (contactError === 'checkout.err.email') setContactError('');
+                        }}
                         placeholder="you@example.com"
                         className="w-full min-h-[44px] px-4 py-2.5 rounded-full border border-ink-40/60 text-xs sm:text-sm font-medium focus:border-leaf focus:outline-hidden"
                       />
+                      {contactError === 'checkout.err.email' && (
+                        <p className="text-xs text-chilli mt-1">{t(contactError)}</p>
+                      )}
                     </div>
 
                     <label className="flex items-center gap-2.5 pt-1 cursor-pointer">

@@ -170,12 +170,7 @@ export const SciencePage: React.FC = () => {
       </section>
       <WaveDivider variant="soft" className="-mt-10 text-cream md:-mt-[72px]" />
 
-      {/* =========================================================================
-          2. SCIENCE OF FRESHNESS INTRO
-          Centered heading
-          The two paragraphs flowing across the page verbatim from requirements
-          TODO(client): add a source for the 1.3 billion figure.
-          ========================================================================= */}
+      {/* Science of freshness intro. The 1.3 billion tonne figure is FAO (2011) only. */}
       <section id="science-intro" className="w-full bg-cream py-16 sm:py-24 border-b border-ink/10">
         <div className="max-w-[960px] mx-auto px-4 sm:px-6 text-center">
           <div className="flex items-center justify-center gap-3 mb-6">
@@ -187,13 +182,23 @@ export const SciencePage: React.FC = () => {
           </div>
 
           <div className="space-y-6 text-sm sm:text-base text-ink-80 font-body leading-relaxed max-w-3xl mx-auto text-left sm:text-center">
+            <p>{t('science.intro_fao')}</p>
+            <p className="text-xs text-ink-60">
+              <a
+                href="https://www.fao.org/4/mb060e/mb060e00.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-leaf"
+              >
+                {t('science.intro_fao_source')}
+              </a>
+            </p>
             <p>
               {t('science.intro_1')}
             </p>
             <p>
               {t('science.intro_2')}
             </p>
-            {/* TODO(client): add a source for the 1.3 billion figure. */}
           </div>
         </div>
       </section>
