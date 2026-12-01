@@ -881,12 +881,12 @@ export const FAQS: FaqItem[] = [
 export const FREE_SHIPPING_THRESHOLD = 5000;
 export const EMI_THRESHOLD = 15000;
 
-// Impact figures have no source yet (11:I-01).
+// Client figures, 1 Dec 2026.
 export const IMPACT_METRICS = [
-  { label: 'Units deployed', value: '[TBC]' },
-  { label: 'Households impacted', value: '[TBC]' },
-  { label: 'Tonnes food waste avoided', value: '[TBC]' },
-  { label: 'Income protected / generated', value: '[TBC]' },
+  { label: 'Units deployed', value: '900+' },
+  { label: 'Households impacted', value: '400+' },
+  { label: 'Tonnes food waste avoided', value: '900+' },
+  { label: 'Income protected / generated', value: '₹480 Lakh' },
 ];
 
 export interface TeamMember {
