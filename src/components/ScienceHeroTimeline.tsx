@@ -53,7 +53,7 @@ export function ScienceHeroTimeline() {
               width={1024}
               height={1024}
               aria-hidden="true"
-              className="block h-auto max-h-24 w-full object-contain sm:max-h-32 lg:max-h-40"
+              className="block h-auto max-h-32 w-full object-contain sm:max-h-40 lg:max-h-56"
               style={{
                 width: `${stage.scale * 100}%`,
                 maskImage: 'radial-gradient(circle at 50% 44%, #000 46%, transparent 72%)',
