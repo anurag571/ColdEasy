@@ -599,7 +599,8 @@ html.dark .shadow-2xl {
   animation: marquee-ltr 48s linear infinite;
 }
 
-.media-marquee-track.is-paused {
+.media-marquee:has(a:hover) .media-marquee-track,
+.media-marquee:has(a:focus-visible) .media-marquee-track {
   animation-play-state: paused;
 }
 

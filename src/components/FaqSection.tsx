@@ -27,7 +27,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ title, subtitle, classNa
   };
 
   return (
-    <section className={`home-fade home-fade-studio relative w-full bg-cream py-16 md:py-24 ${className}`}>
+    <section className={`home-fade home-fade-cream relative w-full bg-cream py-16 md:py-24 ${className}`}>
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <SectionHeading title={displayTitle} subtitle={displaySubtitle} titleClassName="copy-reveal" />
 
