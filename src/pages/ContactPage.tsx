@@ -7,6 +7,9 @@ import { Mail, Phone, MessageCircle, MapPin, ExternalLink, CheckCircle2, Send } 
 import { useLanguage } from '../context/LanguageContext';
 import { COMPANY } from '../content/company';
 
+const contactTileClass =
+  'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border border-ink/10 bg-white p-6 shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
 export const ContactPage: React.FC = () => {
   const { t } = useLanguage();
   const [formData, setFormData] = useState({
@@ -56,7 +59,7 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full bg-cream py-10 md:py-16">
+    <div className="page-wash w-full py-10 md:py-16">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="mb-10">
           <SectionHeading
@@ -70,8 +73,9 @@ export const ContactPage: React.FC = () => {
           {/* Tile 1: Email */}
           <a
             href="mailto:info@coldeasy.in"
-            className="p-6 rounded-[24px] bg-white border border-ink/10 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
+            className={contactTileClass}
           >
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
             <div>
               <div className="w-12 h-12 rounded-2xl bg-sky-light flex items-center justify-center mb-4 text-ink group-hover:scale-105 transition-transform">
                 <Mail className="w-6 h-6 text-leaf" />
@@ -91,8 +95,9 @@ export const ContactPage: React.FC = () => {
           {/* Tile 2: Call */}
           <a
             href="tel:+919182968542"
-            className="p-6 rounded-[24px] bg-white border border-ink/10 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
+            className={contactTileClass}
           >
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
             <div>
               <div className="w-12 h-12 rounded-2xl bg-leaf-light flex items-center justify-center mb-4 text-leaf group-hover:scale-105 transition-transform">
                 <Phone className="w-6 h-6 text-leaf" />
@@ -113,8 +118,9 @@ export const ContactPage: React.FC = () => {
             href="https://api.whatsapp.com/send/?phone=919182968542&text&type=phone_number&app_absent=0"
             target="_blank"
             rel="noopener noreferrer"
-            className="p-6 rounded-[24px] bg-white border border-ink/10 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
+            className={contactTileClass}
           >
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
             <div>
               <div className="w-12 h-12 rounded-2xl bg-marigold-light flex items-center justify-center mb-4 text-ink group-hover:scale-105 transition-transform">
                 <MessageCircle className="w-6 h-6 text-ink" />
@@ -133,7 +139,8 @@ export const ContactPage: React.FC = () => {
           </a>
 
           {/* Tile 4: Address */}
-          <div className="p-6 rounded-[24px] bg-white border border-ink/10 shadow-2xs flex flex-col justify-between">
+          <div className={contactTileClass}>
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
             <div>
               <div className="w-12 h-12 rounded-2xl bg-sand flex items-center justify-center mb-4 text-ink">
                 <MapPin className="w-6 h-6 text-leaf" />

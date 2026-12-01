@@ -25,9 +25,9 @@ export const ImpactPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-full bg-cream text-ink">
+    <div className="page-wash w-full text-ink">
       {/* 1. HERO: "Cooling for a Resilient Future" */}
-      <section className="w-full bg-[#FAF7F0] py-14 sm:py-20 md:py-24 border-b border-ink/10">
+      <section className="w-full py-14 sm:py-20 md:py-24 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="max-w-3xl mx-auto text-center">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-leaf-light text-leaf text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-leaf/20">

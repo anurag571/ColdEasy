@@ -456,6 +456,16 @@ html.dark .how-works-stage {
   --home-fade-from: var(--color-studio);
 }
 
+/* Same warm ground as the home hero, easing back to the page colour. */
+.page-wash {
+  background-color: var(--color-cream);
+  background-image: linear-gradient(to bottom, #dccfb8 0%, #e4dccb 18rem, var(--color-cream) 36rem);
+}
+
+html.dark .page-wash {
+  background-image: linear-gradient(to bottom, #221e17 0%, #181510 18rem, var(--color-cream) 36rem);
+}
+
 html.dark .home-fade-works {
   --home-fade-from: #181510;
 }

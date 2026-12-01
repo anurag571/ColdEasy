@@ -217,7 +217,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
   };
 
   return (
-    <div className="w-full bg-cream py-10 md:py-16">
+    <div className="page-wash w-full py-10 md:py-16">
       <div className="max-w-[800px] mx-auto px-4 sm:px-6">
         <SectionHeading title={title} subtitle={subtitle} isCentered />
 

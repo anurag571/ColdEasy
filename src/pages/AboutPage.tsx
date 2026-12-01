@@ -47,9 +47,9 @@ const publishedMilestones = journeyMilestones.filter(
 export const AboutPage: React.FC = () => {
   const { t } = useLanguage();
   return (
-    <div className="w-full bg-cream">
+    <div className="page-wash w-full">
       {/* 1. HERO */}
-      <section className="w-full bg-cream py-14 sm:py-20 border-b border-ink/5">
+      <section className="w-full py-14 sm:py-20 border-b border-ink/5">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 text-center max-w-3xl">
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-marigold-light text-ink text-xs font-heading font-bold uppercase tracking-wider mb-4">
             {t('about.badge')}
