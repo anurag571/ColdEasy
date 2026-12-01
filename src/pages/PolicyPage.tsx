@@ -101,18 +101,20 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
               <p className="text-ink-60">{COMPANY.grievanceOfficer.designation}</p>
               <p>
                 <a
-                  href={`mailto:${COMPANY.grievanceOfficer.email}`}
+                  href={`mailto:${COMPANY.grievanceOfficer.email}?subject=${encodeURIComponent('Grievance – Website')}`}
                   className="text-leaf underline underline-offset-2"
                 >
                   {COMPANY.grievanceOfficer.email}
                 </a>
               </p>
+              {/* TODO(client): confirm which single number to publish for grievances */}
               <p>
                 <a href={`tel:${COMPANY.phoneTel}`} className="text-leaf underline underline-offset-2">
                   {COMPANY.grievanceOfficer.phoneDisplay}
                 </a>
               </p>
               <p className="text-ink-60">{t('policy.terms.5.time')}</p>
+              <p className="text-ink-60">{t('policy.terms.5.how')}</p>
             </div>
           ),
         },
