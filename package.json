@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "eslint . && tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "images:deployments": "node scripts/optimise-deployments.mjs"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.2.8",

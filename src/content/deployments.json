@@ -1,9 +1,128 @@
 {
-  "notes": "Source: ColdEasy Field Deployments tab, 1 Dec 2026. Photos go in public/impact/deployments/<state-id>/ after download from the client's Drive and consent check. place and date are required before a photo is shown.",
+  "notes": "Source: ColdEasy Field Deployments tab, 1 Dec 2026. Optimised files live in public/impact/deployments/. place, date and consent are required before a photo is shown. Bihar has no photos. The Telangana video still is held back.",
   "states": [
     { "id": "bihar", "name": "Bihar", "photos": [] },
-    { "id": "karnataka", "name": "Karnataka", "photos": [] },
-    { "id": "nagaland", "name": "Nagaland", "photos": [] },
-    { "id": "telangana", "name": "Telangana", "photos": [] }
+    {
+      "id": "karnataka",
+      "name": "Karnataka",
+      "photos": [
+        {
+          "src": "/impact/deployments/karnataka-garland-home-640.webp",
+          "full": "/impact/deployments/karnataka-garland-home-1200.webp",
+          "width": 640,
+          "height": 853,
+          "fullWidth": 1200,
+          "fullHeight": 1600,
+          "place": "",
+          "date": "2026-05",
+          "alt": "A woman lifts a flower garland from an open ColdEasy Box inside a home in Karnataka",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        },
+        {
+          "src": "/impact/deployments/karnataka-produce-bags-640.webp",
+          "full": "/impact/deployments/karnataka-produce-bags-1200.webp",
+          "width": 640,
+          "height": 853,
+          "fullWidth": 1200,
+          "fullHeight": 1600,
+          "place": "",
+          "date": "2026-05",
+          "alt": "A woman stands beside a ColdEasy Box of bagged vegetables inside a home in Karnataka",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        },
+        {
+          "src": "/impact/deployments/karnataka-street-greens-640.webp",
+          "full": "/impact/deployments/karnataka-street-greens-1200.webp",
+          "width": 640,
+          "height": 1417,
+          "fullWidth": 722,
+          "fullHeight": 1599,
+          "place": "",
+          "date": "2026-07",
+          "alt": "A ColdEasy Box of leafy greens and flowers sits at a street stall in Karnataka",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        },
+        {
+          "src": "/impact/deployments/karnataka-fruit-cart-640.webp",
+          "full": "/impact/deployments/karnataka-fruit-cart-1200.webp",
+          "width": 640,
+          "height": 480,
+          "fullWidth": 1200,
+          "fullHeight": 900,
+          "place": "",
+          "date": "2026-07",
+          "alt": "A ColdEasy Box stands on a cart of oranges, apples and pomegranates in Karnataka",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        }
+      ]
+    },
+    {
+      "id": "nagaland",
+      "name": "Nagaland",
+      "photos": [
+        {
+          "src": "/impact/deployments/nagaland-five-boxes-640.webp",
+          "full": "/impact/deployments/nagaland-five-boxes-1200.webp",
+          "width": 640,
+          "height": 853,
+          "fullWidth": 960,
+          "fullHeight": 1280,
+          "place": "",
+          "date": "2026-08",
+          "alt": "A woman stands behind five ColdEasy Boxes outside her home in Nagaland",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        },
+        {
+          "src": "/impact/deployments/nagaland-water-refill-640.webp",
+          "full": "/impact/deployments/nagaland-water-refill-1200.webp",
+          "width": 640,
+          "height": 853,
+          "fullWidth": 1200,
+          "fullHeight": 1600,
+          "place": "",
+          "date": "2026-08",
+          "alt": "A woman pours water into a ColdEasy Box of tomatoes inside a room in Nagaland",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        }
+      ]
+    },
+    {
+      "id": "telangana",
+      "name": "Telangana",
+      "photos": [
+        {
+          "src": "/impact/deployments/telangana-market-tomatoes-640.webp",
+          "full": "/impact/deployments/telangana-market-tomatoes-1200.webp",
+          "width": 640,
+          "height": 696,
+          "fullWidth": 1179,
+          "fullHeight": 1283,
+          "place": "",
+          "date": "2026-02",
+          "alt": "A vendor sits beside a ColdEasy Box of tomatoes at a vegetable market in Telangana",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        },
+        {
+          "src": "/impact/deployments/telangana-loading-640.webp",
+          "full": "/impact/deployments/telangana-loading-1200.webp",
+          "width": 640,
+          "height": 569,
+          "fullWidth": 1200,
+          "fullHeight": 1067,
+          "place": "",
+          "date": "",
+          "alt": "A man pours tomatoes into a ColdEasy Box at a vegetable market in Telangana",
+          "consent": "",
+          "todo": "place + written consent from ColdEasy"
+        }
+      ]
+    }
   ]
 }
