@@ -22,20 +22,38 @@ const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
 
 const liftCard =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs lift-card';
 
 const liftCardSand =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs lift-card';
 
 const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
 
 const buttonQuiet = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-7 text-xs font-heading font-bold uppercase tracking-wider text-ink shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,26,16,0.12)] ${focusRing}`;
 
+function ConvergeLine({ line }: { line: string }) {
+  const parts = line.split(/\s*\+\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) {
+    return (
+      <p className="mt-3 font-heading text-lg font-black uppercase leading-tight tracking-wide text-chilli sm:text-2xl">
+        {line}
+      </p>
+    );
+  }
+  return (
+    <p className="mt-4 flex flex-col items-center justify-center gap-2 font-heading text-lg font-black uppercase leading-tight tracking-wide text-chilli sm:flex-row sm:gap-5 sm:text-2xl">
+      <span>{parts[0]}</span>
+      <span className="font-bold text-ink-40">+</span>
+      <span>{parts[1]}</span>
+    </p>
+  );
+}
+
 function MarigoldBar() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+      className="marigold-bar pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-marigold"
     />
   );
 }
@@ -637,18 +655,14 @@ export const SciencePage: React.FC = () => {
             <HumidityDiagram />
           </div>
 
-          {/* Converging Banner: LOWER QUALITY + SHORTER SELLING WINDOW */}
-          <div className="relative max-w-2xl mx-auto my-8 p-6 rounded-2xl bg-sand text-center border-2 border-chilli/30 shadow-xs">
-            <span
-              className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-chilli/40 animate-science-pulse"
-              style={{ animationDelay: '600ms' }}
-              aria-hidden="true"
-            />
-            <span className="text-[11px] font-heading font-bold uppercase tracking-widest text-ink-60 block">
-              {t('sci.converge')}
-            </span>
-            <div className="mt-2 font-heading font-black text-lg sm:text-2xl text-chilli uppercase tracking-wider">
-              {t('sci.converge_line')}
+          {/* Both diagrams meet on the same two outcomes. */}
+          <div className="mx-auto my-10 max-w-4xl overflow-hidden rounded-[24px] border border-ink/10 bg-sand text-center">
+            <div className="h-[3px] bg-chilli" aria-hidden="true" />
+            <div className="px-6 py-7 sm:px-10">
+              <p className="font-heading text-[11px] font-bold uppercase tracking-[0.18em] text-ink-60">
+                {t('sci.converge')}
+              </p>
+              <ConvergeLine line={t('sci.converge_line')} />
             </div>
           </div>
 

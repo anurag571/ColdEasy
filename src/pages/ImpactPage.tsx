@@ -12,10 +12,10 @@ const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
 
 const liftCard =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs lift-card';
 
 const liftCardSand =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs lift-card';
 
 const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
 
@@ -27,7 +27,7 @@ function MarigoldBar() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+      className="marigold-bar pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-marigold"
     />
   );
 }
@@ -360,7 +360,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
               <MarigoldBar />
               <div>
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf lift-icon">
                   <Leaf className="w-6 h-6" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -379,7 +379,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
               <MarigoldBar />
               <div>
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-ink transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-ink lift-icon">
                   <TrendingUp className="w-6 h-6 text-leaf" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -398,7 +398,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
               <MarigoldBar />
               <div>
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-light text-ink transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-light text-ink lift-icon">
                   <Users className="w-6 h-6 text-sky" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -566,7 +566,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCard} flex flex-col justify-between p-6`}>
               <MarigoldBar />
               <div>
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-leaf-light text-leaf lift-icon">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">
@@ -584,7 +584,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCard} flex flex-col justify-between p-6`}>
               <MarigoldBar />
               <div>
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-light text-sky transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-light text-sky lift-icon">
                   <ShieldCheck className="w-5 h-5 text-leaf" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">
@@ -602,7 +602,7 @@ export const ImpactPage: React.FC = () => {
             <div className={`${liftCard} flex flex-col justify-between p-6`}>
               <MarigoldBar />
               <div>
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-marigold-light text-ink transition-transform duration-200 group-hover:scale-105">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-marigold-light text-ink lift-icon">
                   <Users className="w-5 h-5 text-leaf" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">

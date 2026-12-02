@@ -31,10 +31,10 @@ const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
 
 const liftCard =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs lift-card';
 
 const liftCardLeaf =
-  'group relative overflow-hidden rounded-[24px] border border-leaf/15 bg-leaf-light shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-leaf/15 bg-leaf-light shadow-2xs lift-card';
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
 
@@ -42,7 +42,7 @@ function MarigoldBar() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+      className="marigold-bar pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-marigold"
     />
   );
 }
@@ -317,7 +317,7 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
               return (
                 <article key={card.title} className={`${liftCard} p-6`}>
                   <MarigoldBar />
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf lift-icon">
                     <Icon className="h-6 w-6" aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 font-heading text-base font-bold text-ink">{card.title}</h3>

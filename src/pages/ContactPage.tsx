@@ -8,7 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { COMPANY } from '../content/company';
 
 const contactTileClass =
-  'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border border-ink/10 bg-white p-6 shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border border-ink/10 bg-white p-6 shadow-2xs lift-card';
 
 export const ContactPage: React.FC = () => {
   const { t } = useLanguage();
@@ -77,9 +77,9 @@ export const ContactPage: React.FC = () => {
             href="mailto:info@coldeasy.in"
             className={contactTileClass}
           >
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
+            <span aria-hidden="true" className="marigold-bar absolute inset-x-0 top-0 h-[3px] bg-marigold" />
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-sky-light flex items-center justify-center mb-4 text-ink group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-sky-light flex items-center justify-center mb-4 text-ink lift-icon">
                 <Mail className="w-6 h-6 text-leaf" />
               </div>
               <span className="text-xs font-heading font-bold uppercase tracking-wider text-ink-60 block">
@@ -99,9 +99,9 @@ export const ContactPage: React.FC = () => {
             href="tel:+919182968542"
             className={contactTileClass}
           >
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
+            <span aria-hidden="true" className="marigold-bar absolute inset-x-0 top-0 h-[3px] bg-marigold" />
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-leaf-light flex items-center justify-center mb-4 text-leaf group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-leaf-light flex items-center justify-center mb-4 text-leaf lift-icon">
                 <Phone className="w-6 h-6 text-leaf" />
               </div>
               <span className="text-xs font-heading font-bold uppercase tracking-wider text-ink-60 block">
@@ -122,9 +122,9 @@ export const ContactPage: React.FC = () => {
             rel="noopener noreferrer"
             className={contactTileClass}
           >
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
+            <span aria-hidden="true" className="marigold-bar absolute inset-x-0 top-0 h-[3px] bg-marigold" />
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-marigold-light flex items-center justify-center mb-4 text-ink group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-marigold-light flex items-center justify-center mb-4 text-ink lift-icon">
                 <MessageCircle className="w-6 h-6 text-ink" />
               </div>
               <span className="text-xs font-heading font-bold uppercase tracking-wider text-ink-60 block">
@@ -142,9 +142,9 @@ export const ContactPage: React.FC = () => {
 
           {/* Tile 4: Address */}
           <div className={contactTileClass}>
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100" />
+            <span aria-hidden="true" className="marigold-bar absolute inset-x-0 top-0 h-[3px] bg-marigold" />
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-sand flex items-center justify-center mb-4 text-ink">
+              <div className="w-12 h-12 rounded-2xl bg-sand flex items-center justify-center mb-4 text-ink lift-icon">
                 <MapPin className="w-6 h-6 text-leaf" />
               </div>
               <span className="text-xs font-heading font-bold uppercase tracking-wider text-ink-60 block">
