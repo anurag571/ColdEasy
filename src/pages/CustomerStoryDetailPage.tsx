@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { TESTIMONIAL_STORIES, TestimonialStory } from '../data/mock';
 import { ChevronRight, ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
 
@@ -7,6 +7,20 @@ interface CustomerStoryDetailPageProps {
 }
 
 export const CustomerStoryDetailPage: React.FC<CustomerStoryDetailPageProps> = ({ storyId }) => {
+  useEffect(() => {
+    const id = storyId === 'sobha-devi' ? 'shobha-devi' : storyId;
+    const match = TESTIMONIAL_STORIES.find((item) => item.id === id);
+    if (!match?.deploymentStorySlug) return;
+    const next = `#/deployment-story/${match.deploymentStorySlug}`;
+    if (window.location.hash.split('?')[0].replace(/\/$/, '') !== next) {
+      window.location.replace(next);
+    }
+  }, [storyId]);
+
+  const resolvedId = storyId === 'sobha-devi' ? 'shobha-devi' : storyId;
+  const matched = TESTIMONIAL_STORIES.find((item) => item.id === resolvedId);
+  if (storyId === 'sobha-devi' || matched?.deploymentStorySlug) return null;
+
   const currentIndex = TESTIMONIAL_STORIES.findIndex((s) => s.id === storyId);
   const story: TestimonialStory =
     currentIndex !== -1 ? TESTIMONIAL_STORIES[currentIndex] : TESTIMONIAL_STORIES[0];
@@ -71,17 +85,19 @@ export const CustomerStoryDetailPage: React.FC<CustomerStoryDetailPageProps> = (
               Deployment Background
             </h3>
             <p className="text-sm text-ink-60 leading-relaxed font-body">{story.description}</p>
-            <div className="mt-6">
-              <a
-                href={story.storyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-xs"
-              >
-                <span>Read Full Story on ColdEasy.in</span>
-                <ExternalLink className="w-4 h-4" />
-              </a>
-            </div>
+            {story.storyUrl.startsWith('http') && (
+              <div className="mt-6">
+                <a
+                  href={story.storyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-xs"
+                >
+                  <span>Read Full Story on ColdEasy.in</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+            )}
           </div>
 
           {/* Prev / Next Story Links */}

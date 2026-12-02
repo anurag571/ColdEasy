@@ -18,6 +18,7 @@ import { ProductPage } from './pages/ProductPage';
 import { SciencePage } from './pages/SciencePage';
 import { ImpactPage } from './pages/ImpactPage';
 import { CustomerStoryDetailPage } from './pages/CustomerStoryDetailPage';
+import { DeploymentStoryPage } from './pages/DeploymentStoryPage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { LeadFormPage } from './pages/LeadFormPage';
@@ -120,6 +121,11 @@ function AppContent() {
     // 9. Science Page
     if (path === '#/science' || path === '#science') {
       return <SciencePage />;
+    }
+
+    if (path.startsWith('#/deployment-story/')) {
+      const slug = path.replace('#/deployment-story/', '');
+      return <DeploymentStoryPage slug={slug} />;
     }
 
     // 9. Customer Story Detail: #/story/:id or #/impact/stories/:id

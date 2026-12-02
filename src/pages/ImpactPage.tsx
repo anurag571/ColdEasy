@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SectionHeading } from '../components/SectionHeading';
-import { IMPACT_METRICS, TESTIMONIAL_STORIES } from '../data/mock';
+import { IMPACT_METRICS, TESTIMONIAL_STORIES, testimonialHref } from '../data/mock';
+import { DEPLOYMENT_STORIES } from '../content/deployment-stories';
 import deploymentsFile from '../content/deployments.json';
 import { Leaf, TrendingUp, Users, ShieldCheck, BookOpen, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -31,8 +32,10 @@ export const ImpactPage: React.FC = () => {
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
 
   useEffect(() => {
-    if (window.location.hash.includes('resources')) {
-      const el = document.getElementById('resources');
+    const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
+    const targetId = section || (window.location.hash.includes('resources') ? 'resources' : '');
+    if (targetId) {
+      const el = document.getElementById(targetId);
       if (el) {
         setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 100);
       }
@@ -240,14 +243,20 @@ export const ImpactPage: React.FC = () => {
                   </span>
                   <span className="text-xs text-ink-60 block mt-0.5 font-medium">{t(`story.${story.id}.crop`)}</span>
 
-                  <blockquote className="mt-3 text-xs text-ink-70 italic font-body leading-relaxed">
-                    {t(`story.${story.id}.quote`)}
-                  </blockquote>
+                  {t(`story.${story.id}.quote`) !== `story.${story.id}.quote` ? (
+                    <blockquote className="mt-3 text-xs text-ink-70 italic font-body leading-relaxed">
+                      {t(`story.${story.id}.quote`)}
+                    </blockquote>
+                  ) : (
+                    <p className="mt-3 text-xs font-heading font-bold text-ink">
+                      {t(`story.${story.id}.stat`)}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-5 pt-3 border-t border-ink/10">
                   <a
-                    href={`#/story/${story.id}`}
+                    href={testimonialHref(story)}
                     className="text-xs font-heading font-bold uppercase tracking-wider text-leaf hover:underline inline-flex items-center gap-1"
                   >
                     <span>{t('impact.read')}</span>
@@ -256,6 +265,47 @@ export const ImpactPage: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="deployment-stories" className="w-full scroll-mt-28 border-b border-ink/10 bg-cream py-16 sm:py-24">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <SectionHeading title={t('deployment_story.list_title')} />
+          <div className="grid gap-6 md:grid-cols-2">
+            {DEPLOYMENT_STORIES.map((story) => {
+              const stateName =
+                deploymentsFile.states.find((state) => state.id === story.stateId)?.name ?? story.stateId;
+              return (
+                <a
+                  key={story.slug}
+                  href={`#/deployment-story/${story.slug}`}
+                  className="overflow-hidden rounded-[26px] border border-ink/10 bg-white shadow-xs transition-shadow hover:shadow-md"
+                >
+                  <img
+                    src={story.heroImage}
+                    alt={story.heroImageAlt}
+                    width={story.heroWidth}
+                    height={story.heroHeight}
+                    loading="lazy"
+                    className="aspect-[16/9] w-full object-cover object-top"
+                  />
+                  <div className="p-6">
+                    <h3 className="font-heading text-lg font-extrabold text-ink">{story.title}</h3>
+                    <p className="mt-2 text-sm text-ink-60">
+                      {stateName} · {story.places.join(', ')}
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-ink">{story.partners[0]?.name}</p>
+                    <p className="mt-4 font-heading text-sm font-bold text-leaf">
+                      {t('deployment_story.headline_savings')}
+                    </p>
+                    <p className="font-heading text-sm font-bold text-leaf">
+                      {t('deployment_story.headline_income')}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -366,6 +416,18 @@ export const ImpactPage: React.FC = () => {
                 <div key={state.id}>
                   <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
                     <span className="font-heading font-bold text-base text-ink block">{state.name}</span>
+                    {DEPLOYMENT_STORIES.some((story) => story.stateId === state.id) && (
+                      <a
+                        href={`#/deployment-story/${
+                          DEPLOYMENT_STORIES.find((story) => story.stateId === state.id)?.slug
+                        }`}
+                        className="mt-2 inline-flex min-h-11 items-center text-xs font-heading font-bold text-leaf underline-offset-2 hover:underline"
+                      >
+                        {t('deployment_story.count', {
+                          n: DEPLOYMENT_STORIES.filter((story) => story.stateId === state.id).length,
+                        })}
+                      </a>
+                    )}
                   </div>
                   {photos.length > 0 && (
                     <div className="mt-2 flex gap-2 overflow-x-auto">

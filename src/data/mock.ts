@@ -742,9 +742,10 @@ export interface TestimonialStory {
   location: string;
   fpoRole?: string;
   crop?: string;
-  quote: string;
+  quote?: string;
   description: string;
   storyUrl: string;
+  deploymentStorySlug?: string;
   videoUrl?: string;
   image?: string;
   photoPlaceholder?: boolean;
@@ -772,25 +773,25 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
     fpoRole: 'Vegetable Vendor',
     crop: 'Vegetables & Leafy Greens',
     quote:
-      '"ColdEasy helped preserve produce quality and maintain market earnings without reliance on electricity."',
-    description: 'Improving livelihood resilience for smallholder vegetable retailers.',
-    storyUrl: 'https://www.coldeasy.in/deployment-story/improving-livelihood-resilience',
+      'Earlier I lost around ₹100–200 daily. With ColdEasy Box my daily income losses have stopped. I am now able to safely store extra vegetables and fruits for sale on the following day.',
+    description: 'Cutting daily spoilage losses for a vegetable vendor in Patna with Mahila Housing Trust.',
+    storyUrl: '#/deployment-story/improving-livelihood-resilience',
+    deploymentStorySlug: 'improving-livelihood-resilience',
     image: '/stories/gunja-devi.webp',
     photoStatus: 'pending',
     quoteStatus: 'pending',
     // TODO(client): verbatim quote + written consent
   },
   {
-    id: 'sobha-devi',
-    customerName: 'Sobha Devi',
+    id: 'shobha-devi',
+    customerName: 'Shobha Devi',
     location: 'Gaya, Bihar',
-    fpoRole: 'Produce Seller',
-    crop: 'Fresh Produce',
-    quote:
-      '"With evaporative storage, daily produce retains its weight and firmness through long market hours."',
-    description: 'Reducing post-harvest loss and protecting vendor margins in regional markets.',
-    storyUrl: 'https://www.coldeasy.in/deployment-story/improving-livelihood-resilience',
-    photoPlaceholder: true, // TODO(client): Provide actual photo of Sobha Devi
+    fpoRole: 'Vegetable Vendor',
+    crop: 'Vegetables & Fruits',
+    description: 'Saving about ₹1,500 a month on spoilage at a vegetable shop in Gaya.',
+    storyUrl: '#/deployment-story/improving-livelihood-resilience',
+    deploymentStorySlug: 'improving-livelihood-resilience',
+    image: '/stories/shobha-devi.webp',
     photoStatus: 'pending',
     quoteStatus: 'pending',
     // TODO(client): verbatim quote + written consent
@@ -826,6 +827,12 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
     // TODO(client): verbatim quote + written consent
   },
 ];
+
+export function testimonialHref(story: TestimonialStory) {
+  return story.deploymentStorySlug
+    ? `#/deployment-story/${story.deploymentStorySlug}`
+    : `#/story/${story.id}`;
+}
 
 export const TESTIMONIAL_VIDEOS: TestimonialVideo[] = [
   {
