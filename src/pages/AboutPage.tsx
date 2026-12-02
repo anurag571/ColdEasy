@@ -1,10 +1,74 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { SectionHeading } from '../components/SectionHeading';
 import { TEAM_MEMBERS, type TeamMember } from '../data/mock';
 import { PartnerEcosystem } from '../components/PartnerEcosystem';
 import milestonesData from '../content/milestones.json';
-import { MessageCircle, ShoppingBag, Linkedin, Compass, Target } from 'lucide-react';
+import { MessageCircle, ShoppingBag, Linkedin, Compass, Target, ArrowRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
+
+const liftCard =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
+
+const buttonQuiet = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-7 text-xs font-heading font-bold uppercase tracking-wider text-ink shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,26,16,0.12)] ${focusRing}`;
+
+const easeOut = [0.22, 1, 0.36, 1] as const;
+
+function MarigoldBar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+    />
+  );
+}
+
+function BrandStripe() {
+  return (
+    <div className="flex h-8 w-1 shrink-0 flex-col overflow-hidden rounded-full" aria-hidden="true">
+      <span className="h-1/4 w-full bg-sky" />
+      <span className="h-1/4 w-full bg-marigold" />
+      <span className="h-1/4 w-full bg-chilli" />
+      <span className="h-1/4 w-full bg-leaf" />
+    </div>
+  );
+}
+
+function RevealImage({
+  src,
+  alt,
+  className,
+  frameClassName,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  frameClassName?: string;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      className={`overflow-hidden ${frameClassName ?? ''}`}
+      initial={reduce ? false : { opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.7, ease: easeOut }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        className={`transition-transform duration-700 ease-out group-hover:scale-[1.04] ${className ?? ''}`}
+      />
+    </motion.div>
+  );
+}
 
 const ROLE_KEYS: Record<string, string> = {
   'Founder & CEO': 'team.role.founder',
@@ -66,37 +130,33 @@ export const AboutPage: React.FC = () => {
       </section>
 
       {/* 2. VISION AND MISSION (Exact copy from client brief) */}
-      <section className="w-full bg-white py-16 border-b border-ink/5">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Vision */}
-            <div className="p-8 rounded-[24px] bg-sand/60 border border-ink/10 flex flex-col justify-between hover:border-leaf/30 transition-all shadow-2xs">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center mb-5 text-leaf shadow-2xs border border-ink/5">
-                  <Compass className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-extrabold text-xl uppercase tracking-wider text-ink mb-3">
-                  {t('about.vision_title')}
-                </h3>
-                <p className="text-sm sm:text-base text-ink-80 leading-relaxed font-body">
-                  {t('about.vision')}
-                </p>
+      <section className="w-full border-b border-ink/5 py-16">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="grid grid-cols-1 gap-6 rounded-[28px] bg-studio-deep p-6 sm:p-8 md:grid-cols-2">
+            <div className={`${liftCard} p-8`}>
+              <MarigoldBar />
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                <Compass className="h-6 w-6" />
               </div>
+              <h3 className="mb-3 font-heading text-xl font-extrabold uppercase tracking-wider text-ink">
+                {t('about.vision_title')}
+              </h3>
+              <p className="font-body text-sm leading-relaxed text-ink-80 sm:text-base">
+                {t('about.vision')}
+              </p>
             </div>
 
-            {/* Mission */}
-            <div className="p-8 rounded-[24px] bg-sand/60 border border-ink/10 flex flex-col justify-between hover:border-leaf/30 transition-all shadow-2xs">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center mb-5 text-leaf shadow-2xs border border-ink/5">
-                  <Target className="w-6 h-6" />
-                </div>
-                <h3 className="font-heading font-extrabold text-xl uppercase tracking-wider text-ink mb-3">
-                  {t('about.mission_title')}
-                </h3>
-                <p className="text-sm sm:text-base text-ink-80 leading-relaxed font-body">
-                  {t('about.mission')}
-                </p>
+            <div className={`${liftCard} p-8`}>
+              <MarigoldBar />
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                <Target className="h-6 w-6" />
               </div>
+              <h3 className="mb-3 font-heading text-xl font-extrabold uppercase tracking-wider text-ink">
+                {t('about.mission_title')}
+              </h3>
+              <p className="font-body text-sm leading-relaxed text-ink-80 sm:text-base">
+                {t('about.mission')}
+              </p>
             </div>
           </div>
         </div>
@@ -114,37 +174,36 @@ export const AboutPage: React.FC = () => {
             {TEAM_MEMBERS.filter((member): member is TeamMember & { photo: string } => Boolean(member.photo)).map((member) => (
               <div
                 key={member.name}
-                className="bg-white rounded-[24px] p-2.5 sm:p-3 border border-ink/10 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-leaf/30 transition-all group"
+                className={`${liftCard} flex flex-col justify-between p-2.5 sm:p-3`}
               >
+                <MarigoldBar />
                 <div>
-                  <div className="w-full aspect-[588/640] rounded-[18px] sm:rounded-[20px] overflow-hidden bg-[#E9A93A] mb-3.5 relative shadow-inner">
-                    <div className="absolute inset-0 origin-center transition-transform duration-300 group-hover:scale-[1.02]">
-                      <img
-                        src={member.photo}
-                        alt={member.name}
-                        className="w-full h-full object-cover object-center"
-                        loading="lazy"
-                      />
-                      {member.linkedin && (
-                        <a
-                          href={member.linkedin}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="absolute z-10 flex items-center justify-center bg-[#0A66C2] text-white hover:bg-[#004182] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                          style={{
-                            right: '3.15%',
-                            bottom: '1.95%',
-                            width: '10%',
-                            height: '9.2%',
-                            borderRadius: '18%',
-                          }}
-                          title={`${member.name} on LinkedIn`}
-                          aria-label={`${member.name} LinkedIn Profile`}
-                        >
-                          <Linkedin className="h-[62%] w-[62%]" />
-                        </a>
-                      )}
-                    </div>
+                  <div className="relative mb-3.5 aspect-[588/640] w-full overflow-hidden rounded-[18px] bg-[#E9A93A] shadow-inner sm:rounded-[20px]">
+                    <RevealImage
+                      src={member.photo}
+                      alt={member.name}
+                      frameClassName="absolute inset-0"
+                      className="h-full w-full object-cover object-center"
+                    />
+                    {member.linkedin && (
+                      <a
+                        href={member.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute z-10 flex items-center justify-center bg-[#0A66C2] text-white hover:bg-[#004182] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        style={{
+                          right: '3.15%',
+                          bottom: '1.95%',
+                          width: '10%',
+                          height: '9.2%',
+                          borderRadius: '18%',
+                        }}
+                        title={`${member.name} on LinkedIn`}
+                        aria-label={`${member.name} LinkedIn Profile`}
+                      >
+                        <Linkedin className="h-[62%] w-[62%]" />
+                      </a>
+                    )}
                   </div>
 
                   <div className="px-1.5 pb-2">
@@ -163,8 +222,9 @@ export const AboutPage: React.FC = () => {
       </section>
 
       {/* 4. JOURNEY TIMELINE, from src/content/milestones.json */}
-      <section className="w-full bg-white py-16 md:py-24 border-b border-ink/5">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+      <section className="w-full border-b border-ink/5 py-16 md:py-24">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="rounded-[28px] bg-studio-deep px-6 py-8 sm:px-8">
           <SectionHeading title="OUR JOURNEY" subtitle={t('common.coming_soon')} />
 
           {publishedMilestones.length > 0 && (
@@ -199,10 +259,10 @@ export const AboutPage: React.FC = () => {
                     {item.description}
                   </p>
                   {item.image && item.image !== '[TBC]' && (
-                    <img
+                    <RevealImage
                       src={item.image}
                       alt=""
-                      className="mt-3 w-full aspect-[4/3] object-cover rounded-xl"
+                      className="mt-3 aspect-[4/3] w-full rounded-xl object-cover"
                     />
                   )}
                 </div>
@@ -233,10 +293,10 @@ export const AboutPage: React.FC = () => {
                 </span>
                 <p className="text-xs text-ink-60 mt-1 font-body">{item.description}</p>
                 {item.image && item.image !== '[TBC]' && (
-                  <img
+                  <RevealImage
                     src={item.image}
                     alt=""
-                    className="mt-2 w-full max-w-xs aspect-[4/3] object-cover rounded-xl"
+                    className="mt-2 aspect-[4/3] w-full max-w-xs rounded-xl object-cover"
                   />
                 )}
               </div>
@@ -244,39 +304,44 @@ export const AboutPage: React.FC = () => {
           </div>
           </>
           )}
+          </div>
         </div>
       </section>
 
       <PartnerEcosystem />
 
       {/* 6. CTA BAND */}
-      <section className="w-full bg-cream py-14">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-heading font-extrabold text-2xl sm:text-3xl uppercase tracking-wider text-ink mb-4">
-            Ready to bring ColdEasy to your region?
-          </h2>
-          <p className="text-xs sm:text-sm text-ink-60 max-w-md mx-auto mb-8 font-body">
-            Get in touch directly or view our product catalog.
-          </p>
+      <section className="w-full py-14">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="rounded-[28px] bg-studio-deep px-6 py-8 sm:px-8">
+            <div className="flex items-start gap-3">
+              <BrandStripe />
+              <div>
+                <h2 className="font-heading text-2xl font-extrabold uppercase tracking-wider text-ink sm:text-3xl">
+                  Ready to bring ColdEasy to your region?
+                </h2>
+                <p className="mt-3 max-w-xl font-body text-xs text-ink-60 sm:text-sm">
+                  Get in touch directly or view our product catalog.
+                </p>
+              </div>
+            </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a
-              href="#/products"
-              className="w-full sm:w-auto py-3.5 px-8 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-sm flex items-center justify-center gap-2"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              View Products
-            </a>
-
-            <a
-              href="https://api.whatsapp.com/send/?phone=919182968542&text&type=phone_number&app_absent=0"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full sm:w-auto py-3.5 px-8 rounded-full border-2 border-ink text-ink font-heading font-bold text-xs uppercase tracking-wider hover:bg-sand transition-all flex items-center justify-center gap-2"
-            >
-              <MessageCircle className="w-4 h-4 text-leaf" />
-              WhatsApp Us
-            </a>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="#/products" className={`${buttonLeaf} w-full sm:w-auto`}>
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                View Products
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a
+                href="https://api.whatsapp.com/send/?phone=919182968542&text&type=phone_number&app_absent=0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${buttonQuiet} w-full sm:w-auto`}
+              >
+                <MessageCircle className="h-4 w-4 text-leaf" aria-hidden="true" />
+                WhatsApp Us
+              </a>
+            </div>
           </div>
         </div>
       </section>
