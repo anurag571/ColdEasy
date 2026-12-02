@@ -1067,6 +1067,40 @@ html.dark .shadow-2xl {
   }
 }
 
+/* The lift stays on transform only. Animating the shadow repaints the page
+   and reads as a shake when the pointer moves from one tile to the next. */
+.lift-card {
+  overflow-anchor: none;
+  transform: translateY(0);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.marigold-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lift-icon {
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift-card:hover {
+    transform: translateY(-0.25rem);
+  }
+
+  .lift-card:hover .marigold-bar {
+    transform: scaleX(1);
+  }
+
+  .lift-card:hover .lift-icon {
+    transform: scale(1.05);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

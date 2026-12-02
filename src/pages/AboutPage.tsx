@@ -12,7 +12,7 @@ const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
 
 const liftCard =
-  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs lift-card';
 
 const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
 
@@ -24,7 +24,7 @@ function MarigoldBar() {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+      className="marigold-bar pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-marigold"
     />
   );
 }
@@ -145,7 +145,7 @@ export const AboutPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-6 rounded-[28px] bg-studio-deep p-6 sm:p-8 md:grid-cols-2">
             <div className={`${liftCard} p-8`}>
               <MarigoldBar />
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf lift-icon">
                 <Compass className="h-6 w-6" />
               </div>
               <h3 className="mb-3 font-heading text-xl font-extrabold uppercase tracking-wider text-ink">
@@ -158,7 +158,7 @@ export const AboutPage: React.FC = () => {
 
             <div className={`${liftCard} p-8`}>
               <MarigoldBar />
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-leaf transition-transform duration-200 group-hover:scale-105">
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-leaf lift-icon">
                 <Target className="h-6 w-6" />
               </div>
               <h3 className="mb-3 font-heading text-xl font-extrabold uppercase tracking-wider text-ink">
