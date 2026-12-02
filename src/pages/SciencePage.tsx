@@ -1,12 +1,116 @@
-import React, { useState, useEffect } from 'react';
-import { Thermometer, Droplets, Info, Activity } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
+import { Thermometer, Droplets, Info, Activity, ArrowRight } from 'lucide-react';
 import { HeatDiagram } from '../components/HeatDiagram';
 import { ScienceHeroTimeline } from '../components/ScienceHeroTimeline';
 import { HumidityDiagram } from '../components/HumidityDiagram';
 import { SeecAnimationPlayer } from '../components/SeecAnimationPlayer';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { WaveDivider } from '../components/WaveDivider';
+import { DEPLOYMENT_STORIES } from '../content/deployment-stories';
 import { useLanguage } from '../context/LanguageContext';
+
+const NAV = [
+  { id: 'freshness', key: 'science.nav.freshness' },
+  { id: 'environment', key: 'science.nav.environment' },
+  { id: 'the-box', key: 'science.nav.box' },
+  { id: 'science-how', key: 'science.nav.seec' },
+  { id: 'lab', key: 'science.nav.lab' },
+] as const;
+
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
+
+const liftCard =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const liftCardSand =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
+
+const buttonQuiet = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink/15 bg-white px-7 text-xs font-heading font-bold uppercase tracking-wider text-ink shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,26,16,0.12)] ${focusRing}`;
+
+function MarigoldBar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+    />
+  );
+}
+
+function clamp01(value: number) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function Settle({
+  tag = 'div',
+  progress,
+  reduce,
+  from,
+  to,
+  shiftX = 0,
+  shiftY = 0,
+  className,
+  children,
+  fill,
+  stroke,
+  strokeWidth,
+  strokeLinecap,
+  markerEnd,
+}: {
+  tag?: 'div' | 'p' | 'g';
+  progress: MotionValue<number>;
+  reduce: boolean | null;
+  from: number;
+  to: number;
+  shiftX?: number;
+  shiftY?: number;
+  className?: string;
+  children: React.ReactNode;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: string | number;
+  strokeLinecap?: 'butt' | 'round' | 'square' | 'inherit';
+  markerEnd?: string;
+}) {
+  const travel = useTransform(progress, [from, to], [0, 1]);
+  const x = useTransform(travel, (value) => (reduce ? 0 : shiftX * (1 - clamp01(value))));
+  const y = useTransform(travel, (value) => (reduce ? 0 : shiftY * (1 - clamp01(value))));
+  const opacity = useTransform(travel, (value) => (reduce ? 1 : clamp01(value)));
+  const style = { x, y, opacity };
+  if (tag === 'g') {
+    return (
+      <motion.g className={className} style={style} fill={fill} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap={strokeLinecap} markerEnd={markerEnd}>
+        {children}
+      </motion.g>
+    );
+  }
+  if (tag === 'p') {
+    return (
+      <motion.p className={className} style={style}>
+        {children}
+      </motion.p>
+    );
+  }
+  return (
+    <motion.div className={className} style={style}>
+      {children}
+    </motion.div>
+  );
+}
+
+function BrandStripe() {
+  return (
+    <div className="flex h-8 w-1 shrink-0 flex-col overflow-hidden rounded-full" aria-hidden="true">
+      <span className="h-1/4 w-full bg-sky" />
+      <span className="h-1/4 w-full bg-marigold" />
+      <span className="h-1/4 w-full bg-chilli" />
+      <span className="h-1/4 w-full bg-leaf" />
+    </div>
+  );
+}
 
 const CROP_KEYS = {
   Banana: 'science.crop.banana',
@@ -78,17 +182,37 @@ function CropPortrait({ crop, fresh, alt }: { crop: CropName; fresh: boolean; al
 
 export const SciencePage: React.FC = () => {
   const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
+  const diagramRef = useRef<HTMLElement>(null);
+  const { scrollYProgress: diagramProgress } = useScroll({
+    target: diagramRef,
+    offset: ['start 0.92', 'end 0.55'],
+  });
   const [selectedCrop, setSelectedCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
   const [isColdEasyView, setIsColdEasyView] = useState(false);
   const [cropDay, setCropDay] = useState(8);
   const [selectedLabCrop, setSelectedLabCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
+  const [activeSection, setActiveSection] = useState<string>(NAV[0].id);
+  const fieldStory = DEPLOYMENT_STORIES.find((story) => story.stateId === 'bihar');
 
-  const scrollToIntro = () => {
-    const el = document.getElementById('science-intro');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+  const jump = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  useEffect(() => {
+    const marker = 180;
+    const update = () => {
+      let current: string = NAV[0].id;
+      for (const item of NAV) {
+        const section = document.getElementById(item.id);
+        if (section && section.getBoundingClientRect().top <= marker) current = item.id;
+      }
+      setActiveSection(current);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   useEffect(() => {
     const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
@@ -147,17 +271,15 @@ export const SciencePage: React.FC = () => {
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <a
-                  href="#/products/coldeasy-box"
-                  className="cursor-pointer rounded-full bg-leaf px-6 py-2.5 font-heading text-xs font-extrabold uppercase tracking-wider text-white shadow-md transition-all hover:bg-leaf/90 active:scale-95"
-                >
+                <a href="#/products/coldeasy-box" className={buttonLeaf}>
                   {t('science.cta')}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
 
                 <button
                   type="button"
-                  onClick={scrollToIntro}
-                  className="cursor-pointer rounded-full border border-[#EDE8DE]/30 px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider text-[#EDE8DE] transition-all hover:bg-white/10 active:scale-95"
+                  onClick={() => jump('freshness')}
+                  className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#EDE8DE]/30 px-6 font-heading text-xs font-bold uppercase tracking-wider text-[#EDE8DE] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {t('science.more')}
                 </button>
@@ -169,6 +291,32 @@ export const SciencePage: React.FC = () => {
         </div>
       </section>
       <WaveDivider variant="soft" className="-mt-10 text-cream md:-mt-[72px]" />
+
+      <nav
+        aria-label={t('science.nav_label')}
+        className="sticky top-[6.75rem] z-20 border-b border-ink/10 bg-cream px-4 py-3"
+      >
+        <div className="mx-auto flex max-w-[1200px] overflow-x-auto">
+          <div className="flex w-max gap-1 rounded-full border border-ink/10 bg-sand p-1">
+            {NAV.map((item) => {
+              const selected = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => jump(item.id)}
+                  className={`inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-xs font-heading font-bold uppercase tracking-wider transition-colors ${focusRing} ${
+                    selected ? 'bg-leaf text-white' : 'text-ink hover:bg-white'
+                  }`}
+                >
+                  {t(item.key)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
 
       {/* Science of freshness intro. The 1.3 billion tonne figure is FAO (2011) only. */}
       <section id="science-intro" className="w-full bg-cream py-16 sm:py-24 border-b border-ink/10">
@@ -204,7 +352,7 @@ export const SciencePage: React.FC = () => {
       </section>
 
       {/* Crop freshness board. Layout follows the client dashboard; copy stays in the locale files. */}
-      <section className="relative w-full bg-cream py-16 sm:py-24">
+      <section id="freshness" className="relative w-full scroll-mt-44 bg-cream py-16 sm:py-24">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -430,14 +578,15 @@ export const SciencePage: React.FC = () => {
                       </span>
                     ))}
                   </div>
+                  <p className="mt-3 font-body text-[11px] leading-relaxed text-[#8A8176]">
+                    {t('sci.figures_note')}
+                  </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <p className="mt-5 max-w-md font-body text-xs text-[#8A8176]">
-            {t('sci.figures_note')} {t('sci.photo_credit')}
-          </p>
+          <p className="mt-5 max-w-md font-body text-xs text-[#8A8176]">{t('sci.photo_credit')}</p>
         </div>
         <WaveDivider
           variant="layered"
@@ -454,7 +603,7 @@ export const SciencePage: React.FC = () => {
           Then: Farmers and Vendors & Retailers cards
           Ending with: "THE NEED FOR BETTER POST-HARVEST INFRASTRUCTURE"
           ========================================================================= */}
-      <section className="w-full bg-white py-16 sm:py-24 border-b border-ink/10">
+      <section id="environment" className="w-full scroll-mt-44 border-b border-ink/10 bg-white py-16 sm:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span className="text-xs font-heading font-bold uppercase tracking-wider text-chilli">
@@ -490,7 +639,8 @@ export const SciencePage: React.FC = () => {
 
           {/* Farmers and Vendors & Retailers Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto mt-6">
-            <div className="p-6 sm:p-7 rounded-[26px] bg-white border-2 border-ink/10 shadow-xs hover:border-leaf/40 transition-colors">
+            <div className={`${liftCard} p-6 sm:p-7`}>
+              <MarigoldBar />
               <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-leaf">
                 {t('sci.farm_kicker')}
               </span>
@@ -502,7 +652,8 @@ export const SciencePage: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-6 sm:p-7 rounded-[26px] bg-white border-2 border-ink/10 shadow-xs hover:border-marigold/40 transition-colors">
+            <div className={`${liftCard} p-6 sm:p-7`}>
+              <MarigoldBar />
               <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-marigold">
                 {t('sci.vendor_kicker')}
               </span>
@@ -532,7 +683,7 @@ export const SciencePage: React.FC = () => {
           The two paragraphs from the brief, with "ColdEasy takes a different approach."
           and "SEEC" emphasized.
           ========================================================================= */}
-      <section className="w-full bg-[#FAF7F0] py-16 sm:py-24 border-b border-ink/10">
+      <section id="the-box" className="w-full scroll-mt-44 border-b border-ink/10 bg-[#FAF7F0] py-16 sm:py-24">
         <div className="max-w-[900px] mx-auto px-4 sm:px-6 text-center">
           <p className="font-heading font-bold text-xs sm:text-sm uppercase tracking-wider text-ink-60 mb-2">
             {t('sci.ask')}
@@ -552,7 +703,7 @@ export const SciencePage: React.FC = () => {
             </p>
           </div>
 
-          <figure className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[28px] border border-ink/10 bg-[#f3ecdf] shadow-xs">
+          <figure ref={diagramRef} className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-[28px] border border-ink/10 bg-[#f3ecdf] shadow-xs">
             <div className="@container relative">
               <OptimizedImage
                 src="/assets/science/box-diagram.webp"
@@ -575,54 +726,90 @@ export const SciencePage: React.FC = () => {
                     <path d="M0 0.6 L9.2 5 L0 9.4 Z" fill="#249CC4" />
                   </marker>
                 </defs>
-                <g fill="none" stroke="#251A10" strokeWidth="1.6" strokeLinecap="round">
+                <Settle
+                  tag="g"
+                  progress={diagramProgress}
+                  reduce={reduceMotion}
+                  from={0}
+                  to={0.42}
+                  shiftX={-18}
+                  fill="none"
+                  stroke="#251A10"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                >
                   <path d="M300 74 H334" />
                   <circle cx="334" cy="74" r="2.6" fill="#251A10" stroke="none" />
                   <path d="M280 310 H328" />
                   <circle cx="328" cy="310" r="2.6" fill="#251A10" stroke="none" />
+                </Settle>
+                <Settle
+                  tag="g"
+                  progress={diagramProgress}
+                  reduce={reduceMotion}
+                  from={0.18}
+                  to={0.6}
+                  shiftX={18}
+                  fill="none"
+                  stroke="#251A10"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                >
                   <path d="M757 205 H697" />
                   <circle cx="697" cy="205" r="2.6" fill="#251A10" stroke="none" />
                   <path d="M736 467 H705" />
                   <circle cx="705" cy="467" r="2.6" fill="#251A10" stroke="none" />
-                </g>
+                </Settle>
                 <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-                  <g stroke="#3a2414" strokeWidth="5">
+                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.34} to={0.78} shiftY={22} stroke="#3a2414" strokeWidth="5">
                     <path d="M492 242 V158" />
                     <path d="M519 250 V148" />
                     <path d="M546 242 V158" />
-                  </g>
-                  <g stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
+                  </Settle>
+                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.08} to={0.48} shiftX={-22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
                     <path d="M258 188 H330" />
                     <path d="M258 222 H330" />
+                  </Settle>
+                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.28} to={0.7} shiftX={22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
                     <path d="M746 188 H712" />
                     <path d="M746 222 H712" />
-                  </g>
-                  <g stroke="#249CC4" strokeWidth="3.2" markerEnd="url(#pad-arrow-blue)">
+                  </Settle>
+                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.34} to={0.78} shiftY={22} stroke="#249CC4" strokeWidth="3.2" markerEnd="url(#pad-arrow-blue)">
                     <path d="M492 242 V158" />
                     <path d="M519 250 V148" />
                     <path d="M546 242 V158" />
-                  </g>
+                  </Settle>
                 </g>
               </svg>
 
               <div className="pointer-events-none absolute inset-0 text-left text-[#251A10]">
-                <div className="absolute left-[2%] top-[1.5%] w-[30%]">
+                <Settle progress={diagramProgress} reduce={reduceMotion} from={0} to={0.42} shiftX={-16} className="absolute left-[2%] top-[1.5%] w-[30%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.lid_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.lid_body')}</p>
-                </div>
-                <div className="absolute left-[2%] top-[40%] w-[28%]">
+                </Settle>
+                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.12} to={0.55} shiftX={-16} className="absolute left-[2%] top-[40%] w-[28%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.housing_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.housing_body')}</p>
-                </div>
-                <div className="absolute left-[83%] top-[11%] w-[15.5%] border border-[#251A10] bg-[#f7f3ea]/95 px-[0.8cqw] py-[0.7cqw]">
+                </Settle>
+                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.22} to={0.64} shiftX={16} className="absolute left-[83%] top-[11%] w-[15.5%] border border-[#251A10] bg-[#f7f3ea]/95 px-[0.8cqw] py-[0.7cqw]">
                   <p className="font-heading text-[1.85cqw] font-bold leading-tight">{t('sci.diagram.core_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.5cqw] leading-snug text-[#5e554e]">{t('sci.diagram.core_body')}</p>
-                </div>
-                <div className="absolute left-[81%] top-[61%] w-[17%]">
+                </Settle>
+                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.42} to={0.86} shiftX={16} className="absolute left-[81%] top-[61%] w-[17%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.tray_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.tray_body')}</p>
-                </div>
-                <p className="absolute bottom-[2.2%] left-[6%] right-[6%] text-center font-body text-[1.75cqw] leading-snug text-[#5e554e]">{t('sci.diagram.footer')}</p>
+                </Settle>
+                <Settle
+                  tag="p"
+                  progress={diagramProgress}
+                  reduce={reduceMotion}
+                  from={0.55}
+                  to={1}
+                  shiftY={10}
+                  className="absolute bottom-[2.2%] left-[6%] right-[6%] text-center font-body text-[1.75cqw] leading-snug text-[#5e554e]"
+                >
+                  {t('sci.diagram.footer')}
+                </Settle>
               </div>
             </div>
           </figure>
@@ -647,7 +834,7 @@ export const SciencePage: React.FC = () => {
               WATER + AIR + ENGINEERING → PASSIVE COOLING
               The physics is simple. The engineering makes it practical.
           ========================================================================= */}
-      <section id="science-how" className="w-full bg-white py-16 sm:py-24 border-b border-ink/10 scroll-mt-28">
+      <section id="science-how" className="w-full scroll-mt-44 border-b border-ink/10 bg-white py-16 sm:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <span className="text-xs font-heading font-bold uppercase tracking-wider text-sky">
@@ -673,7 +860,8 @@ export const SciencePage: React.FC = () => {
 
             {/* Right: What is SEEC / How it works / What it achieves / What is it best for? */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#FAF7F0] border border-ink/5 shadow-2xs">
+              <div className={`${liftCardSand} p-5 sm:p-6`}>
+                <MarigoldBar />
                 <h4 className="font-heading font-extrabold text-sm uppercase tracking-wider text-ink mb-1">
                   {t('sci.what')}
                 </h4>
@@ -682,7 +870,8 @@ export const SciencePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#FAF7F0] border border-ink/5 shadow-2xs">
+              <div className={`${liftCardSand} p-5 sm:p-6`}>
+                <MarigoldBar />
                 <h4 className="font-heading font-extrabold text-sm uppercase tracking-wider text-ink mb-1">
                   {t('sci.how')}
                 </h4>
@@ -691,7 +880,8 @@ export const SciencePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#FAF7F0] border border-ink/5 shadow-2xs">
+              <div className={`${liftCardSand} p-5 sm:p-6`}>
+                <MarigoldBar />
                 <h4 className="font-heading font-extrabold text-sm uppercase tracking-wider text-ink mb-1">
                   {t('sci.achieve')}
                 </h4>
@@ -700,7 +890,8 @@ export const SciencePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="p-5 sm:p-6 rounded-2xl bg-[#FAF7F0] border border-ink/5 shadow-2xs">
+              <div className={`${liftCardSand} p-5 sm:p-6`}>
+                <MarigoldBar />
                 <h4 className="font-heading font-extrabold text-sm uppercase tracking-wider text-ink mb-1">
                   {t('sci.best')}
                 </h4>
@@ -758,7 +949,7 @@ export const SciencePage: React.FC = () => {
           3 Crop Tabs: Banana | Tomato | Mango
           Empty chart placeholders ("{t('sci.data')}") per brief
           ========================================================================= */}
-      <section className="w-full bg-sand py-16 sm:py-24">
+      <section id="lab" className="w-full scroll-mt-44 bg-sand py-16 sm:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 text-center">
           <span className="text-xs font-heading font-bold uppercase tracking-wider text-leaf">
             {t('sci.lab_kicker')}
@@ -788,119 +979,93 @@ export const SciencePage: React.FC = () => {
             ))}
           </div>
 
-          {/* Empty Chart Placeholders per brief ("{t('sci.data')}") with subtle indicator pulses */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            <div className="relative bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between min-h-[220px]">
-              <span
-                className="pointer-events-none absolute inset-0 rounded-[24px] border border-chilli/25 animate-science-pulse"
-                style={{ animationDelay: '0ms' }}
-                aria-hidden="true"
-              />
+          {/* Lab curves stay empty until the client supplies them. */}
+          <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-3">
+            <div className={`${liftCard} flex min-h-[220px] flex-col justify-between p-6 text-center`}>
+              <MarigoldBar />
               <div>
-                <div className="flex items-center justify-center mb-3">
-                  <div className="relative w-9 h-9">
-                    <span
-                      className="pointer-events-none absolute inset-0 rounded-xl border border-chilli/45 animate-indicator-beacon"
-                      style={{ animationDelay: '0ms' }}
-                      aria-hidden="true"
-                    />
-                    <div className="relative w-9 h-9 rounded-xl bg-chilli-light text-chilli flex items-center justify-center">
-                      <Thermometer className="w-4.5 h-4.5" />
-                    </div>
-                  </div>
+                <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-chilli-light text-chilli">
+                  <Thermometer className="h-4 w-4" />
                 </div>
-                <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60 block">
+                <span className="block text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.temp_profile', { crop: t(CROP_KEYS[selectedLabCrop]) })}
                 </span>
-                <p className="text-xs text-ink-40 font-body mt-1">
-                  {t('sci.temp_note')}
-                </p>
+                <p className="mt-1 font-body text-xs text-ink-40">{t('sci.temp_note')}</p>
               </div>
-              <div className="h-28 rounded-xl bg-sand/60 border border-dashed border-ink/20 flex flex-col items-center justify-center p-3 text-center my-4">
-                <span className="text-xs font-heading font-bold text-ink-60 uppercase tracking-wider">
+              <div className="my-4 flex h-28 flex-col items-center justify-center rounded-xl border border-dashed border-ink/20 bg-sand/60 p-3 text-center">
+                <span className="font-heading text-xs font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.data')}
                 </span>
-                <span className="text-[10px] text-ink-40 mt-1">// TODO(client): Lab curve</span>
               </div>
-              <div className="text-[10px] text-ink-40 text-left font-mono">
-                {t('sci.pending')}
-              </div>
+              <div className="text-left font-body text-[10px] text-ink-40">{t('sci.pending')}</div>
             </div>
 
-            <div className="relative bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between min-h-[220px]">
-              <span
-                className="pointer-events-none absolute inset-0 rounded-[24px] border border-sky/35 animate-science-pulse"
-                style={{ animationDelay: '700ms' }}
-                aria-hidden="true"
-              />
+            <div className={`${liftCard} flex min-h-[220px] flex-col justify-between p-6 text-center`}>
+              <MarigoldBar />
               <div>
-                <div className="flex items-center justify-center mb-3">
-                  <div className="relative w-9 h-9">
-                    <span
-                      className="pointer-events-none absolute inset-0 rounded-xl border border-sky/55 animate-indicator-beacon"
-                      style={{ animationDelay: '700ms' }}
-                      aria-hidden="true"
-                    />
-                    <div className="relative w-9 h-9 rounded-xl bg-sky-light text-sky flex items-center justify-center">
-                      <Droplets className="w-4.5 h-4.5" />
-                    </div>
-                  </div>
+                <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-sky-light text-sky">
+                  <Droplets className="h-4 w-4" />
                 </div>
-                <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60 block">
+                <span className="block text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.rh_profile', { crop: t(CROP_KEYS[selectedLabCrop]) })}
                 </span>
-                <p className="text-xs text-ink-40 font-body mt-1">
-                  {t('sci.rh_note')}
-                </p>
+                <p className="mt-1 font-body text-xs text-ink-40">{t('sci.rh_note')}</p>
               </div>
-              <div className="h-28 rounded-xl bg-sand/60 border border-dashed border-ink/20 flex flex-col items-center justify-center p-3 text-center my-4">
-                <span className="text-xs font-heading font-bold text-ink-60 uppercase tracking-wider">
+              <div className="my-4 flex h-28 flex-col items-center justify-center rounded-xl border border-dashed border-ink/20 bg-sand/60 p-3 text-center">
+                <span className="font-heading text-xs font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.data')}
                 </span>
-                <span className="text-[10px] text-ink-40 mt-1">// TODO(client): RH dataset</span>
               </div>
-              <div className="text-[10px] text-ink-40 text-left font-mono">
-                {t('sci.pending')}
-              </div>
+              <div className="text-left font-body text-[10px] text-ink-40">{t('sci.pending')}</div>
             </div>
 
-            <div className="relative bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between min-h-[220px]">
-              <span
-                className="pointer-events-none absolute inset-0 rounded-[24px] border border-leaf/30 animate-science-pulse"
-                style={{ animationDelay: '1400ms' }}
-                aria-hidden="true"
-              />
+            <div className={`${liftCard} flex min-h-[220px] flex-col justify-between p-6 text-center`}>
+              <MarigoldBar />
               <div>
-                <div className="flex items-center justify-center mb-3">
-                  <div className="relative w-9 h-9">
-                    <span
-                      className="pointer-events-none absolute inset-0 rounded-xl border border-leaf/45 animate-indicator-beacon"
-                      style={{ animationDelay: '1400ms' }}
-                      aria-hidden="true"
-                    />
-                    <div className="relative w-9 h-9 rounded-xl bg-leaf-light text-leaf flex items-center justify-center">
-                      <Activity className="w-4.5 h-4.5" />
-                    </div>
-                  </div>
+                <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-leaf-light text-leaf">
+                  <Activity className="h-4 w-4" />
                 </div>
-                <span className="text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60 block">
+                <span className="block text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.firm_profile', { crop: t(CROP_KEYS[selectedLabCrop]) })}
                 </span>
-                <p className="text-xs text-ink-40 font-body mt-1">
-                  {t('sci.firm_note')}
-                </p>
+                <p className="mt-1 font-body text-xs text-ink-40">{t('sci.firm_note')}</p>
               </div>
-              <div className="h-28 rounded-xl bg-sand/60 border border-dashed border-ink/20 flex flex-col items-center justify-center p-3 text-center my-4">
-                <span className="text-xs font-heading font-bold text-ink-60 uppercase tracking-wider">
+              <div className="my-4 flex h-28 flex-col items-center justify-center rounded-xl border border-dashed border-ink/20 bg-sand/60 p-3 text-center">
+                <span className="font-heading text-xs font-bold uppercase tracking-wider text-ink-60">
                   {t('sci.data')}
                 </span>
-                <span className="text-[10px] text-ink-40 mt-1">
-                  // TODO(client): Firmness assay
-                </span>
               </div>
-              <div className="text-[10px] text-ink-40 text-left font-mono">
-                {t('sci.pending')}
+              <div className="text-left font-body text-[10px] text-ink-40">{t('sci.pending')}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="w-full bg-sand pb-16">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="rounded-[28px] bg-studio-deep px-6 py-8 sm:px-8">
+            <div className="flex items-start gap-3">
+              <BrandStripe />
+              <div>
+                <h2 className="font-heading text-2xl font-black uppercase tracking-wider text-ink sm:text-3xl">
+                  {t('sci.box_title')}
+                </h2>
+                <p className="mt-3 max-w-xl font-body text-xs text-ink-60 sm:text-sm">{t('science.sub')}</p>
               </div>
+            </div>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="#/products/coldeasy-box" className={`${buttonLeaf} w-full sm:w-auto`}>
+                {t('science.cta')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              {fieldStory ? (
+                <a
+                  href={`#/deployment-story/${fieldStory.slug}`}
+                  className={`${buttonQuiet} w-full sm:w-auto`}
+                >
+                  {t('impact.read')}
+                </a>
+              ) : null}
             </div>
           </div>
         </div>
