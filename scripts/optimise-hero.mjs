@@ -1,3 +1,4 @@
+/* global console, process */
 import { mkdir, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';

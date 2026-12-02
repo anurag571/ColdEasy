@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { PhotoHero } from '../components/PhotoHero';
 import { SectionHeading } from '../components/SectionHeading';
@@ -80,16 +80,137 @@ function RevealImage({
 
 type DeploymentPhoto = {
   src: string;
+  full?: string;
+  width?: number;
+  height?: number;
+  fullWidth?: number;
+  fullHeight?: number;
   place: string;
   date: string;
   alt: string;
   consent: string;
+  todo?: string;
 };
 
 const deploymentStates = [...deploymentsFile.states].sort((a, b) => a.name.localeCompare(b.name));
 
 function publishedPhotos(photos: DeploymentPhoto[]) {
   return photos.filter((photo) => photo.place && photo.date && photo.consent);
+}
+
+function photoWhen(photo: DeploymentPhoto) {
+  const match = /^(\d{4})-(\d{2})$/.exec(photo.date);
+  const month = match
+    ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)).toLocaleDateString('en-GB', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : '';
+  if (photo.place && month) return `${photo.place} · ${month}`;
+  return photo.place || month;
+}
+
+function StatePhotoGallery({ stateId, photos }: { stateId: string; photos: DeploymentPhoto[] }) {
+  const { t } = useLanguage();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  const photo = index === null ? null : photos[index];
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (index !== null && dialog && !dialog.open) dialog.showModal();
+  }, [index]);
+
+  if (photos.length === 0) return null;
+
+  const close = () => dialogRef.current?.close();
+
+  return (
+    <>
+      <div className="mt-2 flex gap-2 overflow-x-auto">
+        {photos.map((item, itemIndex) => (
+          <button
+            key={item.src}
+            type="button"
+            className={`h-24 w-24 shrink-0 overflow-hidden rounded-xl ${focusRing}`}
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setIndex(itemIndex);
+            }}
+          >
+            <img
+              src={item.src}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              loading="lazy"
+              decoding="async"
+              className="h-24 w-24 object-cover"
+            />
+          </button>
+        ))}
+      </div>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={`deployment-photo-${stateId}`}
+        className="m-auto w-[min(960px,calc(100%-2rem))] max-h-[90vh] overflow-y-auto rounded-[24px] border border-ink/10 bg-cream p-4 text-ink backdrop:bg-ink/70"
+        onClose={() => {
+          setIndex(null);
+          openerRef.current?.focus();
+        }}
+      >
+        {photo && (
+          <>
+            <img
+              src={photo.full || photo.src}
+              alt={photo.alt}
+              width={photo.fullWidth || photo.width}
+              height={photo.fullHeight || photo.height}
+              decoding="async"
+              className="mx-auto max-h-[70vh] w-full object-contain"
+            />
+            <p id={`deployment-photo-${stateId}`} className="mt-3 font-body text-sm leading-relaxed text-ink">
+              {photo.alt}
+            </p>
+            {photoWhen(photo) && (
+              <p className="mt-1 font-body text-xs text-ink-60">{photoWhen(photo)}</p>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                className={`min-h-11 rounded-full border border-ink/15 bg-white px-4 text-xs font-heading font-bold uppercase tracking-wider text-ink disabled:opacity-40 ${focusRing}`}
+                onClick={() => setIndex((current) => (current === null ? current : Math.max(0, current - 1)))}
+                disabled={index === 0}
+              >
+                {t('impact.gallery_prev')}
+              </button>
+              <button
+                type="button"
+                className={`min-h-11 rounded-full bg-leaf px-4 text-xs font-heading font-bold uppercase tracking-wider text-white ${focusRing}`}
+                onClick={close}
+              >
+                {t('impact.gallery_close')}
+              </button>
+              <button
+                type="button"
+                className={`min-h-11 rounded-full border border-ink/15 bg-white px-4 text-xs font-heading font-bold uppercase tracking-wider text-ink disabled:opacity-40 ${focusRing}`}
+                onClick={() =>
+                  setIndex((current) =>
+                    current === null ? current : Math.min(photos.length - 1, current + 1),
+                  )
+                }
+                disabled={index === photos.length - 1}
+              >
+                {t('impact.gallery_next')}
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
+    </>
+  );
 }
 
 const METRIC_KEYS: Record<string, string> = {
@@ -533,18 +654,7 @@ export const ImpactPage: React.FC = () => {
                       </a>
                     )}
                   </div>
-                  {photos.length > 0 && (
-                    <div className="mt-2 flex gap-2 overflow-x-auto">
-                      {photos.map((photo) => (
-                        <img
-                          key={photo.src}
-                          src={photo.src}
-                          alt={photo.alt}
-                          className="h-24 w-24 shrink-0 rounded-xl object-cover"
-                        />
-                      ))}
-                    </div>
-                  )}
+                  <StatePhotoGallery stateId={state.id} photos={photos} />
                 </div>
               );
             })}
