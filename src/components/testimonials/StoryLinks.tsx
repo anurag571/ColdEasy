@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { TestimonialStory } from '../../data/mock';
+import { testimonialHref, TestimonialStory } from '../../data/mock';
 import { useLanguage } from '../../context/LanguageContext';
 
 const focusRing =
@@ -22,7 +22,7 @@ export const StoryLinks: React.FC<{ stories: TestimonialStory[] }> = ({ stories 
           return (
             <a
               key={story.id}
-              href={`#/story/${story.id}`}
+              href={testimonialHref(story)}
               className={`testimonial-story-link flex items-start gap-3 rounded-2xl border border-ink/10 bg-cream p-4 ${focusRing}`}
             >
               <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-leaf" aria-hidden="true" />

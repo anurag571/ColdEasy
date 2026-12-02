@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Quote } from 'lucide-react';
-import { TestimonialStory } from '../../data/mock';
+import { testimonialHref, TestimonialStory } from '../../data/mock';
 import { useLanguage } from '../../context/LanguageContext';
 import { PlaceholderPill } from '../PlaceholderPill';
 
@@ -21,7 +21,10 @@ export const FeaturedStoryCard: React.FC<{ stories: TestimonialStory[] }> = ({ s
   if (stories.length === 0) return null;
 
   const story = stories[index] ?? stories[0];
-  const quote = stripEdgeQuotes(t(`story.${story.id}.quote`));
+  const quoteKey = `story.${story.id}.quote`;
+  const translatedQuote = t(quoteKey);
+  const hasQuote = translatedQuote !== quoteKey;
+  const quote = hasQuote ? stripEdgeQuotes(translatedQuote) : t(`story.${story.id}.stat`);
   const role = t(`story.${story.id}.role`);
   const showConsent = story.photoStatus === 'pending' && !import.meta.env.PROD;
   const verbatim = story.quoteStatus === 'verbatim-consented';
@@ -106,7 +109,7 @@ export const FeaturedStoryCard: React.FC<{ stories: TestimonialStory[] }> = ({ s
               </div>
 
               <div className="flex flex-col px-2 pb-2 pt-5">
-                {verbatim ? (
+                {hasQuote && verbatim ? (
                   <>
                     <Quote className="h-9 w-9 fill-marigold text-marigold" aria-hidden="true" />
                     <blockquote className="mt-3 line-clamp-4 font-heading text-lg font-semibold leading-snug text-ink md:text-xl">
@@ -116,7 +119,7 @@ export const FeaturedStoryCard: React.FC<{ stories: TestimonialStory[] }> = ({ s
                 ) : (
                   <>
                     <p className="line-clamp-4 font-body text-base leading-relaxed text-ink-60">{quote}</p>
-                    {!import.meta.env.PROD ? (
+                    {hasQuote && !import.meta.env.PROD ? (
                       <span className="mt-3">
                         <PlaceholderPill text={t('testimonials.quote_pending')} />
                       </span>
@@ -134,7 +137,7 @@ export const FeaturedStoryCard: React.FC<{ stories: TestimonialStory[] }> = ({ s
 
         <div className="mt-auto flex items-center justify-between px-2 pb-2 pt-5 max-sm:pb-20">
           <a
-            href={`#/story/${story.id}`}
+            href={testimonialHref(story)}
             className={`testimonial-more inline-flex min-h-11 items-center font-heading text-sm font-bold uppercase tracking-wider text-leaf underline-offset-4 ${focusRing}`}
           >
             {t('testimonials.know_more')} →
