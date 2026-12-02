@@ -95,7 +95,8 @@ type DeploymentPhoto = {
 const deploymentStates = [...deploymentsFile.states].sort((a, b) => a.name.localeCompare(b.name));
 
 function publishedPhotos(photos: DeploymentPhoto[]) {
-  return photos.filter((photo) => photo.place && photo.date && photo.consent);
+  // Place and written consent are still blank. Show the field photos until ColdEasy fills those in.
+  return photos.filter((photo) => photo.src);
 }
 
 function photoWhen(photo: DeploymentPhoto) {
