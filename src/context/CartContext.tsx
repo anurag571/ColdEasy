@@ -10,7 +10,7 @@ export interface CartItem {
 interface CartContextType {
   items: CartItem[];
   addToCart: (productId: string, quantity?: number) => void;
-  buyNow: (productId: string) => void;
+  buyNow: (productId: string, quantity?: number) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -79,16 +79,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  const buyNow = (productId: string) => {
+  const buyNow = (productId: string, quantity: number = 1) => {
     const product = PRODUCTS.find((p) => p.id === productId);
     if (!product || !product.inStock || product.price == null) return;
+    const count = Math.min(10, Math.max(1, quantity));
     track('add_to_cart', {
       item_id: product.id,
       item_name: product.name,
       price: product.price,
-      quantity: 1,
+      quantity: count,
     });
-    setItems([{ product, quantity: 1 }]);
+    setItems([{ product, quantity: count }]);
     window.location.hash = '#/checkout';
   };
 
