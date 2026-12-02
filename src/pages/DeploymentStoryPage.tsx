@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
-import { ChevronRight, IndianRupee, PackagePlus, PiggyBank, TrendingDown } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, ChevronRight, IndianRupee, PackagePlus, PiggyBank, TrendingDown } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { PlaceholderPill } from '../components/PlaceholderPill';
 import {
   DEPLOYMENT_STORIES,
@@ -29,6 +30,34 @@ const NAV = [
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
 
+const liftCard =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const liftCardLeaf =
+  'group relative overflow-hidden rounded-[24px] border border-leaf/15 bg-leaf-light shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const easeOut = [0.22, 1, 0.36, 1] as const;
+
+function MarigoldBar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+    />
+  );
+}
+
+function BrandStripe() {
+  return (
+    <div className="flex h-8 w-1 shrink-0 flex-col overflow-hidden rounded-full" aria-hidden="true">
+      <span className="h-1/4 w-full bg-sky" />
+      <span className="h-1/4 w-full bg-marigold" />
+      <span className="h-1/4 w-full bg-chilli" />
+      <span className="h-1/4 w-full bg-leaf" />
+    </div>
+  );
+}
+
 function StoryPicture({
   src,
   alt,
@@ -44,20 +73,38 @@ function StoryPicture({
   priority?: boolean;
   className?: string;
 }) {
+  const reduce = useReducedMotion();
   const avif = src.replace(/\.webp$/, '.avif');
+  const reveal = priority
+    ? {
+        initial: reduce ? false : { opacity: 0, y: 16 },
+        animate: { opacity: 1, y: 0 },
+      }
+    : {
+        initial: reduce ? false : { opacity: 0, y: 28 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.2 },
+      };
+
   return (
-    <picture>
-      <source srcSet={avif} type="image/avif" />
-      <img
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        className={className}
-      />
-    </picture>
+    <motion.div
+      {...reveal}
+      transition={{ duration: 0.7, ease: easeOut }}
+      className="group aspect-[4/5] overflow-hidden rounded-[24px] bg-sand"
+    >
+      <picture>
+        <source srcSet={avif} type="image/avif" />
+        <img
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          className={`h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04] ${className ?? ''}`}
+        />
+      </picture>
+    </motion.div>
   );
 }
 
@@ -89,6 +136,7 @@ export const DeploymentStoryPage: React.FC<{ slug: string }> = ({ slug }) => {
 
 const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
   const { t } = useLanguage();
+  const [activeSection, setActiveSection] = useState<string>(NAV[0].id);
   const stateName =
     deploymentsFile.states.find((state) => state.id === story.stateId)?.name ?? story.stateId;
   const partner = story.partners[0]?.name.replace(' (MHT)', '') ?? '';
@@ -104,6 +152,21 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
       if (meta) meta.setAttribute('content', previousDescription);
     };
   }, [story]);
+
+  useEffect(() => {
+    const marker = 180;
+    const update = () => {
+      let current: string = NAV[0].id;
+      for (const item of NAV) {
+        const section = document.getElementById(item.id);
+        if (section && section.getBoundingClientRect().top <= marker) current = item.id;
+      }
+      setActiveSection(current);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [story.slug]);
 
   const jump = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -131,7 +194,7 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           <span className="text-ink font-semibold">{story.title}</span>
         </nav>
 
-        <section id="background" className="scroll-mt-36">
+        <section id="background" className="scroll-mt-44">
           <p className="mb-3 inline-flex rounded-full bg-leaf-light px-3 py-1 text-xs font-heading font-bold uppercase tracking-wider text-leaf">
             {t('deployment_story.badge', { state: stateName })}
           </p>
@@ -146,18 +209,16 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
             })}
           </p>
 
-          <div className="mt-8 grid items-start gap-6 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
-            <figure className="overflow-hidden rounded-[26px] border border-ink/10 bg-sand">
-              <StoryPicture
-                src={story.heroImage}
-                alt={story.heroImageAlt}
-                width={story.heroWidth}
-                height={story.heroHeight}
-                priority
-                className="h-auto w-full object-cover object-top"
-              />
-            </figure>
-            <div className="space-y-4 rounded-[26px] border border-ink/10 bg-sand p-6 sm:p-8">
+          <div className="mt-8 grid items-start gap-6 md:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+            <StoryPicture
+              src={story.heroImage}
+              alt={story.heroImageAlt}
+              width={story.heroWidth}
+              height={story.heroHeight}
+              priority
+            />
+            <div className={`${liftCard} space-y-4 p-6 sm:p-8`}>
+              <MarigoldBar />
               {story.background.map((paragraph) => (
                 <p key={paragraph.slice(0, 24)} className="font-body text-sm leading-relaxed text-ink-80 sm:text-base">
                   {paragraph}
@@ -169,23 +230,29 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
 
         <nav
           aria-label={t('deployment_story.nav_label')}
-          className="sticky top-[6.75rem] z-20 -mx-4 mt-8 overflow-x-auto bg-cream/90 px-4 py-3 backdrop-blur-md"
+          className="sticky top-[6.75rem] z-20 -mx-4 mt-8 overflow-x-auto bg-cream px-4 py-3"
         >
-          <div className="flex w-max gap-2">
-            {NAV.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => jump(item.id)}
-                className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border border-ink/10 bg-white px-4 text-xs font-heading font-bold uppercase tracking-wider text-ink hover:border-leaf hover:text-leaf ${focusRing}`}
-              >
-                {t(item.key)}
-              </button>
-            ))}
+          <div className="flex w-max gap-1 rounded-full border border-ink/10 bg-sand p-1">
+            {NAV.map((item) => {
+              const selected = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => jump(item.id)}
+                  className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-xs font-heading font-bold uppercase tracking-wider transition-colors ${focusRing} ${
+                    selected ? 'bg-leaf text-white' : 'text-ink hover:bg-white'
+                  }`}
+                >
+                  {t(item.key)}
+                </button>
+              );
+            })}
           </div>
         </nav>
 
-        <section id="challenges" className="scroll-mt-36 py-12">
+        <section id="challenges" className="scroll-mt-44 py-12">
           <h2 className="font-heading text-2xl font-extrabold text-ink sm:text-3xl">
             {t('deployment_story.nav.challenges')}
           </h2>
@@ -194,27 +261,29 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           </p>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2">
             {story.challenges.map((item) => (
-              <li
-                key={item}
-                className="rounded-[24px] border border-ink/10 bg-white px-5 py-4 font-body text-sm leading-relaxed text-ink"
-              >
+              <li key={item} className={`${liftCard} px-5 py-4 font-body text-sm leading-relaxed text-ink`}>
+                <MarigoldBar />
                 {item}
               </li>
             ))}
           </ul>
         </section>
 
-        <section id="intervention" className="scroll-mt-36 rounded-[26px] bg-sand px-6 py-10 sm:px-8">
-          <p className="text-xs font-heading font-bold uppercase tracking-wider text-leaf">
-            {t('deployment_story.nav.intervention')}
-          </p>
-          <h2 className="mt-2 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
+        <section id="intervention" className="scroll-mt-44 rounded-[28px] bg-studio-deep px-6 py-10 sm:px-8">
+          <div className="flex items-center gap-3">
+            <BrandStripe />
+            <p className="text-xs font-heading font-bold uppercase tracking-wider text-leaf">
+              {t('deployment_story.nav.intervention')}
+            </p>
+          </div>
+          <h2 className="mt-3 font-heading text-2xl font-extrabold text-ink sm:text-3xl">
             {story.intervention.heading}
           </h2>
           <p className="mt-4 font-body text-sm leading-relaxed text-ink-80 sm:text-base">
             {story.intervention.intro}
           </p>
-          <div className="mt-6 rounded-[24px] border border-ink/10 bg-white p-5 sm:p-6">
+          <div className={`${liftCard} mt-6 p-5 sm:p-6`}>
+            <MarigoldBar />
             <h3 className="font-heading text-base font-bold text-ink">{story.intervention.trainingHeading}</h3>
             <p className="mt-2 font-body text-sm leading-relaxed text-ink-80 sm:text-base">
               {story.intervention.training}
@@ -222,7 +291,7 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           </div>
         </section>
 
-        <section id="impact" className="scroll-mt-36 py-12">
+        <section id="impact" className="scroll-mt-44 py-12">
           <h2 className="font-heading text-2xl font-extrabold text-ink sm:text-3xl">
             {t('deployment_story.nav.impact')}
           </h2>
@@ -233,8 +302,11 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
             {story.impact.map((card) => {
               const Icon = ICONS[card.icon] ?? TrendingDown;
               return (
-                <article key={card.title} className="rounded-[26px] border border-ink/10 bg-white p-6">
-                  <Icon className="h-6 w-6 text-leaf" aria-hidden="true" />
+                <article key={card.title} className={`${liftCard} p-6`}>
+                  <MarigoldBar />
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  </span>
                   <h3 className="mt-4 font-heading text-base font-bold text-ink">{card.title}</h3>
                   <p className="mt-2 font-body text-sm leading-relaxed text-ink-80">{card.body}</p>
                 </article>
@@ -243,37 +315,39 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           </div>
         </section>
 
-        <section className="rounded-[26px] bg-ink px-6 py-8 text-cream sm:px-8" aria-labelledby="what-changed">
-          <h2 id="what-changed" className="font-heading text-2xl font-extrabold sm:text-3xl">
-            {t('deployment_story.what_changed')}
-          </h2>
-          <p className="mt-3 font-heading text-lg font-semibold text-marigold">{story.whatChanged.tagline}</p>
+        <section className="rounded-[28px] bg-studio-deep px-5 py-8 sm:px-8" aria-labelledby="what-changed">
+          <div className="flex items-start gap-3">
+            <BrandStripe />
+            <div>
+              <h2 id="what-changed" className="font-heading text-2xl font-extrabold text-ink sm:text-3xl">
+                {t('deployment_story.what_changed')}
+              </h2>
+              <p className="mt-2 font-heading text-lg font-semibold text-leaf">{story.whatChanged.tagline}</p>
+            </div>
+          </div>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {story.whatChanged.points.map((point, index) => (
-              <li key={point}>
-                <p className="font-heading text-sm font-bold tracking-wider text-marigold">
+              <li key={point} className={`${liftCard} p-5`}>
+                <MarigoldBar />
+                <p className="font-heading text-2xl font-extrabold tracking-wider text-marigold">
                   {String(index + 1).padStart(2, '0')}
                 </p>
-                <p className="mt-2 font-body text-sm leading-relaxed text-cream">{point}</p>
+                <p className="mt-3 font-body text-sm leading-relaxed text-ink">{point}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section id="stories" className="scroll-mt-36 space-y-10 py-12">
+        <section id="stories" className="scroll-mt-44 space-y-10 py-12">
           <h2 className="font-heading text-2xl font-extrabold text-ink sm:text-3xl">
             {t('deployment_story.nav.stories')}
           </h2>
-          {story.profiles.map((profile, index) => (
+          {story.profiles.map((profile) => (
             <article
               key={profile.id}
               className="rounded-[26px] border border-ink/10 bg-white p-5 sm:p-8"
             >
-              <div
-                className={`grid items-start gap-6 md:grid-cols-2 ${
-                  index % 2 === 1 ? 'md:[&>figure]:order-2' : ''
-                }`}
-              >
+              <div className="grid items-start gap-6 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
                 <figure>
                   {profile.image ? (
                     <StoryPicture
@@ -281,17 +355,15 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
                       alt={profile.imageAlt}
                       width={profile.width}
                       height={profile.height}
-                      className="h-auto w-full rounded-[24px] object-cover object-top"
                     />
                   ) : null}
-                  <figcaption className="mt-2 text-center text-xs text-ink-60">{profile.caption}</figcaption>
+                  <figcaption className="mt-4">
+                    <p className="font-heading text-2xl font-extrabold text-ink">{profile.name}</p>
+                    <p className="mt-1 text-sm font-semibold text-leaf">{profile.location}</p>
+                    <p className="mt-2 text-xs text-ink-60">{profile.caption}</p>
+                  </figcaption>
                 </figure>
-                <div>
-                  <p className="font-heading text-2xl font-extrabold text-ink">{profile.name}</p>
-                  <p className="mt-1 text-sm font-semibold text-leaf">{profile.location}</p>
-                </div>
-              </div>
-              <div className="mt-6 space-y-5">
+                <div className="space-y-5">
                 {profile.sections.map((section) => (
                   <div key={section.heading}>
                     <h3 className="font-heading text-base font-bold text-ink">{section.heading}</h3>
@@ -305,15 +377,21 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
                     ))}
                   </div>
                 ))}
+                </div>
               </div>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-[24px] bg-sand px-4 py-4 text-center">
+              <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-stretch">
+                <div className={`${liftCard} px-4 py-4 text-center`}>
+                  <MarigoldBar />
                   <p className="text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60">
                     {t('deployment_story.before')}
                   </p>
                   <p className="mt-1 font-heading text-base font-extrabold text-ink">{profile.stat.before}</p>
                 </div>
-                <div className="rounded-[24px] bg-marigold/15 px-4 py-4 text-center">
+                <div className="hidden items-center justify-center text-leaf sm:flex" aria-hidden="true">
+                  <ArrowRight className="h-5 w-5" />
+                </div>
+                <div className={`${liftCardLeaf} px-4 py-4 text-center`}>
+                  <MarigoldBar />
                   <p className="text-[11px] font-heading font-bold uppercase tracking-wider text-ink-60">
                     {profile.stat.afterLabel}
                   </p>
@@ -338,16 +416,22 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           </blockquote>
         ) : null}
 
-        <section className="mt-12 rounded-[26px] border border-ink/10 bg-white px-6 py-8 text-center">
-          <h2 className="font-heading text-xl font-extrabold text-ink sm:text-2xl">
-            {t('deployment_story.cta')}
-          </h2>
-          <a
-            href="#/contact"
-            className={`mt-5 inline-flex min-h-11 items-center rounded-full bg-leaf px-6 text-xs font-heading font-bold uppercase tracking-wider text-white hover:bg-leaf/90 ${focusRing}`}
-          >
-            {t('nav.contact')}
-          </a>
+        <section className="mt-12 overflow-hidden rounded-[28px] bg-studio-deep">
+          <div className="flex flex-col items-start gap-5 px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex items-start gap-3">
+              <BrandStripe />
+              <h2 className="max-w-xl font-heading text-xl font-extrabold text-ink sm:text-2xl">
+                {t('deployment_story.cta')}
+              </h2>
+            </div>
+            <a
+              href="#/contact"
+              className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-leaf px-7 text-sm font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`}
+            >
+              {t('nav.contact')}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
         {DEPLOYMENT_STORIES.length > 1 ? (
