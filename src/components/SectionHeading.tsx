@@ -7,6 +7,7 @@ interface SectionHeadingProps {
   className?: string;
   titleClassName?: string;
   isCentered?: boolean;
+  accent?: boolean;
 }
 
 export const SectionHeading: React.FC<SectionHeadingProps> = ({
@@ -16,6 +17,7 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
   className = '',
   titleClassName = '',
   isCentered = false,
+  accent = true,
 }) => {
   return (
     <div
@@ -25,16 +27,17 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
     >
       <div className={isCentered ? 'inline-block text-left' : ''}>
         <div className="flex items-center gap-3">
-          {/* Brand Signature 4px Accent Bar: rounded strip split into stacked segments of sky, marigold, chilli, and leaf */}
-          <div
-            className="w-1 h-7 sm:h-8 rounded-full overflow-hidden flex flex-col shrink-0"
-            aria-hidden="true"
-          >
-            <span className="w-full h-1/4 bg-sky" />
-            <span className="w-full h-1/4 bg-marigold" />
-            <span className="w-full h-1/4 bg-chilli" />
-            <span className="w-full h-1/4 bg-leaf" />
-          </div>
+          {accent && (
+            <div
+              className="w-1 h-7 sm:h-8 rounded-full overflow-hidden flex flex-col shrink-0"
+              aria-hidden="true"
+            >
+              <span className="w-full h-1/4 bg-sky" />
+              <span className="w-full h-1/4 bg-marigold" />
+              <span className="w-full h-1/4 bg-chilli" />
+              <span className="w-full h-1/4 bg-leaf" />
+            </div>
+          )}
 
           <h2
             className={`font-heading font-bold text-xl sm:text-2xl md:text-3xl text-ink uppercase tracking-wider ${titleClassName}`}
@@ -44,7 +47,7 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
         </div>
 
         {subtitle && (
-          <p className="mt-2 text-ink-60 text-sm sm:text-base font-normal max-w-2xl pl-4">
+          <p className={`mt-2 text-ink-60 text-sm sm:text-base font-normal max-w-2xl ${accent ? 'pl-4' : ''}`}>
             {subtitle}
           </p>
         )}
