@@ -168,6 +168,19 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
     return () => window.removeEventListener('scroll', update);
   }, [story.slug]);
 
+  useEffect(() => {
+    const scrollToProfile = () => {
+      const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
+      if (!section || !story.profiles.some((profile) => profile.id === section)) return;
+      const el = document.getElementById(section);
+      if (!el) return;
+      window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    };
+    scrollToProfile();
+    window.addEventListener('hashchange', scrollToProfile);
+    return () => window.removeEventListener('hashchange', scrollToProfile);
+  }, [story]);
+
   const jump = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -345,7 +358,8 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           {story.profiles.map((profile) => (
             <article
               key={profile.id}
-              className="rounded-[26px] border border-ink/10 bg-white p-5 sm:p-8"
+              id={profile.id}
+              className="scroll-mt-44 rounded-[26px] border border-ink/10 bg-white p-5 sm:p-8"
             >
               <div className="grid items-start gap-6 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
                 <figure>

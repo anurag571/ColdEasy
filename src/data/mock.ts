@@ -829,9 +829,9 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
 ];
 
 export function testimonialHref(story: TestimonialStory) {
-  return story.deploymentStorySlug
-    ? `#/deployment-story/${story.deploymentStorySlug}`
-    : `#/story/${story.id}`;
+  if (!story.deploymentStorySlug) return `#/story/${story.id}`;
+  const profile = story.id === 'gunja-devi' || story.id === 'shobha-devi' ? `?section=${story.id}` : '';
+  return `#/deployment-story/${story.deploymentStorySlug}${profile}`;
 }
 
 export const TESTIMONIAL_VIDEOS: TestimonialVideo[] = [

@@ -328,6 +328,10 @@ export const ImpactPage: React.FC = () => {
                     <blockquote className="mt-3 text-xs text-ink-70 italic font-body leading-relaxed">
                       {t(`story.${story.id}.quote`)}
                     </blockquote>
+                  ) : t(`story.${story.id}.summary`) !== `story.${story.id}.summary` ? (
+                    <p className="mt-3 text-xs text-ink-70 italic font-body leading-relaxed">
+                      {t(`story.${story.id}.summary`)}
+                    </p>
                   ) : (
                     <p className="mt-3 text-xs font-heading font-bold text-ink">
                       {t(`story.${story.id}.stat`)}
