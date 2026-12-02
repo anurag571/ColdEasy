@@ -213,6 +213,16 @@ function StatePhotoGallery({ stateId, photos }: { stateId: string; photos: Deplo
   );
 }
 
+const NAV = [
+  { id: 'glance', key: 'impact.nav.glance' },
+  { id: 'reality', key: 'impact.nav.reality' },
+  { id: 'pillars', key: 'impact.nav.pillars' },
+  { id: 'people', key: 'impact.nav.people' },
+  { id: 'deployment-stories', key: 'impact.nav.stories' },
+  { id: 'resources', key: 'impact.nav.resources' },
+  { id: 'where', key: 'impact.nav.where' },
+] as const;
+
 const METRIC_KEYS: Record<string, string> = {
   'Units deployed': 'impact.units',
   'Households impacted': 'impact.households',
@@ -223,6 +233,27 @@ const METRIC_KEYS: Record<string, string> = {
 export const ImpactPage: React.FC = () => {
   const { t } = useLanguage();
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(NAV[0].id);
+
+  const jump = (id: string) => {
+    setActiveSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const marker = 280;
+    const update = () => {
+      let current: string = NAV[0].id;
+      for (const item of NAV) {
+        const section = document.getElementById(item.id);
+        if (section && section.getBoundingClientRect().top <= marker) current = item.id;
+      }
+      setActiveSection(current);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
 
   useEffect(() => {
     const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
@@ -271,8 +302,34 @@ export const ImpactPage: React.FC = () => {
         </div>
       </PhotoHero>
 
+      <nav
+        aria-label={t('impact.nav_label')}
+        className="sticky top-[6.75rem] z-20 overflow-x-auto"
+      >
+        <div className="mx-auto flex max-w-[1200px] px-4 sm:px-6">
+          <div className="flex w-max gap-1 rounded-full border border-ink/10 bg-sand p-1">
+            {NAV.map((item) => {
+              const selected = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => jump(item.id)}
+                  className={`inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-4 text-xs font-heading font-bold uppercase tracking-wider transition-colors ${focusRing} ${
+                    selected ? 'bg-leaf text-white' : 'text-ink hover:bg-white'
+                  }`}
+                >
+                  {t(item.key)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+
       {/* 2. IMPACT AT A GLANCE (4 METRICS, ONE ROW) */}
-      <section className="w-full bg-white py-14 border-b border-ink/10">
+      <section id="glance" className="w-full scroll-mt-44 bg-white py-14 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="text-center mb-8">
             <h2 className="font-heading font-extrabold text-xs uppercase tracking-widest text-ink-60">
@@ -302,7 +359,7 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 3. WHY IT MATTERS: "Food loss is income loss." */}
-      <section className="w-full border-b border-ink/10 py-16 sm:py-24">
+      <section id="reality" className="w-full scroll-mt-44 border-b border-ink/10 py-16 sm:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 items-center gap-8 rounded-[28px] bg-studio-deep px-6 py-10 sm:px-8 lg:grid-cols-12 lg:gap-10">
             <div className="space-y-4 lg:col-span-7">
@@ -344,7 +401,7 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 4. THREE PILLARS (Sustainability, Economic Resilience & Livelihoods, Agency & Equity) */}
-      <section className="w-full bg-white py-16 sm:py-24 border-b border-ink/10">
+      <section id="pillars" className="w-full scroll-mt-44 bg-white py-16 sm:py-24 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <h2 className="font-heading font-black text-2xl sm:text-3xl uppercase tracking-wider text-ink">
@@ -417,7 +474,7 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 5. THE PEOPLE BEHIND THE NUMBERS (Verified Stories) */}
-      <section className="w-full bg-[#FAF7F0] py-16 sm:py-24 border-b border-ink/10">
+      <section id="people" className="w-full scroll-mt-44 bg-[#FAF7F0] py-16 sm:py-24 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <SectionHeading
             title={t('impact.people')}
@@ -483,7 +540,7 @@ export const ImpactPage: React.FC = () => {
         </div>
       </section>
 
-      <section id="deployment-stories" className="w-full scroll-mt-28 border-b border-ink/10 bg-cream py-16 sm:py-24">
+      <section id="deployment-stories" className="w-full scroll-mt-44 border-b border-ink/10 bg-cream py-16 sm:py-24">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
           <SectionHeading title={t('deployment_story.list_title')} />
           <div className="grid gap-6 md:grid-cols-2">
@@ -554,7 +611,7 @@ export const ImpactPage: React.FC = () => {
       {/* 7. RESOURCES ANCHOR (Where footer Resources link & Know More links land) */}
       <section
         id="resources"
-        className="w-full bg-sand py-16 sm:py-24 border-b border-ink/10 scroll-mt-20"
+        className="w-full scroll-mt-44 bg-sand py-16 sm:py-24 border-b border-ink/10"
       >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <SectionHeading
@@ -621,7 +678,7 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 8. FIELD DEPLOYMENT SUMMARY & PHOTO GALLERIES */}
-      <section className="w-full bg-white py-16 border-b border-ink/10">
+      <section id="where" className="w-full scroll-mt-44 bg-white py-16 border-b border-ink/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="font-heading font-black text-xl sm:text-2xl uppercase tracking-wider text-ink">
