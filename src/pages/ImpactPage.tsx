@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { PhotoHero } from '../components/PhotoHero';
 import { SectionHeading } from '../components/SectionHeading';
 import { IMPACT_METRICS, TESTIMONIAL_STORIES, testimonialHref } from '../data/mock';
 import { DEPLOYMENT_STORIES } from '../content/deployment-stories';
@@ -116,28 +117,38 @@ export const ImpactPage: React.FC = () => {
   return (
     <div className="page-wash w-full text-ink">
       {/* 1. HERO: "Cooling for a Resilient Future" */}
-      <section className="w-full py-14 sm:py-20 md:py-24 border-b border-ink/10">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          <div className="max-w-3xl mx-auto text-center">
+      <PhotoHero
+        name="impact"
+        alt="A vegetable vendor arranging fresh tomatoes and brinjal on her roadside stall at the edge of a market town in India"
+        width={3024}
+        height={1296}
+        sectionClassName="min-h-[2000px] w-full border-b border-ink/10 md:min-h-[880px]"
+        imageClassName="object-[62%_bottom] max-md:object-[82%_bottom]"
+        scrimClassName="bg-[linear-gradient(to_bottom,rgb(243_238_227/0.45)_0%,rgb(243_238_227/0)_60%)] max-md:bg-[linear-gradient(to_bottom,rgb(243_238_227/0.65)_0%,rgb(243_238_227/0)_60%)]"
+        glowClassName="bg-[radial-gradient(ellipse_60%_50%_at_45%_55%,rgb(243_238_227/0.6),transparent_70%)]"
+        edgeClassName="bg-[linear-gradient(to_right,rgb(243_238_227/0.35)_0%,rgb(243_238_227/0)_25%)]"
+      >
+        <div className="mx-auto max-w-[1200px] px-4 py-14 text-center sm:px-6 sm:py-20 md:py-24">
+          <div className="mx-auto max-w-3xl">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-leaf-light text-leaf text-xs font-heading font-extrabold uppercase tracking-wider mb-4 border border-leaf/20">
               <span className="w-2 h-2 rounded-full bg-leaf animate-pulse" />
               {t('impact.badge')}
             </span>
 
-            <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-6xl text-ink uppercase tracking-tight leading-[1.1]">
+            <h1 className="font-heading font-black text-3xl sm:text-5xl lg:text-6xl text-[#251A10] uppercase tracking-tight leading-[1.1]">
               {t('impact.headline')}
             </h1>
-
-            <p className="mt-4 text-base sm:text-xl text-leaf font-heading font-bold">
-              {t('impact.sub')}
-            </p>
-
-            <p className="mt-3 text-xs sm:text-sm text-ink-60 font-body max-w-2xl mx-auto leading-relaxed">
-              {t('impact.desc')}
-            </p>
           </div>
+
+          <p className="mx-auto mt-4 max-w-[680px] text-base font-heading font-bold text-[#10240E] sm:text-xl">
+            {t('impact.sub')}
+          </p>
+
+          <p className="mx-auto mt-3 max-w-[680px] text-xs font-body leading-relaxed text-[#1A1008] sm:text-sm">
+            {t('impact.desc')}
+          </p>
         </div>
-      </section>
+      </PhotoHero>
 
       {/* 2. IMPACT AT A GLANCE (4 METRICS, ONE ROW) */}
       <section className="w-full bg-white py-14 border-b border-ink/10">

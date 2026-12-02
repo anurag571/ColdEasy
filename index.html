@@ -16,6 +16,26 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="/assets/aistudio/coldeasy-symbol-color_b8d6e0a0.png" />
+    <script>
+      (function () {
+        var hash = location.hash || '';
+        var path = hash.split('?')[0];
+        var href =
+          path === '#/about' || path === '#about'
+            ? '/images/about/about-hero-1600.webp'
+            : path === '#/impact' || path === '#impact'
+              ? '/images/impact/impact-hero-1600.webp'
+              : '';
+        if (!href) return;
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.type = 'image/webp';
+        link.href = href;
+        link.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(link);
+      })();
+    </script>
   </head>
   <body
     class="bg-[#FCFBF1] text-[#251A10] font-body antialiased selection:bg-[#FFEBB6] selection:text-[#251A10]"

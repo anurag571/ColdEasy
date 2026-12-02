@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { PhotoHero } from '../components/PhotoHero';
 import { SectionHeading } from '../components/SectionHeading';
 import { TEAM_MEMBERS, type TeamMember } from '../data/mock';
 import { PartnerEcosystem } from '../components/PartnerEcosystem';
@@ -113,21 +114,30 @@ export const AboutPage: React.FC = () => {
   return (
     <div className="page-wash w-full">
       {/* 1. HERO */}
-      <section className="w-full py-14 sm:py-20 border-b border-ink/5">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 text-center max-w-3xl">
+      <PhotoHero
+        name="about"
+        alt="Smallholder farmers sorting fresh vegetables into baskets at dawn in a field in eastern India"
+        width={3024}
+        height={1296}
+        sectionClassName="min-h-[1000px] w-full border-b border-ink/5 md:min-h-[640px]"
+        imageClassName="object-[center_bottom] max-md:object-[15%_bottom]"
+        scrimClassName="bg-[linear-gradient(to_bottom,rgb(243_238_227/0.4)_0%,rgb(243_238_227/0)_60%)] max-md:bg-[linear-gradient(to_bottom,rgb(243_238_227/0.6)_0%,rgb(243_238_227/0)_60%)]"
+        glowClassName="bg-[radial-gradient(ellipse_55%_45%_at_50%_55%,rgb(243_238_227/0.55),transparent_70%)]"
+      >
+        <div className="mx-auto max-w-[1200px] max-w-3xl px-4 py-14 text-center sm:px-6 sm:py-20">
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-marigold-light text-ink text-xs font-heading font-bold uppercase tracking-wider mb-4">
             {t('about.badge')}
           </span>
 
-          <h1 className="font-heading font-extrabold text-3xl sm:text-4xl md:text-5xl text-ink uppercase tracking-tight leading-tight">
+          <h1 className="font-heading font-extrabold text-3xl sm:text-4xl md:text-5xl text-[#251A10] uppercase tracking-tight leading-tight">
             {t('about.headline')}
           </h1>
 
-          <p className="mt-4 text-sm sm:text-base text-ink-60 font-body leading-relaxed max-w-2xl mx-auto">
+          <p className="mt-4 text-sm sm:text-base text-[#251A10] font-body leading-relaxed max-w-2xl mx-auto">
             {t('about.intro')}
           </p>
         </div>
-      </section>
+      </PhotoHero>
 
       {/* 2. VISION AND MISSION (Exact copy from client brief) */}
       <section className="w-full border-b border-ink/5 py-16">
