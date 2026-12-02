@@ -29,6 +29,7 @@ export const ProductsListPage: React.FC<ProductsListPageProps> = ({ onShowToast 
             title={t('products.title')}
             subtitle={t('products.subtitle')}
             className="mb-2 md:mb-4"
+            accent={false}
           />
         </div>
 
