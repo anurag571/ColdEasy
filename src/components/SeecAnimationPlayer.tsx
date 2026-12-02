@@ -78,7 +78,7 @@ export const SeecAnimationPlayer: React.FC = () => {
   const [activeStageId, setActiveStageId] = useState<string>('intake');
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
   const [videoSrc, setVideoSrc] = useState<string>(
-    '/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_720p.mp4',
+    '/assets/aistudio/seec-airflow-512dffce-720p.mp4',
   );
 
   // Select video resolution based on window width
@@ -87,8 +87,8 @@ export const SeecAnimationPlayer: React.FC = () => {
     const isDesktop = window.innerWidth >= 768;
     setVideoSrc(
       isDesktop
-        ? '/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_1080p_058f9e4f.mp4'
-        : '/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_720p.mp4',
+        ? '/assets/aistudio/seec-airflow-512dffce-1080p.mp4'
+        : '/assets/aistudio/seec-airflow-512dffce-720p.mp4',
     );
   }, []);
 
@@ -227,7 +227,7 @@ export const SeecAnimationPlayer: React.FC = () => {
         <video
           ref={videoRef}
           src={videoSrc}
-          poster="/assets/aistudio/seec_thermodynamics_poster.jpg"
+          poster="/assets/aistudio/seec-airflow-512dffce-poster.jpg"
           className="w-full h-full object-contain block"
           loop
           muted
@@ -371,8 +371,8 @@ export const SeecAnimationPlayer: React.FC = () => {
             {/* Full-res video */}
             <div className="relative aspect-video w-full rounded-[18px] overflow-hidden bg-white shadow-md border border-ink/10">
               <video
-                src="/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_1080p_058f9e4f.mp4"
-                poster="/assets/aistudio/seec_thermodynamics_poster.jpg"
+                src="/assets/aistudio/seec-airflow-512dffce-1080p.mp4"
+                poster="/assets/aistudio/seec-airflow-512dffce-poster.jpg"
                 className="w-full h-full object-contain"
                 autoPlay
                 loop

@@ -76,8 +76,8 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       return isDesktop ? VIDEO_SOURCES.video1080 : VIDEO_SOURCES.video720;
     }
     return isDesktop
-      ? '/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_1080p_058f9e4f.mp4'
-      : '/assets/aistudio/Animate_evaporative_cooling_box___9d0ea1a5_720p.mp4';
+      ? '/assets/aistudio/seec-airflow-512dffce-1080p.mp4'
+      : '/assets/aistudio/seec-airflow-512dffce-720p.mp4';
   }, []);
 
   const [videoSrc, setVideoSrc] = useState<string>(() => resolveCurrentSource('hardware'));
