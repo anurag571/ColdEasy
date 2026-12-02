@@ -243,7 +243,7 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
 
         <nav
           aria-label={t('deployment_story.nav_label')}
-          className="sticky top-[6.75rem] z-20 -mx-4 mt-8 overflow-x-auto bg-cream px-4 py-3"
+          className="sticky top-[6.75rem] z-20 mt-8 overflow-x-auto"
         >
           <div className="flex w-max gap-1 rounded-full border border-ink/10 bg-sand p-1">
             {NAV.map((item) => {
