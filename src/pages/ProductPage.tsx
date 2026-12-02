@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { PRODUCTS, Product } from '../data/mock';
+import { PRODUCTS, Product, lookupPincode } from '../data/mock';
 import { useCart } from '../context/CartContext';
 import {
   ChevronRight,
   Share2,
   ChevronDown,
   ChevronLeft,
+  MapPin,
+  Minus,
+  Plus,
   Sun,
   Zap,
   Snowflake,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { track } from '../lib/track';
+import { waLink } from '../lib/wa';
 import { useLanguage } from '../context/LanguageContext';
 import { StarRating } from '../components/StarRating';
 
@@ -32,7 +36,16 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   const baseProduct: Product =
     PRODUCTS.find((p) => p.slug === slug || p.id === slug) || PRODUCTS[0];
 
-  const { buyNow } = useCart();
+  const { addToCart, buyNow, setIsCartOpen } = useCart();
+  const [quantity, setQuantity] = useState(1);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [pincode, setPincode] = useState('');
+  const [pinResult, setPinResult] = useState<
+    | { status: 'ok'; city: string; state: string; days: string }
+    | { status: 'no' }
+    | { status: 'invalid' }
+    | null
+  >(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [activeFeature, setActiveFeature] = useState<string | null>(null);
@@ -236,10 +249,66 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
     }
   };
 
+  useEffect(() => {
+    setQuantity(1);
+    setBulkOpen(false);
+    setPincode('');
+    setPinResult(null);
+  }, [baseProduct.id]);
+
+  useEffect(() => {
+    if (!bulkOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBulkOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [bulkOpen]);
+
+  const changeQuantity = (delta: number) => {
+    setQuantity((current) => {
+      const count = Math.min(10, Math.max(1, current + delta));
+      if (count >= 10 && current < 10) setBulkOpen(true);
+      return count;
+    });
+  };
+
   const handleBuyNow = () => {
     if (isAvailableForPurchase && displayPrice !== null) {
-      buyNow(baseProduct.id);
+      buyNow(baseProduct.id, quantity);
     }
+  };
+
+  const handleCheckPincode = (event: React.FormEvent) => {
+    event.preventDefault();
+    const clean = pincode.replace(/\D/g, '');
+    if (clean.length !== 6) {
+      setPinResult({ status: 'invalid' });
+      return;
+    }
+    const info = lookupPincode(clean);
+    track('pincode_check', {
+      pincode: clean,
+      serviceable: info.serviceable,
+      item_id: baseProduct.id,
+    });
+    if (info.serviceable) {
+      setPinResult({
+        status: 'ok',
+        city: info.city,
+        state: info.state,
+        days: info.estimateDays,
+      });
+    } else {
+      setPinResult({ status: 'no' });
+    }
+  };
+
+  const handleAddToCart = () => {
+    if (!isAvailableForPurchase) return;
+    addToCart(baseProduct.id, quantity);
+    setIsCartOpen(true);
+    onShowToast?.(t('product.added', { count: quantity, name: baseProduct.name }));
   };
 
   return (
@@ -419,13 +488,97 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
               </p>
 
               {isAvailableForPurchase ? (
-                <button
-                  type="button"
-                  onClick={handleBuyNow}
-                  className="buy-press mt-5 w-full cursor-pointer rounded-full bg-leaf px-8 py-4 text-center font-heading text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-leaf/90"
-                >
-                  {t('product.buy_now')}
-                </button>
+                <div className="mt-5 space-y-3">
+                  <div className="flex h-12 w-fit items-center justify-between rounded-full border border-ink/15 bg-sand px-2">
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(-1)}
+                      className="grid h-9 w-9 place-items-center rounded-full text-ink hover:text-leaf disabled:opacity-40"
+                      aria-label={t('product.qty_decrease')}
+                      disabled={quantity <= 1}
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="w-8 text-center font-heading text-sm font-bold text-ink">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(1)}
+                      className="grid h-9 w-9 place-items-center rounded-full text-ink hover:text-leaf disabled:opacity-40"
+                      aria-label={t('product.qty_increase')}
+                      disabled={quantity >= 10}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      className="buy-press h-12 cursor-pointer whitespace-nowrap rounded-full border border-ink/15 bg-white px-6 font-heading text-sm font-extrabold uppercase tracking-wider text-ink transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-sand"
+                    >
+                      {t('product.add_to_cart')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBuyNow}
+                      className="buy-press h-12 cursor-pointer whitespace-nowrap rounded-full bg-leaf px-6 font-heading text-sm font-extrabold uppercase tracking-wider text-white shadow-md transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-leaf/90"
+                    >
+                      {t('product.buy_now')}
+                    </button>
+                  </div>
+                <form onSubmit={handleCheckPincode} className="border-t border-ink/10 pt-4">
+                  <label htmlFor="delivery-pin" className="flex items-center gap-2 font-heading text-xs font-bold uppercase tracking-wider text-ink">
+                    <MapPin className="h-4 w-4 text-sky" />
+                    {t('product.pin_title')}
+                  </label>
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      id="delivery-pin"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={pincode}
+                      onChange={(event) => {
+                        setPincode(event.target.value.replace(/\D/g, '').slice(0, 6));
+                        setPinResult(null);
+                      }}
+                      placeholder={t('product.pin_placeholder')}
+                      className="h-12 min-w-0 flex-1 rounded-full border border-ink/15 bg-sand px-4 font-body text-sm text-ink outline-none focus:border-leaf"
+                    />
+                    <button
+                      type="submit"
+                      className="h-12 shrink-0 cursor-pointer rounded-full border border-ink/15 bg-white px-5 font-heading text-xs font-extrabold uppercase tracking-wider text-ink hover:bg-sand"
+                    >
+                      {t('product.pin_check')}
+                    </button>
+                  </div>
+                  {pinResult?.status === 'ok' && (
+                    <p className="mt-3 rounded-2xl bg-leaf-light px-3 py-2 font-body text-sm text-leaf">
+                      {t('product.pin_ok', {
+                        city: pinResult.city,
+                        state: pinResult.state,
+                        days: pinResult.days,
+                      })}
+                    </p>
+                  )}
+                  {pinResult?.status === 'no' && (
+                    <p className="mt-3 rounded-2xl bg-chilli-light px-3 py-2 font-body text-sm text-chilli">
+                      {t('product.pin_no')}{' '}
+                      <a
+                        href={waLink({ type: 'checkout', summary: `delivery to PIN ${pincode}` })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold underline"
+                      >
+                        {t('checkout.chat')}
+                      </a>
+                    </p>
+                  )}
+                  {pinResult?.status === 'invalid' && (
+                    <p className="mt-3 font-body text-sm text-chilli">{t('product.pin_invalid')}</p>
+                  )}
+                </form>
+                </div>
               ) : !baseProduct.inStock ? (
                 <div className="space-y-2 text-center">
                   <button
@@ -695,6 +848,47 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
         <p className="text-center font-body text-xs text-ink-40">{t('product.figures_note')}</p>
       </div>
+
+      {bulkOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-buy-title"
+        >
+          <div className="w-full max-w-md rounded-[24px] border border-ink/10 bg-white p-6 text-ink sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="bulk-buy-title" className="font-heading text-2xl font-extrabold uppercase tracking-wide">
+                {t('product.bulk_title')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setBulkOpen(false)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ink/10 text-ink"
+                aria-label={t('product.close')}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-3 font-body text-base leading-relaxed text-ink-70">{t('product.bulk_body')}</p>
+            <div className="mt-6 flex flex-col gap-3">
+              <a
+                href={`#/enquiry/bulk?product=${encodeURIComponent(baseProduct.id)}&quantity=${quantity}`}
+                className="buy-press inline-flex h-12 items-center justify-center rounded-full bg-leaf px-6 font-heading text-sm font-extrabold uppercase tracking-wider text-white"
+              >
+                {t('product.bulk_contact')}
+              </a>
+              <button
+                type="button"
+                onClick={() => setBulkOpen(false)}
+                className="h-12 rounded-full border border-ink/15 px-6 font-heading text-sm font-extrabold uppercase tracking-wider text-ink"
+              >
+                {t('product.bulk_keep')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {lightboxOpen && currentItem?.url && (
         <div
