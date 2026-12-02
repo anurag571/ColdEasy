@@ -282,52 +282,93 @@ function VsBadge({
   );
 }
 
-function Checklist({ shown, animateRows }: { shown: boolean; animateRows: boolean }) {
+function PointColumn({ side }: { side: 'fridge' | 'box' }) {
   const { t } = useLanguage();
-  const fridgeTitle = t('comparison.fridge_title');
-  const boxTitle = t('comparison.coldeasy_title');
-
-  const item = (key: string, type: PointType, tone: 'fridge' | 'box', index: number) => {
-    const className =
-      tone === 'fridge'
-        ? 'flex items-start gap-2 rounded-xl border border-ink/10 bg-white px-2.5 py-2 sm:px-3 sm:py-2.5'
-        : 'flex items-start gap-2 rounded-xl border border-leaf/20 bg-leaf-light/50 px-2.5 py-2 sm:px-3 sm:py-2.5';
-    const body = (
-      <>
-        <PointIcon type={type} />
-        <p className={`font-body text-[12px] leading-snug text-ink sm:text-sm ${tone === 'box' ? 'font-medium' : ''}`}>{t(key)}</p>
-      </>
-    );
-    if (!animateRows) {
-      return (
-        <li key={key} className={className}>
-          {body}
-        </li>
-      );
-    }
-    return (
-      <motion.li
-        key={key}
-        className={className}
-        initial={false}
-        animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
-        transition={{ duration: 0.25, delay: shown ? index * 0.06 : 0 }}
-      >
-        {body}
-      </motion.li>
-    );
-  };
+  const title = side === 'fridge' ? t('comparison.fridge_title') : t('comparison.coldeasy_title');
+  const titleClass =
+    side === 'fridge'
+      ? 'mb-3 font-heading text-base font-semibold text-[#5B5B5B] md:hidden dark:text-[#E7E2DA]'
+      : 'mb-3 font-heading text-base font-semibold text-[#213D24] md:hidden dark:text-[#D5E4C8]';
+  const card =
+    side === 'fridge'
+      ? 'flex items-start gap-2 rounded-xl border border-ink/10 bg-white px-2.5 py-2 sm:px-3 sm:py-2.5'
+      : 'flex items-start gap-2 rounded-xl border border-leaf/20 bg-leaf-light/50 px-2.5 py-2 sm:px-3 sm:py-2.5';
 
   return (
-    <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-      <div>
-        <h3 className="mb-3 font-heading text-base font-semibold text-[#5B5B5B] md:hidden dark:text-[#E7E2DA]">{fridgeTitle}</h3>
-        <ul className="space-y-2">{ROWS.map((row, index) => item(row.fridgeKey, row.fridge, 'fridge', index))}</ul>
-      </div>
-      <div>
-        <h3 className="mb-3 font-heading text-base font-semibold text-[#213D24] md:hidden dark:text-[#D5E4C8]">{boxTitle}</h3>
-        <ul className="space-y-2">{ROWS.map((row, index) => item(row.coldKey, row.cold, 'box', index))}</ul>
-      </div>
+    <div>
+      <h3 className={titleClass}>{title}</h3>
+      <ul className="space-y-2">
+        {ROWS.map((row) => {
+          const key = side === 'fridge' ? row.fridgeKey : row.coldKey;
+          const type = side === 'fridge' ? row.fridge : row.cold;
+          return (
+            <li key={key} className={card}>
+              <PointIcon type={type} />
+              <p className={`font-body text-[12px] leading-snug text-ink sm:text-sm ${side === 'box' ? 'font-medium' : ''}`}>
+                {t(key)}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const checklistGrid = 'mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8';
+
+function StaticChecklist() {
+  return (
+    <div className={checklistGrid}>
+      <PointColumn side="fridge" />
+      <PointColumn side="box" />
+    </div>
+  );
+}
+
+function OnceChecklist() {
+  const ref = useRef<HTMLDivElement>(null);
+  const entered = useInView(ref, { once: true, amount: 0.4 });
+  const piece = { duration: 0.55, ease: MEET_EASE };
+
+  return (
+    <div ref={ref} className={checklistGrid}>
+      <motion.div
+        initial={{ opacity: 0, x: '-30%' }}
+        animate={entered ? { opacity: 1, x: '0%' } : { opacity: 0, x: '-30%' }}
+        transition={piece}
+        style={{ willChange: 'transform' }}
+      >
+        <PointColumn side="fridge" />
+      </motion.div>
+      <motion.div
+        initial={{ opacity: 0, x: '30%' }}
+        animate={entered ? { opacity: 1, x: '0%' } : { opacity: 0, x: '30%' }}
+        transition={piece}
+        style={{ willChange: 'transform' }}
+      >
+        <PointColumn side="box" />
+      </motion.div>
+    </div>
+  );
+}
+
+function ScrollChecklist() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] });
+  const p = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
+  const leftX = useTransform(p, [0, 0.85], ['-35%', '0%'], { clamp: true });
+  const rightX = useTransform(p, [0, 0.85], ['35%', '0%'], { clamp: true });
+  const opacity = useTransform(p, [0, 0.35], [0, 1], { clamp: true });
+
+  return (
+    <div ref={ref} className={checklistGrid}>
+      <motion.div style={{ x: leftX, opacity, willChange: 'transform' }}>
+        <PointColumn side="fridge" />
+      </motion.div>
+      <motion.div style={{ x: rightX, opacity, willChange: 'transform' }}>
+        <PointColumn side="box" />
+      </motion.div>
     </div>
   );
 }
@@ -335,13 +376,11 @@ function Checklist({ shown, animateRows }: { shown: boolean; animateRows: boolea
 function ComparisonFrame({
   stageRef,
   children,
-  rowsShown,
-  animateRows,
+  checklist,
 }: {
   stageRef?: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
-  rowsShown: boolean;
-  animateRows: boolean;
+  checklist: 'scroll' | 'once' | 'static';
 }) {
   const { t } = useLanguage();
   const fridgeTitle = t('comparison.fridge_title');
@@ -377,7 +416,7 @@ function ComparisonFrame({
           </div>
         </div>
 
-        <Checklist shown={rowsShown} animateRows={animateRows} />
+        {checklist === 'scroll' ? <ScrollChecklist /> : checklist === 'once' ? <OnceChecklist /> : <StaticChecklist />}
       </div>
     </section>
   );
@@ -407,7 +446,6 @@ function ScrollComparison() {
   const boxX = useTransform(p, [0, 0.85], ['35%', '0%'], { clamp: true });
   const pieceOpacity = useTransform(p, [0, 0.35], [0, 1], { clamp: true });
   const [met, setMet] = useState(false);
-  const [rowsShown, setRowsShown] = useState(false);
   const [impact, setImpact] = useState(0);
   const { idle, floating } = useIdle(met, stageRef);
 
@@ -423,12 +461,8 @@ function ScrollComparison() {
     if (p.get() >= 0.86) setMet(true);
   }, [p]);
 
-  useEffect(() => {
-    if (met) setRowsShown(true);
-  }, [met]);
-
   return (
-    <ComparisonFrame stageRef={stageRef} rowsShown={rowsShown} animateRows>
+    <ComparisonFrame stageRef={stageRef} checklist="scroll">
       <FloorShadow impact={impact} live />
       <ScrollPiece box={FRIDGE_BOX} x={fridgeX} opacity={pieceOpacity}>
         <FridgeArt idle={idle} dim />
@@ -468,14 +502,9 @@ function OnceComparison() {
   const stageRef = useRef<HTMLDivElement>(null);
   const entered = useInView(stageRef, { once: true, amount: 0.5 });
   const [met, setMet] = useState(false);
-  const [rowsShown, setRowsShown] = useState(false);
   const [impact, setImpact] = useState(0);
   const landed = useRef(new Set<string>());
   const { idle, floating } = useIdle(met, stageRef);
-
-  useEffect(() => {
-    if (met) setRowsShown(true);
-  }, [met]);
 
   const markLanded = (id: string) => {
     if (!entered || landed.current.has(id)) return;
@@ -489,7 +518,7 @@ function OnceComparison() {
   };
 
   return (
-    <ComparisonFrame stageRef={stageRef} rowsShown={rowsShown} animateRows>
+    <ComparisonFrame stageRef={stageRef} checklist="once">
       <FloorShadow impact={impact} live />
       <motion.div
         className="absolute z-[1]"
@@ -518,7 +547,7 @@ function OnceComparison() {
 
 function StaticComparison() {
   return (
-    <ComparisonFrame rowsShown animateRows={false}>
+    <ComparisonFrame checklist="static">
       <FloorShadow impact={0} live={false} />
       <div className="absolute z-[1]" style={FRIDGE_BOX}>
         <FridgeArt idle dim={false} />
