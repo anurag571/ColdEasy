@@ -120,19 +120,28 @@ export const PartnerEcosystem: React.FC = () => {
   const loop = reducedMotion ? tiles : [...tiles, ...tiles];
 
   return (
-    <section id="partners" className="w-full bg-sand py-16 border-b border-ink/5 scroll-mt-24">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-        <div className="text-center mb-8">
-          <h2 className="font-heading font-bold text-xl sm:text-2xl md:text-3xl text-ink uppercase tracking-wider">
-            Partner ecosystem
-          </h2>
-          <p className="mt-2 text-ink-60 text-sm sm:text-base">{t('partners.subtitle')}</p>
+    <section id="partners" className="w-full scroll-mt-24 border-b border-ink/5 py-16">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+        <div className="rounded-[28px] bg-studio-deep px-5 py-8 sm:px-8">
+        <div className="mb-8 flex items-start gap-3">
+          <div className="mt-1 flex h-8 w-1 shrink-0 flex-col overflow-hidden rounded-full" aria-hidden="true">
+            <span className="h-1/4 w-full bg-sky" />
+            <span className="h-1/4 w-full bg-marigold" />
+            <span className="h-1/4 w-full bg-chilli" />
+            <span className="h-1/4 w-full bg-leaf" />
+          </div>
+          <div>
+            <h2 className="font-heading text-xl font-bold uppercase tracking-wider text-ink sm:text-2xl md:text-3xl">
+              Partner ecosystem
+            </h2>
+            <p className="mt-2 text-sm text-ink-60 sm:text-base">{t('partners.subtitle')}</p>
+          </div>
         </div>
 
         <div
           role="tablist"
           aria-label="Organisation categories"
-          className="flex flex-wrap justify-center gap-2"
+          className="flex flex-wrap gap-1 rounded-[28px] border border-ink/10 bg-sand p-1"
           onKeyDown={onTabKeyDown}
         >
           {tabs.map((tab) => {
@@ -147,10 +156,8 @@ export const PartnerEcosystem: React.FC = () => {
                 aria-controls="partner-panel"
                 tabIndex={selected ? 0 : -1}
                 onClick={() => selectCategory(tab.id)}
-                className={`min-h-11 px-4 py-2 rounded-full font-heading font-bold text-xs uppercase tracking-wider cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 ${
-                  selected
-                    ? 'bg-leaf text-white border-leaf'
-                    : 'bg-white text-ink border-ink/10 hover:border-leaf'
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 font-heading text-xs font-bold uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sand ${
+                  selected ? 'bg-leaf text-white' : 'text-ink hover:bg-white'
                 }`}
               >
                 {t(`partners.tab.${tab.id}`)}
@@ -190,7 +197,7 @@ export const PartnerEcosystem: React.FC = () => {
                   className="h-14 w-auto object-contain grayscale transition duration-300 hover:grayscale-0"
                 />
               ) : (
-                <span className="flex h-14 max-w-[16rem] items-center justify-center rounded-2xl border border-ink/10 bg-sand px-4 text-center font-heading text-sm font-bold leading-snug text-ink">
+                <span className="flex h-14 max-w-[16rem] items-center justify-center rounded-2xl border border-ink/10 bg-sand px-4 text-center font-heading text-sm font-bold leading-snug text-ink transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:shadow-[0_12px_24px_rgba(37,26,16,0.12)]">
                   {tile.name}
                 </span>
               );
@@ -213,6 +220,7 @@ export const PartnerEcosystem: React.FC = () => {
           </div>
         </div>
         )}
+        </div>
         </div>
       </div>
     </section>

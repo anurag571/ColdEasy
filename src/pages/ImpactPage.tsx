@@ -1,10 +1,81 @@
 import React, { useState, useEffect } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { SectionHeading } from '../components/SectionHeading';
 import { IMPACT_METRICS, TESTIMONIAL_STORIES, testimonialHref } from '../data/mock';
 import { DEPLOYMENT_STORIES } from '../content/deployment-stories';
 import deploymentsFile from '../content/deployments.json';
 import { Leaf, TrendingUp, Users, ShieldCheck, BookOpen, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-cream';
+
+const liftCard =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-white shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const liftCardSand =
+  'group relative overflow-hidden rounded-[24px] border border-ink/10 bg-sand shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(37,26,16,0.12)]';
+
+const buttonLeaf = `inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-leaf px-7 text-xs font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`;
+
+const buttonQuiet = `inline-flex min-h-12 items-center justify-center rounded-full border border-ink/15 bg-white px-7 text-xs font-heading font-bold uppercase tracking-wider text-ink shadow-2xs transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,26,16,0.12)] ${focusRing}`;
+
+const easeOut = [0.22, 1, 0.36, 1] as const;
+
+function MarigoldBar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-marigold transition-transform duration-200 group-hover:scale-x-100"
+    />
+  );
+}
+
+function BrandStripe() {
+  return (
+    <div className="flex h-8 w-1 shrink-0 flex-col overflow-hidden rounded-full" aria-hidden="true">
+      <span className="h-1/4 w-full bg-sky" />
+      <span className="h-1/4 w-full bg-marigold" />
+      <span className="h-1/4 w-full bg-chilli" />
+      <span className="h-1/4 w-full bg-leaf" />
+    </div>
+  );
+}
+
+function RevealImage({
+  src,
+  alt,
+  className,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  width?: number;
+  height?: number;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      className="overflow-hidden"
+      initial={reduce ? false : { opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.7, ease: easeOut }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        decoding="async"
+        className={`transition-transform duration-700 ease-out group-hover:scale-[1.04] ${className ?? ''}`}
+      />
+    </motion.div>
+  );
+}
 
 type DeploymentPhoto = {
   src: string;
@@ -81,8 +152,9 @@ export const ImpactPage: React.FC = () => {
             {IMPACT_METRICS.map((metric) => (
               <div
                 key={metric.label}
-                className="bg-[#FAF7F0] rounded-[24px] p-6 text-center border border-ink/10 shadow-xs flex flex-col items-center justify-center min-h-[140px]"
+                className={`${liftCardSand} flex min-h-[140px] flex-col items-center justify-center p-6 text-center`}
               >
+                <MarigoldBar />
                 <div className="text-2xl sm:text-3xl lg:text-4xl font-heading font-black text-leaf tracking-tight">
                   {metric.value.includes('[TBC]') || metric.value.includes('[CONFIRM]')
                     ? t('common.coming_soon')
@@ -98,13 +170,16 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 3. WHY IT MATTERS: "Food loss is income loss." */}
-      <section className="w-full bg-sand py-16 sm:py-24 border-b border-ink/10">
+      <section className="w-full border-b border-ink/10 py-16 sm:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <span className="text-xs font-heading font-bold uppercase tracking-wider text-leaf block">
-                {t('impact.reality')}
-              </span>
+          <div className="grid grid-cols-1 items-center gap-8 rounded-[28px] bg-studio-deep px-6 py-10 sm:px-8 lg:grid-cols-12 lg:gap-10">
+            <div className="space-y-4 lg:col-span-7">
+              <div className="flex items-center gap-3">
+                <BrandStripe />
+                <span className="text-xs font-heading font-bold uppercase tracking-wider text-leaf">
+                  {t('impact.reality')}
+                </span>
+              </div>
               <h2 className="font-heading font-black text-2xl sm:text-4xl uppercase tracking-wider text-ink leading-tight">
                 {t('impact.loss_title')}
               </h2>
@@ -116,12 +191,13 @@ export const ImpactPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="lg:col-span-5 flex justify-center">
-              <figure className="w-full bg-white rounded-[28px] p-4 border border-ink/10 shadow-md">
-                <img
+            <div className="lg:col-span-5">
+              <figure className={`${liftCard} p-4`}>
+                <MarigoldBar />
+                <RevealImage
                   src="/impact/field-deployment.jpg"
                   alt={t('impact.photo_sub')}
-                  className="w-full h-auto rounded-2xl object-contain"
+                  className="h-auto w-full rounded-2xl object-contain"
                 />
                 <figcaption className="mt-3 text-center">
                   <span className="block text-xs font-heading font-bold uppercase tracking-wider text-ink">
@@ -149,9 +225,10 @@ export const ImpactPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Pillar 1: Sustainability */}
-            <div className="p-7 rounded-[26px] bg-[#FAF7F0] border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
+              <MarigoldBar />
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-leaf-light flex items-center justify-center text-leaf mb-5">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
                   <Leaf className="w-6 h-6" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -167,9 +244,10 @@ export const ImpactPage: React.FC = () => {
             </div>
 
             {/* Pillar 2: Economic Resilience & Livelihoods */}
-            <div className="p-7 rounded-[26px] bg-[#FAF7F0] border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
+              <MarigoldBar />
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-marigold-light flex items-center justify-center text-ink mb-5">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-light text-ink transition-transform duration-200 group-hover:scale-105">
                   <TrendingUp className="w-6 h-6 text-leaf" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -185,9 +263,10 @@ export const ImpactPage: React.FC = () => {
             </div>
 
             {/* Pillar 3: Agency & Equity */}
-            <div className="p-7 rounded-[26px] bg-[#FAF7F0] border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCardSand} flex flex-col justify-between p-7`}>
+              <MarigoldBar />
               <div>
-                <div className="w-12 h-12 rounded-2xl bg-sky-light flex items-center justify-center text-ink mb-5">
+                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-light text-ink transition-transform duration-200 group-hover:scale-105">
                   <Users className="w-6 h-6 text-sky" />
                 </div>
                 <h3 className="font-heading font-black text-lg uppercase tracking-wider text-ink mb-2">
@@ -215,19 +294,21 @@ export const ImpactPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {TESTIMONIAL_STORIES.map((story) => (
-              <div
+              <a
                 key={story.id}
-                className="bg-white rounded-[26px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between hover:shadow-md transition-all"
+                href={testimonialHref(story)}
+                className={`${liftCard} flex flex-col justify-between p-6 ${focusRing}`}
               >
+                <MarigoldBar />
                 <div>
                   {story.image ? (
-                    <img
+                    <RevealImage
                       src={story.image}
                       alt={story.customerName}
-                      className="w-full aspect-[4/3] rounded-2xl object-cover object-[center_22%] border border-ink/10 mb-4"
+                      className="mb-4 aspect-[4/3] w-full rounded-2xl border border-ink/10 object-cover object-[center_22%]"
                     />
                   ) : (
-                    <div className="w-full aspect-[4/3] rounded-2xl bg-sand/60 border border-ink/10 flex flex-col items-center justify-center p-4 text-center mb-4">
+                    <div className="mb-4 flex aspect-[4/3] w-full flex-col items-center justify-center rounded-2xl border border-ink/10 bg-sand/60 p-4 text-center">
                       <span className="text-xs font-heading font-extrabold uppercase text-ink">
                         {story.customerName}
                       </span>
@@ -254,16 +335,13 @@ export const ImpactPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-ink/10">
-                  <a
-                    href={testimonialHref(story)}
-                    className="text-xs font-heading font-bold uppercase tracking-wider text-leaf hover:underline inline-flex items-center gap-1"
-                  >
+                <div className="mt-5 border-t border-ink/10 pt-3">
+                  <span className="inline-flex min-h-11 items-center gap-1 text-xs font-heading font-bold uppercase tracking-wider text-leaf">
                     <span>{t('impact.read')}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                  </span>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </div>
@@ -280,14 +358,14 @@ export const ImpactPage: React.FC = () => {
                 <a
                   key={story.slug}
                   href={`#/deployment-story/${story.slug}`}
-                  className="overflow-hidden rounded-[26px] border border-ink/10 bg-white shadow-xs transition-shadow hover:shadow-md"
+                  className={`${liftCard} block ${focusRing}`}
                 >
-                  <img
+                  <MarigoldBar />
+                  <RevealImage
                     src={story.heroImage}
                     alt={story.heroImageAlt}
                     width={story.heroWidth}
                     height={story.heroHeight}
-                    loading="lazy"
                     className="aspect-[16/9] w-full object-cover object-top"
                   />
                   <div className="p-6">
@@ -311,22 +389,29 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 6. HOW WE MEASURE: "Explore our methodology & Impact Thesis" */}
-      <section className="w-full bg-white py-16 border-b border-ink/10">
-        <div className="max-w-[900px] mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-heading font-black text-2xl sm:text-3xl uppercase tracking-wider text-ink mb-3">
-            {t('impact.measure')}
-          </h2>
-          <p className="text-xs sm:text-sm text-ink-60 font-body max-w-xl mx-auto mb-8 leading-relaxed">
-            {t('impact.measure_body')}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setIsMethodologyOpen(true)}
-            className="py-3.5 px-8 rounded-full bg-ink text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-ink/85 transition-all shadow-md cursor-pointer"
-          >
-            {t('impact.method_btn')}
-          </button>
+      <section className="w-full border-b border-ink/10 py-16">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="flex flex-col items-start gap-5 rounded-[28px] bg-studio-deep px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div className="flex items-start gap-3">
+              <BrandStripe />
+              <div>
+                <h2 className="font-heading font-black text-2xl uppercase tracking-wider text-ink sm:text-3xl">
+                  {t('impact.measure')}
+                </h2>
+                <p className="mt-2 max-w-xl font-body text-xs leading-relaxed text-ink-60 sm:text-sm">
+                  {t('impact.measure_body')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsMethodologyOpen(true)}
+              className={`${buttonLeaf} shrink-0 cursor-pointer`}
+            >
+              {t('impact.method_btn')}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -342,9 +427,10 @@ export const ImpactPage: React.FC = () => {
           />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCard} flex flex-col justify-between p-6`}>
+              <MarigoldBar />
               <div>
-                <div className="w-10 h-10 rounded-xl bg-leaf-light flex items-center justify-center text-leaf mb-4">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-leaf-light text-leaf transition-transform duration-200 group-hover:scale-105">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">
@@ -359,9 +445,10 @@ export const ImpactPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCard} flex flex-col justify-between p-6`}>
+              <MarigoldBar />
               <div>
-                <div className="w-10 h-10 rounded-xl bg-sky-light flex items-center justify-center text-sky mb-4">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-light text-sky transition-transform duration-200 group-hover:scale-105">
                   <ShieldCheck className="w-5 h-5 text-leaf" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">
@@ -376,9 +463,10 @@ export const ImpactPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-[24px] p-6 border border-ink/10 shadow-xs flex flex-col justify-between">
+            <div className={`${liftCard} flex flex-col justify-between p-6`}>
+              <MarigoldBar />
               <div>
-                <div className="w-10 h-10 rounded-xl bg-marigold-light flex items-center justify-center text-ink mb-4">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-marigold-light text-ink transition-transform duration-200 group-hover:scale-105">
                   <Users className="w-5 h-5 text-leaf" />
                 </div>
                 <h3 className="font-heading font-bold text-sm uppercase text-ink">
@@ -414,14 +502,15 @@ export const ImpactPage: React.FC = () => {
               const photos = publishedPhotos(state.photos as DeploymentPhoto[]);
               return (
                 <div key={state.id}>
-                  <div className="p-4 rounded-2xl bg-sand/50 text-center border border-ink/5">
+                  <div className={`${liftCardSand} p-4 text-center`}>
+                    <MarigoldBar />
                     <span className="font-heading font-bold text-base text-ink block">{state.name}</span>
                     {DEPLOYMENT_STORIES.some((story) => story.stateId === state.id) && (
                       <a
                         href={`#/deployment-story/${
                           DEPLOYMENT_STORIES.find((story) => story.stateId === state.id)?.slug
                         }`}
-                        className="mt-2 inline-flex min-h-11 items-center text-xs font-heading font-bold text-leaf underline-offset-2 hover:underline"
+                        className={`mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-leaf px-4 text-[11px] font-heading font-bold uppercase tracking-wider text-white transition-transform duration-200 hover:-translate-y-0.5 ${focusRing}`}
                       >
                         {t('deployment_story.count', {
                           n: DEPLOYMENT_STORIES.filter((story) => story.stateId === state.id).length,
@@ -449,51 +538,53 @@ export const ImpactPage: React.FC = () => {
       </section>
 
       {/* 9. STAKEHOLDER AGENCY & FPO ALIGNMENT */}
-      <section className="w-full bg-[#FAF7F0] py-14 border-b border-ink/10">
-        <div className="max-w-[900px] mx-auto px-4 sm:px-6 text-center">
-          <span className="text-xs font-heading font-bold uppercase tracking-wider text-leaf block mb-1">
-            {t('impact.community')}
-          </span>
-          <h3 className="font-heading font-black text-xl sm:text-2xl uppercase tracking-wider text-ink mb-3">
-            {t('impact.autonomy')}
-          </h3>
-          <p className="text-xs sm:text-sm text-ink-70 font-body max-w-xl mx-auto leading-relaxed">
-            {t('impact.autonomy_body')}
-          </p>
+      <section className="w-full border-b border-ink/10 py-14">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="rounded-[28px] bg-studio-deep px-6 py-8 sm:px-8">
+            <div className="flex items-center gap-3">
+              <BrandStripe />
+              <span className="text-xs font-heading font-bold uppercase tracking-wider text-leaf">
+                {t('impact.community')}
+              </span>
+            </div>
+            <h3 className="mt-3 font-heading font-black text-xl uppercase tracking-wider text-ink sm:text-2xl">
+              {t('impact.autonomy')}
+            </h3>
+            <p className="mt-3 max-w-xl font-body text-xs leading-relaxed text-ink-70 sm:text-sm">
+              {t('impact.autonomy_body')}
+            </p>
+          </div>
         </div>
       </section>
 
       {/* 10. FINAL CTA: "Help us take affordable cooling further." */}
-      <section className="w-full bg-white py-16 sm:py-20">
-        <div className="max-w-[900px] mx-auto px-4 sm:px-6 text-center">
-          <h2 className="font-heading font-black text-2xl sm:text-4xl uppercase tracking-wider text-ink mb-3">
-            {t('impact.cta')}
-          </h2>
-          <p className="text-xs sm:text-sm text-ink-60 font-body max-w-md mx-auto mb-8">
-            {t('impact.cta_body')}
-          </p>
+      <section className="w-full py-16 sm:py-20">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
+          <div className="rounded-[28px] bg-studio-deep px-6 py-8 sm:px-8">
+            <div className="flex items-start gap-3">
+              <BrandStripe />
+              <div>
+                <h2 className="font-heading font-black text-2xl uppercase tracking-wider text-ink sm:text-4xl">
+                  {t('impact.cta')}
+                </h2>
+                <p className="mt-3 max-w-xl font-body text-xs text-ink-60 sm:text-sm">
+                  {t('impact.cta_body')}
+                </p>
+              </div>
+            </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a
-              href="#/products"
-              className="w-full sm:w-auto py-3.5 px-8 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-md text-center"
-            >
-              {t('impact.deploy')}
-            </a>
-
-            <a
-              href="#/partner/partner"
-              className="w-full sm:w-auto py-3.5 px-8 rounded-full border-2 border-ink text-ink font-heading font-bold text-xs uppercase tracking-wider hover:bg-sand transition-all text-center"
-            >
-              {t('impact.partner')}
-            </a>
-
-            <a
-              href="#/contact"
-              className="w-full sm:w-auto py-3.5 px-8 rounded-full border-2 border-ink text-ink font-heading font-bold text-xs uppercase tracking-wider hover:bg-sand transition-all text-center"
-            >
-              {t('impact.contact')}
-            </a>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="#/products" className={`${buttonLeaf} w-full sm:w-auto`}>
+                {t('impact.deploy')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href="#/partner/partner" className={`${buttonQuiet} w-full sm:w-auto`}>
+                {t('impact.partner')}
+              </a>
+              <a href="#/contact" className={`${buttonQuiet} w-full sm:w-auto`}>
+                {t('impact.contact')}
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -527,21 +618,24 @@ export const ImpactPage: React.FC = () => {
             </p>
 
             <div className="space-y-4 text-xs sm:text-sm text-ink-70 font-body">
-              <div className="p-4 rounded-xl bg-sand/50 border border-ink/5">
+              <div className={`${liftCardSand} p-4`}>
+                <MarigoldBar />
                 <strong className="block text-ink font-heading uppercase text-xs mb-1">
                   {t('impact.m1')}
                 </strong>
                 {t('impact.m1_body')}
               </div>
 
-              <div className="p-4 rounded-xl bg-sand/50 border border-ink/5">
+              <div className={`${liftCardSand} p-4`}>
+                <MarigoldBar />
                 <strong className="block text-ink font-heading uppercase text-xs mb-1">
                   {t('impact.m2')}
                 </strong>
                 {t('impact.m2_body')}
               </div>
 
-              <div className="p-4 rounded-xl bg-sand/50 border border-ink/5">
+              <div className={`${liftCardSand} p-4`}>
+                <MarigoldBar />
                 <strong className="block text-ink font-heading uppercase text-xs mb-1">
                   {t('impact.m3')}
                 </strong>
