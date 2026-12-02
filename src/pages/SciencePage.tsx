@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Thermometer, Droplets, Info, Activity, ArrowRight } from 'lucide-react';
 import { HeatDiagram } from '../components/HeatDiagram';
 import { ScienceHeroTimeline } from '../components/ScienceHeroTimeline';
@@ -40,16 +40,33 @@ function MarigoldBar() {
   );
 }
 
-function clamp01(value: number) {
-  return Math.min(1, Math.max(0, value));
+const settleEase = [0.22, 1, 0.36, 1] as const;
+
+function useDiagramShown(ref: React.RefObject<HTMLElement | null>) {
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setShown(true);
+        observer.disconnect();
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return shown;
 }
 
 function Settle({
   tag = 'div',
-  progress,
-  reduce,
-  from,
-  to,
+  shown,
+  delay = 0,
   shiftX = 0,
   shiftY = 0,
   className,
@@ -61,10 +78,8 @@ function Settle({
   markerEnd,
 }: {
   tag?: 'div' | 'p' | 'g';
-  progress: MotionValue<number>;
-  reduce: boolean | null;
-  from: number;
-  to: number;
+  shown: boolean;
+  delay?: number;
   shiftX?: number;
   shiftY?: number;
   className?: string;
@@ -75,27 +90,29 @@ function Settle({
   strokeLinecap?: 'butt' | 'round' | 'square' | 'inherit';
   markerEnd?: string;
 }) {
-  const travel = useTransform(progress, [from, to], [0, 1]);
-  const x = useTransform(travel, (value) => (reduce ? 0 : shiftX * (1 - clamp01(value))));
-  const y = useTransform(travel, (value) => (reduce ? 0 : shiftY * (1 - clamp01(value))));
-  const opacity = useTransform(travel, (value) => (reduce ? 1 : clamp01(value)));
-  const style = { x, y, opacity };
+  const hidden = { opacity: 0, x: shiftX, y: shiftY };
+  const seated = { opacity: 1, x: 0, y: 0 };
+  const motionProps = {
+    initial: shown ? false : hidden,
+    animate: shown ? seated : hidden,
+    transition: { duration: shown ? 0.75 : 0, delay: shown ? delay : 0, ease: settleEase },
+  };
   if (tag === 'g') {
     return (
-      <motion.g className={className} style={style} fill={fill} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap={strokeLinecap} markerEnd={markerEnd}>
+      <motion.g className={className} fill={fill} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap={strokeLinecap} markerEnd={markerEnd} {...motionProps}>
         {children}
       </motion.g>
     );
   }
   if (tag === 'p') {
     return (
-      <motion.p className={className} style={style}>
+      <motion.p className={className} {...motionProps}>
         {children}
       </motion.p>
     );
   }
   return (
-    <motion.div className={className} style={style}>
+    <motion.div className={className} {...motionProps}>
       {children}
     </motion.div>
   );
@@ -184,10 +201,8 @@ export const SciencePage: React.FC = () => {
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const diagramRef = useRef<HTMLElement>(null);
-  const { scrollYProgress: diagramProgress } = useScroll({
-    target: diagramRef,
-    offset: ['start 0.92', 'end 0.55'],
-  });
+  const diagramInView = useDiagramShown(diagramRef);
+  const diagramShown = Boolean(reduceMotion) || diagramInView;
   const [selectedCrop, setSelectedCrop] = useState<'Banana' | 'Tomato' | 'Mango'>('Tomato');
   const [isColdEasyView, setIsColdEasyView] = useState(false);
   const [cropDay, setCropDay] = useState(8);
@@ -728,10 +743,7 @@ export const SciencePage: React.FC = () => {
                 </defs>
                 <Settle
                   tag="g"
-                  progress={diagramProgress}
-                  reduce={reduceMotion}
-                  from={0}
-                  to={0.42}
+                  shown={diagramShown}
                   shiftX={-18}
                   fill="none"
                   stroke="#251A10"
@@ -745,10 +757,8 @@ export const SciencePage: React.FC = () => {
                 </Settle>
                 <Settle
                   tag="g"
-                  progress={diagramProgress}
-                  reduce={reduceMotion}
-                  from={0.18}
-                  to={0.6}
+                  shown={diagramShown}
+                  delay={0.08}
                   shiftX={18}
                   fill="none"
                   stroke="#251A10"
@@ -761,20 +771,20 @@ export const SciencePage: React.FC = () => {
                   <circle cx="705" cy="467" r="2.6" fill="#251A10" stroke="none" />
                 </Settle>
                 <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.34} to={0.78} shiftY={22} stroke="#3a2414" strokeWidth="5">
+                  <Settle tag="g" shown={diagramShown} delay={0.16} shiftY={22} stroke="#3a2414" strokeWidth="5">
                     <path d="M492 242 V158" />
                     <path d="M519 250 V148" />
                     <path d="M546 242 V158" />
                   </Settle>
-                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.08} to={0.48} shiftX={-22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
+                  <Settle tag="g" shown={diagramShown} delay={0.12} shiftX={-22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
                     <path d="M258 188 H330" />
                     <path d="M258 222 H330" />
                   </Settle>
-                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.28} to={0.7} shiftX={22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
+                  <Settle tag="g" shown={diagramShown} delay={0.18} shiftX={22} stroke="#EC2727" strokeWidth="3.2" markerEnd="url(#pad-arrow-red)">
                     <path d="M746 188 H712" />
                     <path d="M746 222 H712" />
                   </Settle>
-                  <Settle tag="g" progress={diagramProgress} reduce={reduceMotion} from={0.34} to={0.78} shiftY={22} stroke="#249CC4" strokeWidth="3.2" markerEnd="url(#pad-arrow-blue)">
+                  <Settle tag="g" shown={diagramShown} delay={0.22} shiftY={22} stroke="#249CC4" strokeWidth="3.2" markerEnd="url(#pad-arrow-blue)">
                     <path d="M492 242 V158" />
                     <path d="M519 250 V148" />
                     <path d="M546 242 V158" />
@@ -783,28 +793,26 @@ export const SciencePage: React.FC = () => {
               </svg>
 
               <div className="pointer-events-none absolute inset-0 text-left text-[#251A10]">
-                <Settle progress={diagramProgress} reduce={reduceMotion} from={0} to={0.42} shiftX={-16} className="absolute left-[2%] top-[1.5%] w-[30%]">
+                <Settle shown={diagramShown} shiftX={-16} className="absolute left-[2%] top-[1.5%] w-[30%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.lid_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.lid_body')}</p>
                 </Settle>
-                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.12} to={0.55} shiftX={-16} className="absolute left-[2%] top-[40%] w-[28%]">
+                <Settle shown={diagramShown} delay={0.1} shiftX={-16} className="absolute left-[2%] top-[40%] w-[28%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.housing_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.housing_body')}</p>
                 </Settle>
-                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.22} to={0.64} shiftX={16} className="absolute left-[83%] top-[11%] w-[15.5%] border border-[#251A10] bg-[#f7f3ea]/95 px-[0.8cqw] py-[0.7cqw]">
+                <Settle shown={diagramShown} delay={0.12} shiftX={16} className="absolute left-[83%] top-[11%] w-[15.5%] border border-[#251A10] bg-[#f7f3ea]/95 px-[0.8cqw] py-[0.7cqw]">
                   <p className="font-heading text-[1.85cqw] font-bold leading-tight">{t('sci.diagram.core_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.5cqw] leading-snug text-[#5e554e]">{t('sci.diagram.core_body')}</p>
                 </Settle>
-                <Settle progress={diagramProgress} reduce={reduceMotion} from={0.42} to={0.86} shiftX={16} className="absolute left-[81%] top-[61%] w-[17%]">
+                <Settle shown={diagramShown} delay={0.2} shiftX={16} className="absolute left-[81%] top-[61%] w-[17%]">
                   <p className="font-heading text-[2.15cqw] font-bold leading-tight">{t('sci.diagram.tray_title')}</p>
                   <p className="mt-[0.35cqw] font-body text-[1.7cqw] leading-snug text-[#5e554e]">{t('sci.diagram.tray_body')}</p>
                 </Settle>
                 <Settle
                   tag="p"
-                  progress={diagramProgress}
-                  reduce={reduceMotion}
-                  from={0.55}
-                  to={1}
+                  shown={diagramShown}
+                  delay={0.28}
                   shiftY={10}
                   className="absolute bottom-[2.2%] left-[6%] right-[6%] text-center font-body text-[1.75cqw] leading-snug text-[#5e554e]"
                 >
