@@ -309,9 +309,9 @@ export const SciencePage: React.FC = () => {
 
       <nav
         aria-label={t('science.nav_label')}
-        className="sticky top-[6.75rem] z-20 border-b border-ink/10 bg-cream px-4 py-3"
+        className="sticky top-[6.75rem] z-20 overflow-x-auto"
       >
-        <div className="mx-auto flex max-w-[1200px] overflow-x-auto">
+        <div className="mx-auto flex max-w-[1200px] px-4 sm:px-6">
           <div className="flex w-max gap-1 rounded-full border border-ink/10 bg-sand p-1">
             {NAV.map((item) => {
               const selected = activeSection === item.id;
