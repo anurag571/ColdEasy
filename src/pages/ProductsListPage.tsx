@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { PRODUCTS, Product } from '../data/mock';
+import { Product } from '../data/mock';
+import { useCatalogue } from '../data/useCatalogue';
 import { SectionHeading } from '../components/SectionHeading';
 import { ProductCard } from '../components/ProductCard';
 import { NotifyModal } from '../components/NotifyModal';
@@ -11,10 +12,11 @@ interface ProductsListPageProps {
 
 export const ProductsListPage: React.FC<ProductsListPageProps> = ({ onShowToast }) => {
   const { t } = useLanguage();
+  const { products } = useCatalogue();
   const [selectedNotifyProduct, setSelectedNotifyProduct] = useState<Product | null>(null);
 
-  const mainProducts = PRODUCTS.filter((p) => p.group === 'main');
-  const otherProducts = PRODUCTS.filter((p) => p.group === 'other');
+  const mainProducts = products.filter((p) => p.group === 'main');
+  const otherProducts = products.filter((p) => p.group === 'other');
 
   const handleNotifySuccess = (phone: string) => {
     onShowToast(`You're on the alert list (+91 ${phone})! We'll notify you on WhatsApp.`);

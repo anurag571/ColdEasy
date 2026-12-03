@@ -62,9 +62,10 @@ Two projects in ColdEasy's Supabase organisation, both in **Mumbai (ap-south-1)*
 
 1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Admins are invited, there are no customer accounts.
 2. **Authentication → Multi-Factor**: enable **TOTP (authenticator app)**. Without it no admin can reach `aal2`, so no admin permission works.
-3. **Authentication → URL Configuration**: Site URL and Redirect URLs.
-   - staging: `https://cold-easy.vercel.app`, plus `http://localhost:3000/**`
-   - prod: `https://coldeasy.in` (and `https://www.coldeasy.in`) only. No localhost in prod.
+3. **Authentication → URL Configuration**: add these redirect URLs on staging.
+   - `http://localhost:3000/**`
+   - `https://cold-easy.vercel.app/**`
+   Site URL can stay `https://cold-easy.vercel.app`. Invite and sign-in links are read before the hash router and then sent to `#/admin`. Prod stays `https://coldeasy.in` and `https://www.coldeasy.in` only. No localhost in prod.
 4. **Authentication → Passwords**: minimum 12 characters, lower + upper + digits.
 5. **Project Settings → Data API**: exposed schemas = `public` only (default). Do not expose `app`.
 6. **Project Settings → API Keys**: use the **Publishable** key in the site. The **Secret** key is for Edge Functions only and never leaves Supabase.

@@ -29,6 +29,19 @@ const linkBtn = 'text-xs text-ink-60 underline underline-offset-2 hover:text-ink
 
 export const AdminAccountPage: React.FC = () => {
   const [step, setStep] = useState<Step>({ kind: 'loading' });
+
+  useEffect(() => {
+    const existing = document.querySelector('meta[name="robots"]');
+    const meta = existing ?? document.createElement('meta');
+    const previous = existing?.getAttribute('content') ?? null;
+    meta.setAttribute('name', 'robots');
+    meta.setAttribute('content', 'noindex, nofollow');
+    if (!existing) document.head.appendChild(meta);
+    return () => {
+      if (previous) meta.setAttribute('content', previous);
+      else meta.remove();
+    };
+  }, []);
   const [notice, setNotice] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState('');

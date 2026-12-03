@@ -40,14 +40,12 @@ function build(): SupabaseClient<Database> | null {
   }
   return createClient<Database>(url, key, {
     auth: {
-      // PKCE puts the auth code in the query string. The default implicit flow
-      // puts tokens in the URL hash, which collides with the #/ router.
+      // src/lib/authRedirect.ts reads invite and reset links before the hash
+      // router runs, for both implicit (#access_token) and PKCE (?code) links.
       flowType: 'pkce',
+      detectSessionInUrl: false,
       persistSession: true,
       autoRefreshToken: true,
-      // src/lib/authRedirect.ts reads auth links itself, before the #/ router
-      // runs, and handles both implicit (dashboard invites) and PKCE links.
-      detectSessionInUrl: false,
     },
   });
 }
