@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { INDIAN_STATES_AND_UTS, FORM_BENEFITS, PRODUCTS } from '../data/mock';
+import { INDIAN_STATES_AND_UTS, FORM_BENEFITS } from '../data/mock';
+import { useCatalogue } from '../data/useCatalogue';
 import { SectionHeading } from '../components/SectionHeading';
 import { track } from '../lib/track';
 import { CheckCircle2, ArrowRight, ArrowLeft, MessageCircle, Sparkles } from 'lucide-react';
@@ -14,6 +15,7 @@ interface LeadFormPageProps {
 
 export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialProductSlug }) => {
   const { t } = useLanguage();
+  const { products } = useCatalogue();
   const [currentStep, setCurrentStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -923,7 +925,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                           Products Interested In (Select all that apply)
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {PRODUCTS.map((p) => {
+                          {products.map((p) => {
                             const isChecked = formData.selectedProducts.includes(p.slug);
                             return (
                               <label

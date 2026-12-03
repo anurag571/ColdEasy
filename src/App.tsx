@@ -32,6 +32,7 @@ import { AdminAccountPage } from './pages/AdminAccountPage';
 
 import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider } from './data/useCatalogue';
+import { CatalogueBadge } from './components/CatalogueBadge';
 import { captureAuthRedirect } from './lib/authRedirect';
 
 function AppContent() {
@@ -253,6 +254,7 @@ function AppContent() {
 
       {/* Floating Theme Quick Switch Button */}
       <ThemeToggleFloatingButton />
+      <CatalogueBadge />
     </div>
   );
 }
@@ -261,11 +263,11 @@ export default function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
-        <CartProvider>
-          <CatalogueProvider>
+        <CatalogueProvider>
+          <CartProvider>
             <AppContent />
-          </CatalogueProvider>
-        </CartProvider>
+          </CartProvider>
+        </CatalogueProvider>
       </LanguageProvider>
     </ThemeProvider>
   );

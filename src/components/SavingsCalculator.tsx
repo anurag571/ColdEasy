@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { PRODUCTS } from '../data/mock';
 import { useLanguage } from '../context/LanguageContext';
+import { pickProduct, useCatalogue } from '../data/useCatalogue';
 
 export interface CalculatorCropAssumption {
   id: string;
@@ -54,7 +54,7 @@ export const CALCULATOR_CROPS: CalculatorCropAssumption[] = [
   { id: 'other', name: 'Other', defaultPricePerKg: 45, spoilageReduction: { low: 0.3, high: 0.5 } },
 ];
 
-export const CALCULATOR_PRODUCTS: CalculatorProductAssumption[] = [
+export const CALCULATOR_OPTIONS: CalculatorProductAssumption[] = [
   { productId: 'coldeasy-box', name: 'ColdEasy Box', capacityKg: 25, runningCostPerMonth: 50 },
   {
     productId: 'coldeasy-autobox-3',
@@ -258,14 +258,14 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
   // Product selection: default to preselectedProduct or ColdEasy Box
   const [selectedProductId, setSelectedProductId] = useState<string>(() => {
     if (preselectedProduct) {
-      const match = CALCULATOR_PRODUCTS.find(
+      const match = CALCULATOR_OPTIONS.find(
         (p) => p.productId === preselectedProduct || p.productId.includes(preselectedProduct),
       );
       if (match) return match.productId;
     }
     const paramProd = initialParams.get('product');
     if (paramProd) {
-      const match = CALCULATOR_PRODUCTS.find(
+      const match = CALCULATOR_OPTIONS.find(
         (p) => p.productId === paramProd || p.productId.includes(paramProd),
       );
       if (match) return match.productId;
@@ -285,17 +285,14 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
   // Active product details from mock data
   const activeProductAssumption = useMemo(() => {
     return (
-      CALCULATOR_PRODUCTS.find((p) => p.productId === selectedProductId) || CALCULATOR_PRODUCTS[0]
+      CALCULATOR_OPTIONS.find((p) => p.productId === selectedProductId) || CALCULATOR_OPTIONS[0]
     );
   }, [selectedProductId]);
 
+  const { products } = useCatalogue();
   const activeCatalogProduct = useMemo(() => {
-    return (
-      PRODUCTS.find((p) => p.id === selectedProductId) ||
-      PRODUCTS.find((p) => p.id === 'coldeasy-box') ||
-      PRODUCTS[0]
-    );
-  }, [selectedProductId]);
+    return pickProduct(products, selectedProductId || 'coldeasy-box');
+  }, [products, selectedProductId]);
 
   const capacityPerUnit = activeProductAssumption.capacityKg;
   const recommendedUnits = Math.max(1, Math.ceil(kgPerDay / capacityPerUnit));
@@ -1243,9 +1240,9 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {CALCULATOR_PRODUCTS.map((prod) => {
+                {CALCULATOR_OPTIONS.map((prod) => {
                   const isSelected = selectedProductId === prod.productId;
-                  const catProd = PRODUCTS.find((p) => p.id === prod.productId);
+                  const catProd = products.find((p) => p.id === prod.productId);
                   return (
                     <button
                       key={prod.productId}

@@ -109,7 +109,8 @@ const overlay = (base: Product, row: ProductRow): Product => {
 export async function loadCatalogue(): Promise<Product[] | null> {
   if (!supabase) return null;
 
-  const { data, error } = await supabase
+  try {
+    const result = await supabase
     .from('products')
     .select(
       `
@@ -151,12 +152,24 @@ export async function loadCatalogue(): Promise<Product[] | null> {
     )
     .eq('is_published', true)
     .order('sort_order');
+    if (result.error) {
+      console.warn('[catalogue] Supabase read failed, using mock:', result.error.message);
+      return null;
+    }
+    const data = (result.data ?? []) as ProductRow[];
+    if (data.length === 0) {
+      console.warn('[catalogue] 0 published products visible to anon: check is_published and RLS');
+      return null;
+    }
 
-  if (error || !data) return null;
-
-  const bySlug = new Map((data as ProductRow[]).map((row) => [row.slug, row]));
-  return PRODUCTS.map((product) => {
-    const row = bySlug.get(product.slug);
-    return row ? overlay(product, row) : product;
-  });
+    const bySlug = new Map(data.map((row) => [row.slug, row]));
+    return PRODUCTS.map((product) => {
+      const row = bySlug.get(product.slug);
+      return row ? overlay(product, row) : product;
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.warn('[catalogue] Supabase read failed, using mock:', message);
+    return null;
+  }
 }
