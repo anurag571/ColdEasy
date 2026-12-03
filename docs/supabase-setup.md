@@ -107,7 +107,15 @@ insert into public.admin_users (id, full_name, role)
 select id, 'Owner Name', 'owner' from auth.users where email = 'owner@coldeasy.in';
 ```
 
-3. The owner signs in and enrols an authenticator app. Until then their account has no admin rights (by design).
+3. The owner opens the invite email. The link lands on `#/admin` (staff account page): set a password, then scan the QR code with an authenticator app and type the 6-digit code. Until MFA is on, the account has no admin rights (by design).
+
+Sign-in later: `https://<site>/#/admin` → email + password → authenticator code. "Forgot password" sends a reset link that lands on the same page.
+
+### How auth links reach the site
+
+Supabase sends people back with the result in the URL: `#access_token=…` (dashboard invites), `?code=…` (reset links started from the site) or `#error=…` (expired or used links). The site routes on the hash, so `src/lib/authRedirect.ts` reads these in `main.tsx` before the router runs, removes the tokens from the address bar and history, sets up the session, and sends the person to `#/admin`. Invite links are single-use and expire after 24 hours; an expired one shows a clear message instead of a 404.
+
+The Redirect URLs list must allow the site with a wildcard, e.g. `https://cold-easy.vercel.app/**`, or Supabase falls back to the Site URL.
 
 Delivery-team accounts use role `developer`. On production they have no rights unless the owner sets `access_expires_at` to a time in the next few hours.
 

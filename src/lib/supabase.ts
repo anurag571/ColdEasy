@@ -45,6 +45,9 @@ function build(): SupabaseClient<Database> | null {
       flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: true,
+      // src/lib/authRedirect.ts reads auth links itself, before the #/ router
+      // runs, and handles both implicit (dashboard invites) and PKCE links.
+      detectSessionInUrl: false,
     },
   });
 }

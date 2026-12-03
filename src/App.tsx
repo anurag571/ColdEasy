@@ -28,6 +28,7 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AdminAccountPage } from './pages/AdminAccountPage';
 
 import { CheckCircle2 } from 'lucide-react';
 
@@ -180,6 +181,11 @@ function AppContent() {
     }
     if (path === '#/shipping-policy' || path === '#shipping-policy') {
       return <PolicyPage type="shipping" />;
+    }
+
+    // 15. Staff sign-in, password and MFA set-up (Supabase auth links land here)
+    if (path === '#/admin') {
+      return <AdminAccountPage />;
     }
 
     // 15. 404 Page (Prompt 3.6)
