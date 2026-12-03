@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { PRODUCTS, Product, lookupPincode } from '../data/mock';
+import { PRODUCTS, Product, ProductSpec, lookupPincode } from '../data/mock';
 import { useCart } from '../context/CartContext';
 import {
   ChevronRight,
@@ -31,6 +31,30 @@ interface ProductPageProps {
   onShowToast?: (message: string) => void;
 }
 
+const PRODUCE_CAPACITY = /^(Tomatoes|Green peas|Lady's finger|Spinach)\b/;
+
+function SpecRows({ rows, groupProduce = false }: { rows: ProductSpec[]; groupProduce?: boolean }) {
+  const produceStart = groupProduce ? rows.findIndex((row) => PRODUCE_CAPACITY.test(row.label)) : -1;
+
+  return (
+    <>
+      {rows.map((spec, index) => (
+        <React.Fragment key={spec.label}>
+          {index === produceStart && (
+            <p className="pt-2 font-heading text-[11px] font-bold uppercase tracking-wider text-ink-60">
+              Storage capacity (by produce)
+            </p>
+          )}
+          <div className="flex items-start justify-between gap-4 border-b border-ink/5 py-1.5">
+            <span className="text-ink-60">{spec.label}</span>
+            <span className="max-w-[60%] text-right font-heading font-semibold text-ink">{spec.value}</span>
+          </div>
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
 export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box', onShowToast }) => {
   const { t } = useLanguage();
   const baseProduct: Product =
@@ -53,6 +77,8 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
   // AutoBox Variant Switch: Solar vs AC Grid
   const isAutoBox = baseProduct.id.includes('autobox');
   const [powerVariant, setPowerVariant] = useState<'solar' | 'grid'>('solar');
+  const forVariant = (rows?: ProductSpec[]) =>
+    (rows ?? []).filter((row) => !row.variant || row.variant === powerVariant);
 
   // Accordion state: exactly 3 accordions (Measurements, Features & Specs, Materials & Care)
   const [openAccordions, setOpenAccordions] = useState<{ [key: string]: boolean }>({
@@ -751,20 +777,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
               {openAccordions.measurements && (
                 <div className="pt-3 pb-2 space-y-2 text-xs sm:text-sm font-body">
-                  {baseProduct.measurements && baseProduct.measurements.length > 0 ? (
-                    baseProduct.measurements.map((spec) => (
-                      <div
-                        key={spec.label}
-                        className="flex items-center justify-between py-1.5 border-b border-ink/5"
-                      >
-                        <span className="text-ink-60">{spec.label}</span>
-                        <span className="font-heading font-semibold text-ink">{spec.value}</span>
-                      </div>
-                    ))
+                  {forVariant(baseProduct.measurements).length > 0 ? (
+                    <SpecRows rows={forVariant(baseProduct.measurements)} />
                   ) : (
-                    <div className="text-ink-40 py-2">
-                      // TODO(client): Technical measurements from coldeasy.in
-                    </div>
+                    // TODO(client): Technical measurements from coldeasy.in
+                    <div className="py-2 text-ink-40">Details coming soon</div>
                   )}
                 </div>
               )}
@@ -788,20 +805,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
               {openAccordions.features && (
                 <div className="pt-3 pb-2 space-y-2 text-xs sm:text-sm font-body">
-                  {baseProduct.specs && baseProduct.specs.length > 0 ? (
-                    baseProduct.specs.map((spec) => (
-                      <div
-                        key={spec.label}
-                        className="flex items-center justify-between py-1.5 border-b border-ink/5"
-                      >
-                        <span className="text-ink-60">{spec.label}</span>
-                        <span className="font-heading font-semibold text-ink">{spec.value}</span>
-                      </div>
-                    ))
+                  {forVariant(baseProduct.specs).length > 0 ? (
+                    <SpecRows rows={forVariant(baseProduct.specs)} groupProduce />
                   ) : (
-                    <div className="text-ink-40 py-2">
-                      // TODO(client): Features and technical specifications
-                    </div>
+                    // TODO(client): Features and technical specifications
+                    <div className="py-2 text-ink-40">Details coming soon</div>
                   )}
                 </div>
               )}
@@ -825,20 +833,18 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
               {openAccordions.materials && (
                 <div className="pt-3 pb-2 space-y-2 text-xs sm:text-sm font-body">
-                  {baseProduct.materialsAndCare && baseProduct.materialsAndCare.length > 0 ? (
-                    baseProduct.materialsAndCare.map((spec) => (
-                      <div
-                        key={spec.label}
-                        className="flex items-center justify-between py-1.5 border-b border-ink/5"
-                      >
-                        <span className="text-ink-60">{spec.label}</span>
-                        <span className="font-heading font-semibold text-ink">{spec.value}</span>
-                      </div>
-                    ))
+                  {forVariant(baseProduct.materialsAndCare).length > 0 ? (
+                    <>
+                      <SpecRows rows={forVariant(baseProduct.materialsAndCare)} />
+                      {baseProduct.id === 'coldeasy-box' && (
+                        <p className="pt-2 text-ink-40">
+                          HDPE: high-density polyethylene. PP: polypropylene.
+                        </p>
+                      )}
+                    </>
                   ) : (
-                    <div className="text-ink-40 py-2">
-                      // TODO(client): Materials and cleaning guidelines
-                    </div>
+                    // TODO(client): Materials and cleaning guidelines
+                    <div className="py-2 text-ink-40">Details coming soon</div>
                   )}
                 </div>
               )}
