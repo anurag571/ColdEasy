@@ -241,7 +241,7 @@ export const SeecAnimationPlayer: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsLightboxOpen(true)}
-          className="absolute top-3 right-3 w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-ink/70 hover:bg-ink text-white flex items-center justify-center shadow-md transition-all cursor-pointer z-20 group/btn"
+          className="absolute top-3 right-3 z-20 flex h-9 w-9 min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full bg-[#251A10]/80 text-white shadow-md ring-1 ring-white/70 transition-colors hover:bg-[#251A10] group/btn"
           aria-label={t('seec.expand')}
           title="Inspect high-definition schematic"
         >
@@ -249,7 +249,7 @@ export const SeecAnimationPlayer: React.FC = () => {
         </button>
 
         {/* Bottom Control Bar */}
-        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-ink/80 via-ink/40 to-transparent p-3 sm:p-4 flex items-center justify-between text-white z-10 opacity-90 group-hover:opacity-100 transition-opacity">
+        <div className="absolute bottom-0 inset-x-0 z-10 flex items-center justify-between bg-gradient-to-t from-[#251A10]/85 via-[#251A10]/45 to-transparent p-3 text-white opacity-90 transition-opacity group-hover:opacity-100 sm:p-4">
           <div className="flex items-center gap-2">
             {/* Replay Button */}
             <button

@@ -397,7 +397,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
               type="button"
               onClick={() => handlePerspectiveChange('airflow')}
               className={`px-3 py-1 rounded-full text-xs font-heading font-bold uppercase tracking-wider cursor-pointer transition-all ${
-                viewPerspective === 'airflow' ? 'bg-sky text-ink' : 'bg-sand text-ink-60'
+                viewPerspective === 'airflow' ? 'bg-sky text-[#251A10]' : 'bg-sand text-ink-60'
               }`}
             >
               Airflow
@@ -446,7 +446,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
             <button
               type="button"
               onClick={startPlayback}
-              className="absolute inset-0 flex flex-col items-center justify-center bg-ink/20 cursor-pointer z-20"
+              className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center bg-[#251A10]/25"
             >
               <div className="w-12 h-12 rounded-full bg-leaf text-white flex items-center justify-center shadow-md">
                 <Play className="w-5 h-5 ml-0.5 fill-white" />
@@ -457,7 +457,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
           <button
             type="button"
             onClick={togglePlay}
-            className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-ink/70 text-white flex items-center justify-center cursor-pointer z-20"
+            className="absolute bottom-3 right-3 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#251A10]/80 text-white ring-1 ring-white/70 hover:bg-[#251A10]"
           >
             {isPlaying ? (
               <Pause className="w-4 h-4 fill-white" />

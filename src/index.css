@@ -167,13 +167,15 @@ html.dark .hover\:bg-black\/5:hover {
 /* Modal and Drawer backdrop overlays */
 html.dark .bg-ink\/60,
 html.dark .bg-ink\/65,
+html.dark .bg-ink\/70,
 html.dark .bg-ink\/75,
-html.dark .bg-ink\/80 {
+html.dark .bg-ink\/80,
+html.dark .backdrop\:bg-ink\/70::backdrop {
   background-color: rgba(0, 0, 0, 0.75) !important;
 }
 
-/* Form inputs & interactive controls */
-html.dark input,
+/* Form inputs & interactive controls. Range sliders keep their own track and thumb. */
+html.dark input:not([type='range']),
 html.dark select,
 html.dark textarea {
   background-color: #191611 !important;
@@ -181,7 +183,7 @@ html.dark textarea {
   border-color: rgba(247, 245, 238, 0.18) !important;
 }
 
-html.dark input:focus,
+html.dark input:not([type='range']):focus,
 html.dark select:focus,
 html.dark textarea:focus {
   border-color: #5ea348 !important;
