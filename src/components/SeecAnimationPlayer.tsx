@@ -25,7 +25,7 @@ interface StageCallout {
 const STAGES: StageCallout[] = [
   {
     id: 'intake',
-    time: 0.5,
+    time: 0.2,
     label: '01. Warm Dry Air',
     badge: 'Intake',
     title: 'Lateral Warm Air Intake',
@@ -36,7 +36,7 @@ const STAGES: StageCallout[] = [
   },
   {
     id: 'wicking',
-    time: 2.2,
+    time: 0.9,
     label: '02. SEEC Pads & Water',
     badge: 'Evaporation',
     title: 'Capillary Water Wicking & Phase Change',
@@ -47,7 +47,7 @@ const STAGES: StageCallout[] = [
   },
   {
     id: 'chamber',
-    time: 4.5,
+    time: 3.2,
     label: '03. Produce Chamber',
     badge: 'Cool & Dry',
     title: 'Chamber Cooled Without Wetting',
@@ -58,7 +58,7 @@ const STAGES: StageCallout[] = [
   },
   {
     id: 'exhaust',
-    time: 6.5,
+    time: 5.2,
     label: '04. Natural Airflow',
     badge: 'No Fan',
     title: 'Ethylene & Heat Evacuation',
@@ -74,11 +74,11 @@ export const SeecAnimationPlayer: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(7.93);
+  const [duration, setDuration] = useState<number>(5.46);
   const [activeStageId, setActiveStageId] = useState<string>('intake');
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
   const [videoSrc, setVideoSrc] = useState<string>(
-    '/assets/aistudio/seec-airflow-512dffce-720p.mp4',
+    '/assets/aistudio/seec-airflow-6addc732-720p.mp4',
   );
 
   // Select video resolution based on window width
@@ -87,8 +87,8 @@ export const SeecAnimationPlayer: React.FC = () => {
     const isDesktop = window.innerWidth >= 768;
     setVideoSrc(
       isDesktop
-        ? '/assets/aistudio/seec-airflow-512dffce-1080p.mp4'
-        : '/assets/aistudio/seec-airflow-512dffce-720p.mp4',
+        ? '/assets/aistudio/seec-airflow-6addc732-1080p.mp4'
+        : '/assets/aistudio/seec-airflow-6addc732-720p.mp4',
     );
   }, []);
 
@@ -104,11 +104,11 @@ export const SeecAnimationPlayer: React.FC = () => {
 
   // Sync active stage based on current video timestamp
   useEffect(() => {
-    if (currentTime < 2.0) {
+    if (currentTime < 0.7) {
       setActiveStageId('intake');
-    } else if (currentTime < 4.2) {
+    } else if (currentTime < 2.9) {
       setActiveStageId('wicking');
-    } else if (currentTime < 6.2) {
+    } else if (currentTime < 4.9) {
       setActiveStageId('chamber');
     } else {
       setActiveStageId('exhaust');
@@ -227,7 +227,7 @@ export const SeecAnimationPlayer: React.FC = () => {
         <video
           ref={videoRef}
           src={videoSrc}
-          poster="/assets/aistudio/seec-airflow-512dffce-poster.jpg"
+          poster="/assets/aistudio/seec-airflow-6addc732-poster.jpg"
           className="w-full h-full object-contain block"
           loop
           muted
@@ -371,8 +371,8 @@ export const SeecAnimationPlayer: React.FC = () => {
             {/* Full-res video */}
             <div className="relative aspect-video w-full rounded-[18px] overflow-hidden bg-white shadow-md border border-ink/10">
               <video
-                src="/assets/aistudio/seec-airflow-512dffce-1080p.mp4"
-                poster="/assets/aistudio/seec-airflow-512dffce-poster.jpg"
+                src="/assets/aistudio/seec-airflow-6addc732-1080p.mp4"
+                poster="/assets/aistudio/seec-airflow-6addc732-poster.jpg"
                 className="w-full h-full object-contain"
                 autoPlay
                 loop

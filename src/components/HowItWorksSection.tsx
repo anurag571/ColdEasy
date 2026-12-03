@@ -25,7 +25,7 @@ const AIRFLOW_STEPS: AirflowStep[] = [
   {
     id: 1,
     start: 0,
-    end: 2.0,
+    end: 0.7,
     title: 'Lateral Warm Air Intake',
     badge: 'Ambient Inflow',
     description:
@@ -33,8 +33,8 @@ const AIRFLOW_STEPS: AirflowStep[] = [
   },
   {
     id: 2,
-    start: 2.0,
-    end: 4.2,
+    start: 0.7,
+    end: 2.9,
     title: 'Capillary Water Wicking & Phase Change',
     badge: 'Latent Heat Evaporation',
     description:
@@ -42,8 +42,8 @@ const AIRFLOW_STEPS: AirflowStep[] = [
   },
   {
     id: 3,
-    start: 4.2,
-    end: 6.2,
+    start: 2.9,
+    end: 4.9,
     title: 'Cooled Produce Chamber',
     badge: 'Fresh & 100% Dry',
     description:
@@ -51,8 +51,8 @@ const AIRFLOW_STEPS: AirflowStep[] = [
   },
   {
     id: 4,
-    start: 6.2,
-    end: 7.93,
+    start: 4.9,
+    end: 5.46,
     title: 'Natural Chimney Exhaust',
     badge: 'Zero Fan Airflow',
     description:
@@ -76,8 +76,8 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       return isDesktop ? VIDEO_SOURCES.video1080 : VIDEO_SOURCES.video720;
     }
     return isDesktop
-      ? '/assets/aistudio/seec-airflow-512dffce-1080p.mp4'
-      : '/assets/aistudio/seec-airflow-512dffce-720p.mp4';
+      ? '/assets/aistudio/seec-airflow-6addc732-1080p.mp4'
+      : '/assets/aistudio/seec-airflow-6addc732-720p.mp4';
   }, []);
 
   const [videoSrc, setVideoSrc] = useState<string>(() => resolveCurrentSource('hardware'));
@@ -174,7 +174,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
     setVideoSrc(resolveCurrentSource(perspective));
     setCurrentTime(0);
     setIsEnded(false);
-    setDuration(perspective === 'hardware' ? HARDWARE_VIDEO_DURATION : 7.93);
+    setDuration(perspective === 'hardware' ? HARDWARE_VIDEO_DURATION : 5.46);
     track('video_step_click', { context: perspective });
   };
 
@@ -195,7 +195,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
   const currentAirflowStep =
     currentAirflowStepIndex !== -1
       ? AIRFLOW_STEPS[currentAirflowStepIndex]
-      : currentTime >= 6.2
+      : currentTime >= 4.9
         ? AIRFLOW_STEPS[AIRFLOW_STEPS.length - 1]
         : AIRFLOW_STEPS[0];
 
