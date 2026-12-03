@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { PRODUCTS, Product, ProductSpec, lookupPincode } from '../data/mock';
+import { PRODUCTS, ProductSpec, lookupPincode } from '../data/mock';
+import { useCatalogue } from '../data/useCatalogue';
 import { useCart } from '../context/CartContext';
 import {
   ChevronRight,
@@ -57,8 +58,8 @@ function SpecRows({ rows, groupProduce = false }: { rows: ProductSpec[]; groupPr
 
 export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box', onShowToast }) => {
   const { t } = useLanguage();
-  const baseProduct: Product =
-    PRODUCTS.find((p) => p.slug === slug || p.id === slug) || PRODUCTS[0];
+  const { products } = useCatalogue();
+  const baseProduct = products.find((p) => p.slug === slug || p.id === slug) || products[0] || PRODUCTS[0];
 
   const { addToCart, buyNow, setIsCartOpen } = useCart();
   const [quantity, setQuantity] = useState(1);

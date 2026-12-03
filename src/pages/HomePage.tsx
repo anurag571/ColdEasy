@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PRODUCTS, Product } from '../data/mock';
+import { useCatalogue } from '../data/useCatalogue';
 import { HowItWorksSection } from '../components/HowItWorksSection';
 import { ComparisonSection } from '../components/ComparisonSection';
 import { TestimonialsSection } from '../components/TestimonialsSection';
@@ -21,10 +22,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
   const { t } = useLanguage();
   const { buyNow } = useCart();
 
+  const { products } = useCatalogue();
   const bestSellerProducts = [
-    PRODUCTS.find((p) => p.id === 'coldeasy-box') || PRODUCTS[0],
-    PRODUCTS.find((p) => p.id === 'coldeasy-autobox-3') || PRODUCTS[1],
-    PRODUCTS.find((p) => p.id === 'coldeasy-autobox-2') || PRODUCTS[2],
+    products.find((p) => p.id === 'coldeasy-box') || products[0] || PRODUCTS[0],
+    products.find((p) => p.id === 'coldeasy-autobox-3') || products[1] || PRODUCTS[1],
+    products.find((p) => p.id === 'coldeasy-autobox-2') || products[2] || PRODUCTS[2],
   ];
 
   const handleNotifySuccess = (phone: string) => {
