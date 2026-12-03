@@ -1,3 +1,4 @@
+// deno-lint-ignore no-import-prefix
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { enquirySchema, fieldErrors, normalizeMobile, signupSchema } from './lead.ts';
 

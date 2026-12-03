@@ -104,6 +104,8 @@ export type Database = {
         Row: {
           captured_at: string;
           contact_id: string;
+          // hand-added, replace with gen types after db push
+          evidence: Json;
           granted: boolean;
           id: string;
           notice_version: string;
@@ -114,6 +116,8 @@ export type Database = {
         Insert: {
           captured_at?: string;
           contact_id: string;
+          // hand-added, replace with gen types after db push
+          evidence?: Json;
           granted: boolean;
           id?: string;
           notice_version: string;
@@ -123,6 +127,8 @@ export type Database = {
         Update: {
           captured_at?: string;
           contact_id?: string;
+          // hand-added, replace with gen types after db push
+          evidence?: Json;
           granted?: boolean;
           id?: string;
           notice_version?: string;
@@ -700,7 +706,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      // hand-added, replace with gen types after db push
+      rate_limit_hit: {
+        Args: { p_bucket: string; p_max: number; p_window_seconds: number };
+        Returns: boolean;
+      };
+      submit_lead: {
+        Args: { p: Json };
+        Returns: { lead_ref: string; already_signed_up: boolean }[];
+      };
     };
     Enums: {
       admin_role: 'owner' | 'operations' | 'marketing' | 'support' | 'reviewer' | 'developer';
