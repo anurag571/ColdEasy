@@ -11,6 +11,7 @@ export interface ProductGalleryItem extends ProductImageItem {
 export interface ProductSpec {
   label: string;
   value: string;
+  variant?: 'solar' | 'grid'; // row shows only on that AutoBox power variant
 }
 
 export interface FaqItem {
@@ -116,7 +117,7 @@ export const PRODUCTS: Product[] = [
       'Tomato shelf life [TBC]',
       'Spinach shelf life [TBC]',
       'Shelf life [TBC]',
-      'Capacity 25 kg',
+      'Capacity 22–28 kg',
       'Faster Cooling 3.5x',
       'Cooling Delta 12C',
       'Water-Based Cooling H2O',
@@ -133,23 +134,35 @@ export const PRODUCTS: Product[] = [
       'Dairy & Ice Products',
     ],
     specs: [
-      {
-        label: 'Features & Specs',
-        value: 'Impact Resistant, No Electricity Required, Shatterproof, Stackable, Water based',
-      },
+      { label: 'Electricity', value: 'Not needed' },
+      { label: 'Motor', value: 'Not needed' },
+      { label: 'Water use', value: '2 litres per day' },
+      // Confirmed by Anurag 3 Dec 2026: Box is watered by hand every 4 hours
+      // (sheet says 2–4 h). AutoBox series waters automatically.
+      { label: 'Watering', value: 'Manual, once every 4 hours' },
+      { label: 'Tomatoes', value: '22–28 kg' },
+      { label: 'Green peas', value: '30–34 kg' },
+      { label: "Lady's finger (okra)", value: '12–16 kg' },
+      { label: 'Spinach', value: '5–6 kg' },
+      { label: 'Regular maintenance', value: 'Not needed' },
+      { label: 'Cooling pad service life', value: '2–3 years' },
+      { label: 'Crate body service life', value: '5–7 years' },
+      { label: 'Features', value: 'Impact resistant, shatterproof, stackable, water based' },
     ],
     measurements: [
-      { label: 'Item Dimensions', value: '65L x 45W x 45H cm' },
-      { label: 'Capacity', value: '47 Litres' },
-      { label: 'Item Weight', value: '6 kg 700 g' },
-      { label: 'Number of Items', value: '1' },
-      { label: 'Storage Volume', value: '47 Liters' },
-      { label: 'Unit Count', value: '1.0 Count' },
-      { label: 'Item Package Quantity', value: '1' },
+      { label: 'Dimensions (assembled)', value: '65 L x 45 W x 45.5 H cm' },
+      { label: 'Crate (outer)', value: '650 x 450 x 325 mm' },
+      { label: 'Tank (outer)', value: '650 x 450 x 130 mm' },
+      { label: 'Crate inner space', value: '505 x 305 x 280 mm' },
+      { label: 'Storage volume', value: '43 litres' },
+      { label: 'Dry weight', value: '6.6 kg (crate and lid 5.0 kg, tank 1.6 kg)' },
+      { label: 'Items in pack', value: '1' },
     ],
     materialsAndCare: [
-      { label: 'Material Type', value: 'Plastic' },
-      { label: 'Material Features', value: 'Is food safe' },
+      { label: 'Crate, tank and lid', value: 'HDPE (window grey)' },
+      { label: 'Crate liner', value: 'PP (window grey)' },
+      { label: 'Water channel', value: 'PP (white)' },
+      { label: 'Food safe', value: 'Yes' },
     ],
     seecSection: {
       headline: 'Powered by Structurally Enhanced Evaporative Cooling Technology',
@@ -299,7 +312,7 @@ export const PRODUCTS: Product[] = [
       'Tomato shelf life [TBC]',
       'Spinach shelf life [TBC]',
       'Shelf life [TBC]',
-      'Capacity 25 kg per crate',
+      'Capacity 22–28 kg per crate',
       'Faster Cooling 3.5x',
       'Cooling Delta 12C',
       'Water-Based Cooling H2O',
@@ -308,8 +321,8 @@ export const PRODUCTS: Product[] = [
       'SOLAR POWERED (Runs on clean, renewable solar energy)',
       'AUTO WATERING (Waters the crates automatically as per schedule)',
       '3 CRATES CAPACITY (3 stacked crates for maximum storage)',
-      'MOTOR + TANK SYSTEM (Powerful motor in bottom tank for efficient flow)',
-      'TIME & LABOUR SAVING (No manual watering, no extra effort)',
+      'PUMP + TANK SYSTEM (12 V pump in the bottom tank waters all 3 crates)',
+      'TIME & LABOUR SAVING (Automatic watering, refill the 18 L tank every 2 days)',
     ],
     bestFor: [
       'Bulk Mandi Produce Batches',
@@ -318,21 +331,36 @@ export const PRODUCTS: Product[] = [
     ],
     notFor: ['Processed Dairy & Liquid Milk', 'Frozen Fish & Poultry'],
     specs: [
-      // TODO(client): confirmed specs for AutoBox 3
-      { label: 'Specs', value: 'Details to be added' },
+      { label: 'Solar panel', value: '12 V, 10 W', variant: 'solar' },
+      { label: 'Battery', value: '12 V, 3000 mAh, lithium', variant: 'solar' },
+      { label: 'Charge controller', value: 'PWM', variant: 'solar' },
+      { label: 'Pump', value: '12 V, 20 W' },
+      { label: 'Pumping interval', value: 'Every 2 hours (programmable)' },
+      { label: 'Water tank', value: '18 litres' },
+      { label: 'Tank refill', value: 'Every 2 days' },
+      { label: 'Tomatoes (per crate)', value: '22–28 kg' },
+      { label: 'Green peas (per crate)', value: '30–34 kg' },
+      { label: "Lady's finger (per crate)", value: '12–16 kg' },
+      { label: 'Spinach (per crate)', value: '5–6 kg' },
+      { label: 'Regular maintenance', value: 'Not needed' },
+      { label: 'Cooling pad service life', value: '2–3 years' },
+      { label: 'Crate body service life', value: '5–7 years' },
+      // TODO(client): sheet covers the Solar model only. AC Grid power specs
+      // (adapter, wattage) still needed. Comment only.
     ],
     measurements: [
-      { label: 'Capacity', value: '129 litres' },
-      { label: 'Item Dimensions', value: '65L x 45W x 115.5H cm' },
-      { label: 'Item Weight', value: '26 kg 500 g' },
-      { label: 'Unit Count', value: '1 Count' },
-      { label: 'Size', value: 'Large' },
+      { label: 'Dimensions (assembled)', value: '65 L x 45 W x 118.5 H cm' },
+      { label: 'Crate (outer, each)', value: '650 x 450 x 325 mm' },
+      { label: 'Tank (outer)', value: '650 x 450 x 210 mm' },
+      { label: 'Crate inner space (each)', value: '505 x 305 x 280 mm' },
+      { label: 'Storage volume', value: '3 x 43 litres (129 litres)' },
+      { label: 'Dry weight', value: '16.6 kg (3 crates 4.6 kg each, lid 0.4 kg, tank 2.4 kg)' },
+      { label: 'In the box', value: '3 crates, 1 tank, 1 lid' },
     ],
     materialsAndCare: [
-      { label: 'Material Type', value: 'Plastic' },
-      { label: 'Material Features', value: 'Reusable' },
-      { label: 'Is the item dishwasher safe?', value: 'No' },
-      { label: 'Is the item microwaveable?', value: 'No' },
+      { label: 'Crate, tank and lid', value: 'HDPE (window grey)' },
+      { label: 'Crate liner', value: 'PP (window grey)' },
+      { label: 'Water channel', value: 'PP (white)' },
     ],
     faqs: [
       {
@@ -408,7 +436,7 @@ export const PRODUCTS: Product[] = [
       'AUTO WATERING (Waters the crates automatically as per schedule)',
       '2 CRATES CAPACITY',
       'MOTOR + TANK SYSTEM (Powerful motor in bottom tank for efficient flow)',
-      'TIME & LABOUR SAVING (No manual watering, no extra effort)',
+      'TIME & LABOUR SAVING (Automatic watering from the bottom tank)',
     ],
     bestFor: ['Roadside Pushcarts', 'Neighbourhood Retail Kiosks', 'Daily Retail Displays'],
     notFor: ['Frozen Poultry & Fish', 'Dairy Products'],
@@ -439,6 +467,7 @@ export const PRODUCTS: Product[] = [
   {
     id: 'coldeasy-breezey',
     slug: 'coldeasy-breezey',
+    // TODO(client): product name - sheet says "Breezer", site says "Breezy".
     name: 'ColdEasy Breezy',
     group: 'other',
     mrp: null,
@@ -489,8 +518,31 @@ export const PRODUCTS: Product[] = [
       'Sub-zero frozen meat & ice storage',
     ],
     specs: [
-      // TODO(client): Breezy full specs
-      { label: 'Specifications', value: 'Details coming soon' },
+      { label: 'Cooling area', value: '600 sq ft' },
+      { label: 'Evaporation efficiency', value: '85%' },
+      { label: 'Discharge', value: 'Down' },
+      { label: 'Fan', value: 'Axial, single phase, single speed' },
+      { label: 'Power supply', value: '220 V / 50 Hz' },
+      { label: 'Controller', value: 'Industrial grade' },
+      { label: 'Water tank', value: '70 litres' },
+      { label: 'Noise', value: '74 dBA' },
+      { label: 'Slope', value: '5°' },
+      // TODO(client): Breezer sheet - Air Flow and Motor Power blank; Static Pressure 1885 mm Wg looks misplaced.
+    ],
+    measurements: [
+      { label: 'Unit dimensions', value: '1750 x 1160 x 1220 mm' },
+      { label: 'Cooling pad, long side', value: '1660 x 750 x 50 mm' },
+      { label: 'Cooling pad, short side', value: '1070 x 750 x 50 mm' },
+      { label: 'Diffuser diameter', value: '680 mm' },
+      { label: 'Duct diameter', value: '680 mm' },
+      { label: 'Duct length', value: '3000–4500 mm' },
+    ],
+    materialsAndCare: [
+      { label: 'Tank', value: 'HDPE (blue)' },
+      { label: 'Cover', value: 'PPGI (off white)' },
+      { label: 'Diffuser', value: 'PP (window grey)' },
+      { label: 'Duct', value: 'Tarpaulin' },
+      { label: 'Duct colours', value: 'Signal blue, traffic yellow, window grey, bronze green, transparent' },
     ],
     faqs: [
       {
@@ -537,7 +589,7 @@ export const PRODUCTS: Product[] = [
     ],
     notFor: ['Dry grain storage', 'Non-humidity crops'],
     specs: [
-      // TODO(client): Mushroom Maker full specs
+      // TODO(client): Mushroom Maker sheet duplicates the Room sheet - confirm before publishing.
       { label: 'Specifications', value: 'Details coming soon' },
     ],
     faqs: [
@@ -586,9 +638,14 @@ export const PRODUCTS: Product[] = [
     },
     bestFor: ['Red & White Onions', 'Garlic Bulbs', 'Shallots & Root Vegetables'],
     notFor: ['High-moisture leafy greens', 'Cut Flowers'],
+    measurements: [
+      { label: 'Bin size (L x W x H)', value: '20 x 12 x 10 ft' },
+      { label: 'Storage size (L x W x H)', value: '20 x 12 x 6 ft' },
+      { label: 'Storage capacity', value: '20 tonnes' },
+    ],
     specs: [
-      // TODO(client): Onion Keeper full specs
-      { label: 'Specifications', value: 'Details coming soon' },
+      { label: 'Temperature range', value: '25–30 °C' },
+      { label: 'Humidity range', value: '60–70%' },
     ],
     faqs: [
       {
