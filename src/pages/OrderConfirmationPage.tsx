@@ -174,7 +174,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
                     step.done
                       ? 'bg-leaf text-white'
                       : step.current
-                        ? 'bg-marigold text-ink ring-4 ring-marigold/20'
+                        ? 'bg-marigold text-[#251A10] ring-4 ring-marigold/20'
                         : 'bg-sand text-ink-40 border border-ink/20'
                   }`}
                 >
@@ -202,16 +202,16 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
           </div>
 
           {/* Phone-chat-style bubble */}
-          <div className="bg-[#E7FFDB] p-4 rounded-2xl rounded-tl-xs border border-leaf/20 text-xs text-ink max-w-md shadow-2xs font-body space-y-2">
+          <div className="bg-[#E7FFDB] p-4 rounded-2xl rounded-tl-xs border border-leaf/20 text-xs text-[#251A10] max-w-md shadow-2xs font-body space-y-2">
             <p className="font-semibold text-leaf">ColdEasy Official Desk</p>
             <p>
               Hi {customerName}, your ColdEasy order <strong>{orderId}</strong> is confirmed!
             </p>
-            <p className="text-ink-60 text-[11px]">
+            <p className="text-[#251A10]/70 text-[11px]">
               We are packaging your cooling units. You will receive live transport alerts and driver
               contact details here on WhatsApp as soon as freight dispatches.
             </p>
-            <div className="text-right text-[10px] text-ink-40 pt-1">Just now • Delivered ✓✓</div>
+            <div className="text-right text-[10px] text-[#251A10]/55 pt-1">Just now • Delivered ✓✓</div>
           </div>
 
           <p className="mt-3 text-[11px] text-ink-40 italic">
@@ -227,7 +227,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-2xl bg-sand/60 border border-ink/5">
-              <span className="w-6 h-6 rounded-full bg-sky text-ink font-bold font-heading text-xs flex items-center justify-center mb-2">
+              <span className="w-6 h-6 rounded-full bg-sky text-[#251A10] font-bold font-heading text-xs flex items-center justify-center mb-2">
                 1
               </span>
               <h5 className="font-heading font-bold text-xs uppercase text-ink">Fill Tap Water</h5>
@@ -237,7 +237,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
             </div>
 
             <div className="p-4 rounded-2xl bg-sand/60 border border-ink/5">
-              <span className="w-6 h-6 rounded-full bg-marigold text-ink font-bold font-heading text-xs flex items-center justify-center mb-2">
+              <span className="w-6 h-6 rounded-full bg-marigold text-[#251A10] font-bold font-heading text-xs flex items-center justify-center mb-2">
                 2
               </span>
               <h5 className="font-heading font-bold text-xs uppercase text-ink">Shade & Airflow</h5>

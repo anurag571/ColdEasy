@@ -403,7 +403,7 @@ export const CheckoutPage: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-full bg-sky text-ink font-heading font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-sky text-[#251A10] font-heading font-bold text-xs flex items-center justify-center">
                       1
                     </span>
                     <div>
@@ -510,7 +510,7 @@ export const CheckoutPage: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-full bg-marigold text-ink font-heading font-bold text-xs flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-marigold text-[#251A10] font-heading font-bold text-xs flex items-center justify-center">
                       2
                     </span>
                     <div>

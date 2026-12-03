@@ -622,7 +622,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
                   href="https://api.whatsapp.com/send/?phone=919182968542&text&type=phone_number&app_absent=0"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-block w-full rounded-full border-2 border-ink px-8 py-4 text-center font-heading text-sm font-bold uppercase tracking-wider text-ink transition-all hover:bg-ink hover:text-white"
+                  className="mt-5 inline-block w-full rounded-full border-2 border-ink px-8 py-4 text-center font-heading text-sm font-bold uppercase tracking-wider text-ink transition-all hover:bg-[#251A10] hover:text-white"
                 >
                   Enquire on WhatsApp
                 </a>

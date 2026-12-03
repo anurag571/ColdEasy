@@ -408,7 +408,7 @@ export const SciencePage: React.FC = () => {
                   onClick={() => setSelectedCrop(crop)}
                   aria-pressed={selectedCrop === crop}
                   className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-3 font-heading text-[11px] font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf ${
-                    selectedCrop === crop ? 'bg-[#F7F4EC] text-ink shadow-sm' : 'text-[#5E554E] hover:text-ink'
+                    selectedCrop === crop ? 'bg-[#F7F4EC] text-[#251A10] shadow-sm' : 'text-[#5E554E] hover:text-[#251A10]'
                   }`}
                 >
                   <span

@@ -181,7 +181,7 @@ export const TrackOrderPage: React.FC = () => {
                             isDone
                               ? 'bg-leaf text-white'
                               : isCurrent
-                                ? 'bg-marigold text-ink ring-4 ring-marigold/20 animate-pulse'
+                                ? 'bg-marigold text-[#251A10] ring-4 ring-marigold/20 animate-pulse'
                                 : 'bg-sand text-ink-40 border border-ink/20'
                           }`}
                         >
@@ -194,7 +194,7 @@ export const TrackOrderPage: React.FC = () => {
                               {step.label}
                             </h5>
                             {isCurrent && (
-                              <span className="px-2 py-0.5 rounded-full bg-marigold text-ink text-[10px] font-heading font-bold uppercase">
+                              <span className="px-2 py-0.5 rounded-full bg-marigold text-[#251A10] text-[10px] font-heading font-bold uppercase">
                                 Current Status
                               </span>
                             )}
