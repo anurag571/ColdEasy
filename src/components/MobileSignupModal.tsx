@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Smartphone, Loader2 } from 'lucide-react';
 import { BrandPattern } from './BrandPattern';
 import { track } from '../lib/track';
-import { submitLead, type LeadReason } from '../lib/submitLead';
+import { submitLead, useFormReady, type LeadReason } from '../lib/submitLead';
 import { FormHoneypot } from './FormHoneypot';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from './TurnstileWidget';
 import { LeadFormError } from './LeadFormError';
@@ -11,7 +11,7 @@ import { useLanguage } from '../context/LanguageContext';
 interface MobileSignupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (info?: { already?: boolean }) => void;
+  onSuccess: (info?: { already?: boolean; ref?: string }) => void;
 }
 
 export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
@@ -31,6 +31,7 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const mountedAt = useRef(Date.now());
   const turnstileRef = useRef<TurnstileHandle>(null);
+  const formReady = useFormReady(isOpen);
 
   useEffect(() => {
     try {
@@ -96,7 +97,7 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
       // ignore storage error
     }
     track('sign_up', { method: 'whatsapp_mobile' });
-    onSuccess({ already: result.alreadySignedUp });
+    onSuccess({ already: result.alreadySignedUp, ref: result.ref });
     onClose();
   };
 
@@ -245,7 +246,7 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
 
             <button
               type="submit"
-              disabled={isSubmitting || (turnstileRequired && !token)}
+              disabled={isSubmitting || !formReady || (turnstileRequired && !token)}
               className="w-full min-h-[44px] py-3 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-xs sm:text-sm uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-2"
             >
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

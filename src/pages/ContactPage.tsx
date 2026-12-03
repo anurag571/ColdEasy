@@ -6,7 +6,7 @@ import { track } from '../lib/track';
 import { Mail, Phone, MessageCircle, MapPin, ExternalLink, CheckCircle2, Send, Loader2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { COMPANY } from '../content/company';
-import { submitLead, type LeadReason } from '../lib/submitLead';
+import { submitLead, useFormReady, type LeadReason } from '../lib/submitLead';
 import { FormHoneypot } from '../components/FormHoneypot';
 import { LeadFormError } from '../components/LeadFormError';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
@@ -37,6 +37,7 @@ export const ContactPage: React.FC = () => {
   const [reason, setReason] = useState<LeadReason | null>(null);
   const [token, setToken] = useState('');
   const mountedAt = useRef(Date.now());
+  const formReady = useFormReady();
   const turnstileRef = useRef<TurnstileHandle>(null);
 
   const validate = () => {
@@ -397,7 +398,7 @@ export const ContactPage: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isSending || (turnstileRequired && !token)}
+                disabled={isSending || !formReady || (turnstileRequired && !token)}
                 className="w-full py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-70"
               >
                 {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="w-4 h-4" />}

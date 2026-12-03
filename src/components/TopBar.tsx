@@ -22,9 +22,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onShowToast }) => {
     }
   }, []);
 
-  const handleSignupSuccess = (info?: { already?: boolean }) => {
+  const handleSignupSuccess = (info?: { already?: boolean; ref?: string }) => {
     setIsSignedUp(true);
-    onShowToast(info?.already ? 'You are already signed up.' : t('topbar.signup_toast'));
+    const ref = info?.ref ? ` ${t('form.success.ref', { ref: info.ref })}` : '';
+    onShowToast(info?.already ? `You are already signed up.${ref}` : `${t('topbar.signup_toast')}${ref}`);
   };
 
   return (
