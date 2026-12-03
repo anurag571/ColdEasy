@@ -137,8 +137,8 @@ Set `VITE_SUPABASE_URL` to `http://127.0.0.1:54321`, `VITE_SUPABASE_PUBLISHABLE_
 Deploy, after `supabase link` to the intended project:
 
 ```bash
-supabase functions deploy signup --no-verify-jwt --use-api
-supabase functions deploy enquiry --no-verify-jwt --use-api
+supabase functions deploy signup --no-verify-jwt --use-api --import-map supabase/functions/deno.json
+supabase functions deploy enquiry --no-verify-jwt --use-api --import-map supabase/functions/deno.json
 supabase secrets set \
   ALLOWED_ORIGINS='https://cold-easy.vercel.app,https://coldeasy.in,https://www.coldeasy.in' \
   APP_ENV='production' \

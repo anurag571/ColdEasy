@@ -1,13 +1,27 @@
 -- Lead capture: rate limits, consent evidence, and one transactional entry point
 -- for the signup / enquiry Edge Functions. Only the service role can call these.
 
+-- Staging already had consents.evidence, so a plain ADD COLUMN failed the remote push
+-- (42701) and rolled this file back. Keep that column, and add the object check
+-- only when it is missing.
 alter table public.consents
-  add column evidence jsonb not null default '{}'::jsonb
-  check (jsonb_typeof(evidence) = 'object');
+  add column if not exists evidence jsonb not null default '{}'::jsonb;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.consents'::regclass
+      and pg_get_constraintdef(oid) ilike '%jsonb_typeof(evidence)%'
+  ) then
+    alter table public.consents
+      add constraint consents_evidence_is_object
+      check (jsonb_typeof(evidence) = 'object');
+  end if;
+end $$;
 comment on column public.consents.evidence is
   'Proof of how consent was given: form id, hashed IP, notice text version. Never a raw IP.';
 
-create table app.rate_limits (
+create table if not exists app.rate_limits (
   bucket       text not null,
   window_start timestamptz not null,
   hits         int not null default 0,
@@ -17,7 +31,7 @@ revoke all on app.rate_limits from public, anon, authenticated;
 grant select, insert, update, delete on app.rate_limits to service_role;
 
 -- true = allowed, false = over the limit. Fixed windows.
-create function public.rate_limit_hit(p_bucket text, p_max int, p_window_seconds int)
+create or replace function public.rate_limit_hit(p_bucket text, p_max int, p_window_seconds int)
 returns boolean
 language plpgsql
 security invoker
@@ -41,7 +55,7 @@ grant execute on function public.rate_limit_hit(text, int, int) to service_role;
 
 -- One transaction: contact upsert, consents, lead. Input is already validated by the Edge Function.
 -- Existing contact fields are never overwritten by a public form (anyone can type anyone's number).
-create function public.submit_lead(p jsonb)
+create or replace function public.submit_lead(p jsonb)
 returns table (lead_ref text, already_signed_up boolean)
 language plpgsql
 security invoker
