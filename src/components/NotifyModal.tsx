@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Bell, Loader2, X } from 'lucide-react';
 import { BrandPattern } from './BrandPattern';
 import { track } from '../lib/track';
-import { submitLead, type LeadReason } from '../lib/submitLead';
+import { submitLead, useFormReady, type LeadReason } from '../lib/submitLead';
 import { FormHoneypot } from './FormHoneypot';
 import { LeadFormError } from './LeadFormError';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from './TurnstileWidget';
@@ -33,6 +33,7 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const mountedAt = useRef(Date.now());
   const turnstileRef = useRef<TurnstileHandle>(null);
+  const formReady = useFormReady(isOpen);
 
   if (!isOpen) return null;
 
@@ -166,7 +167,7 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
 
             <button
               type="submit"
-              disabled={isSubmitting || (turnstileRequired && !token)}
+              disabled={isSubmitting || !formReady || (turnstileRequired && !token)}
               className="w-full py-3.5 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
             >
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

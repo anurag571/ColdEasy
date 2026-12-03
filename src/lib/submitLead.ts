@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { supabaseConfigError } from './supabase';
+
+const DROPPED_REF = 'L-00-00000';
 
 export const NOTICE_VERSION = '2026-12-03-draft';
 
@@ -90,7 +93,7 @@ export async function submitLead(
       error?: string;
       fields?: Record<string, string>;
     };
-    if (response.ok && data.ref) {
+    if (response.ok && data.ref && data.ref !== DROPPED_REF) {
       return { ok: true, ref: data.ref, alreadySignedUp: data.already_signed_up };
     }
     if (response.status === 429) return { ok: false, reason: 'rate_limited' };
@@ -107,4 +110,18 @@ export async function submitLead(
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+/** The server drops anything sent in the first 2.5s. Keep submit disabled until then. */
+export function useFormReady(active = true): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setReady(true), 2600);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  return ready;
 }

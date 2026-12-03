@@ -5,7 +5,7 @@ import { SectionHeading } from '../components/SectionHeading';
 import { track } from '../lib/track';
 import { CheckCircle2, ArrowRight, ArrowLeft, MessageCircle, Sparkles, Loader2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { submitLead, type LeadReason } from '../lib/submitLead';
+import { submitLead, useFormReady, type LeadReason } from '../lib/submitLead';
 import { FormHoneypot } from '../components/FormHoneypot';
 import { LeadFormError } from '../components/LeadFormError';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
@@ -29,6 +29,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
   const [token, setToken] = useState('');
   const [website, setWebsite] = useState('');
   const mountedAt = useRef(Date.now());
+  const formReady = useFormReady();
   const turnstileRef = useRef<TurnstileHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const cardRef = useRef<HTMLDivElement>(null);
@@ -1167,7 +1168,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                 ) : (
                   <button
                     type="submit"
-                    disabled={isSending || (turnstileRequired && !token)}
+                    disabled={isSending || !formReady || (turnstileRequired && !token)}
                     className="min-h-[44px] py-3 px-8 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all cursor-pointer shadow-sm ml-auto disabled:opacity-70 inline-flex items-center gap-2"
                   >
                     {isSending && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -195,7 +195,13 @@ export function AdminLeadsPage() {
         />
       </div>
       {error && <p className="mb-4 text-sm text-chilli">{error}</p>}
-      {!error && rows.length === 0 && <p className="text-sm text-ink-60">No leads yet.</p>}
+      {!error && rows.length === 0 && (
+        <p className="text-sm text-ink-60">
+          {session.role === 'support' || session.role === 'marketing'
+            ? 'No leads are assigned to you.'
+            : 'No leads yet.'}
+        </p>
+      )}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-ink-60">
