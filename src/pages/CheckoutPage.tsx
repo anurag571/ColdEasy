@@ -52,9 +52,7 @@ export const CheckoutPage: React.FC = () => {
   const [isMobileSummaryOpen, setIsMobileSummaryOpen] = useState(false);
 
   // Step 1: Contact
-  const [mobile, setMobile] = useState(() => {
-    return localStorage.getItem('coldeasy_user_phone') || '';
-  });
+  const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [sendWhatsAppUpdates, setSendWhatsAppUpdates] = useState(true);
   const [contactError, setContactError] = useState('');

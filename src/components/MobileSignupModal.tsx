@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
-import { X, Smartphone } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Smartphone, Loader2 } from 'lucide-react';
 import { BrandPattern } from './BrandPattern';
 import { track } from '../lib/track';
+import { submitLead, type LeadReason } from '../lib/submitLead';
+import { FormHoneypot } from './FormHoneypot';
+import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from './TurnstileWidget';
+import { LeadFormError } from './LeadFormError';
+import { useLanguage } from '../context/LanguageContext';
 
 interface MobileSignupModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (info?: { already?: boolean }) => void;
 }
 
 export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
@@ -14,12 +19,31 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [phone, setPhone] = useState('');
   const [pincode, setPincode] = useState('');
   const [role, setRole] = useState<'Farmer' | 'Vendor' | 'FPO' | 'Business' | 'Other'>('Farmer');
   const [consent, setConsent] = useState(false);
+  const [website, setWebsite] = useState('');
+  const [token, setToken] = useState('');
   const [error, setError] = useState('');
+  const [reason, setReason] = useState<LeadReason | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const mountedAt = useRef(Date.now());
+  const turnstileRef = useRef<TurnstileHandle>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem('coldeasy_user_phone');
+      localStorage.removeItem('ce_signup');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) mountedAt.current = Date.now();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -27,7 +51,7 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
     return /^[6-9]\d{9}$/.test(num.trim());
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, '');
 
@@ -47,35 +71,33 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
     }
 
     setError('');
+    setReason(null);
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-
-      const signupData = {
-        mobile: cleanPhone,
-        pincode: pincode.trim(),
-        role,
-        page: window.location.hash || '#/',
-        timestamp: new Date().toISOString(),
-      };
-
-      try {
-        localStorage.setItem('coldeasy_signed_up', 'true');
-        localStorage.setItem('coldeasy_user_phone', cleanPhone);
-        localStorage.setItem('ce_signup', JSON.stringify(signupData));
-      } catch {
-        // ignore storage error
-      }
-
-      track('sign_up', {
-        method: 'whatsapp_mobile',
-        role,
-      });
-
-      onSuccess();
-      onClose();
-    }, 400);
+    const persona = { Farmer: 'farmer', Vendor: 'vendor', FPO: 'fpo', Business: 'business', Other: 'other' }[role];
+    const result = await submitLead('signup', {
+      mobile: cleanPhone,
+      pincode: pincode.trim() || undefined,
+      persona,
+      consent_marketing: consent,
+      website,
+      turnstile_token: token,
+      mountedAt: mountedAt.current,
+    });
+    setIsSubmitting(false);
+    if (result.ok === false) {
+      setReason(result.reason);
+      if (result.fields) setError(Object.values(result.fields).join(' '));
+      turnstileRef.current?.reset();
+      return;
+    }
+    try {
+      localStorage.setItem('coldeasy_signed_up', 'true');
+    } catch {
+      // ignore storage error
+    }
+    track('sign_up', { method: 'whatsapp_mobile' });
+    onSuccess({ already: result.alreadySignedUp });
+    onClose();
   };
 
   const roles: ('Farmer' | 'Vendor' | 'FPO' | 'Business' | 'Other')[] = [
@@ -208,20 +230,25 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
                 className="w-4 h-4 accent-leaf rounded mt-0.5"
               />
               <span className="text-[11px] text-ink-60 leading-tight">
-                I agree to receive updates from ColdEasy on WhatsApp and SMS. I can opt out anytime.{' '}
+                {t('consent.marketing')}{' '}
                 <a href="#/privacy" className="text-leaf underline" onClick={onClose}>
-                  Privacy Policy
+                  {t('consent.privacy_link')}
                 </a>
               </span>
             </label>
 
+            <FormHoneypot value={website} onChange={setWebsite} />
+            <TurnstileWidget ref={turnstileRef} onToken={setToken} />
+
             {error && <p className="text-xs text-chilli font-medium">{error}</p>}
+            {reason && <LeadFormError reason={reason} />}
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || (turnstileRequired && !token)}
               className="w-full min-h-[44px] py-3 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-xs sm:text-sm uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 mt-2"
             >
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {isSubmitting ? 'Signing up...' : 'Sign up'}
             </button>
           </form>

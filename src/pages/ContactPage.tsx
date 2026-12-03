@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { SectionHeading } from '../components/SectionHeading';
 import { INDIAN_STATES_AND_UTS } from '../data/mock';
 import { ImagePlaceholder } from '../components/ImagePlaceholder';
 import { track } from '../lib/track';
-import { Mail, Phone, MessageCircle, MapPin, ExternalLink, CheckCircle2, Send } from 'lucide-react';
+import { Mail, Phone, MessageCircle, MapPin, ExternalLink, CheckCircle2, Send, Loader2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { COMPANY } from '../content/company';
+import { submitLead, type LeadReason } from '../lib/submitLead';
+import { FormHoneypot } from '../components/FormHoneypot';
+import { LeadFormError } from '../components/LeadFormError';
+import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
 
 const contactTileClass =
   'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border border-ink/10 bg-white p-6 shadow-2xs lift-card';
@@ -21,10 +25,19 @@ export const ContactPage: React.FC = () => {
     state: 'Maharashtra',
     pincode: '',
     message: '',
+    consentFollowup: false,
+    consentMarketing: false,
+    website: '',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [refNo, setRefNo] = useState('');
+  const [reason, setReason] = useState<LeadReason | null>(null);
+  const [token, setToken] = useState('');
+  const mountedAt = useRef(Date.now());
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -38,10 +51,13 @@ export const ContactPage: React.FC = () => {
     if (formData.pincode && !/^\d{6}$/.test(formData.pincode.trim())) {
       errs.pincode = t('contact.pincode_error');
     }
+    if (!formData.consentFollowup) {
+      errs.consent = t('consent.followup');
+    }
     return errs;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -50,13 +66,50 @@ export const ContactPage: React.FC = () => {
     }
 
     setErrors({});
-    // Log to console only as required
-    console.log('[ColdEasy Contact Form Submission]:', formData);
-    track('generate_lead', {
-      form_type: 'contact',
-      enquiry_type: formData.enquiryType,
+    setReason(null);
+    setIsSending(true);
+    const leadType = formData.enquiryType === 'bulk' ? 'bulk' : formData.enquiryType === 'partner' ? 'partner' : 'contact';
+    const persona =
+      formData.userRole === 'Farmer'
+        ? 'farmer'
+        : formData.userRole.startsWith('Vendor')
+          ? 'vendor'
+          : formData.userRole.startsWith('FPO')
+            ? 'fpo'
+            : formData.userRole === 'Business'
+              ? 'business'
+              : 'other';
+    const needsOrganisation = leadType === 'bulk' || leadType === 'partner';
+    const result = await submitLead('enquiry', {
+      type: leadType,
+      name: formData.name.trim(),
+      mobile: formData.mobile,
+      email: formData.email.trim() || undefined,
+      persona,
       state: formData.state,
+      pincode: formData.pincode.trim() || undefined,
+      message: formData.message.trim() || undefined,
+      organisation: needsOrganisation ? formData.name.trim() : undefined,
+      consent_followup: true,
+      consent_marketing: formData.consentMarketing,
+      website: formData.website,
+      turnstile_token: token,
+      mountedAt: mountedAt.current,
+      answers: {
+        enquiry_type: formData.enquiryType,
+        user_role: formData.userRole,
+        ...(needsOrganisation ? { organisation_from_name: true } : {}),
+      },
     });
+    setIsSending(false);
+    if (result.ok === false) {
+      setReason(result.reason);
+      if (result.fields) setErrors(result.fields);
+      turnstileRef.current?.reset();
+      return;
+    }
+    track('generate_lead', { form_type: leadType, enquiry_type: formData.enquiryType });
+    setRefNo(result.ref);
     setIsSubmitted(true);
   };
 
@@ -329,11 +382,25 @@ export const ContactPage: React.FC = () => {
                 />
               </div>
 
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={formData.consentFollowup} onChange={(e) => setFormData({ ...formData, consentFollowup: e.target.checked })} className="mt-0.5 h-4 w-4 accent-leaf" />
+                <span className="text-xs text-ink">{t('consent.followup')} <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a></span>
+              </label>
+              {errors.consent && <p className="text-xs text-chilli">{errors.consent}</p>}
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={formData.consentMarketing} onChange={(e) => setFormData({ ...formData, consentMarketing: e.target.checked })} className="mt-0.5 h-4 w-4 accent-leaf" />
+                <span className="text-xs text-ink">{t('consent.marketing')}</span>
+              </label>
+              <FormHoneypot value={formData.website} onChange={(website) => setFormData({ ...formData, website })} />
+              <TurnstileWidget ref={turnstileRef} onToken={setToken} />
+              {reason && <LeadFormError reason={reason} />}
+
               <button
                 type="submit"
-                className="w-full py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                disabled={isSending || (turnstileRequired && !token)}
+                className="w-full py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-70"
               >
-                <Send className="w-4 h-4" />
+                {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 {t('contact.submit')}
               </button>
             </form>
@@ -346,7 +413,7 @@ export const ContactPage: React.FC = () => {
                 {t('contact.thanks')}
               </h4>
               <p className="text-sm text-ink-60 font-body max-w-md mx-auto">
-                {t('contact.thanks_desc')}
+                {t('contact.thanks_desc')} {t('form.success.ref', { ref: refNo })}
               </p>
               <button
                 onClick={() => {
@@ -360,6 +427,9 @@ export const ContactPage: React.FC = () => {
                     state: 'Maharashtra',
                     pincode: '',
                     message: '',
+                    consentFollowup: false,
+                    consentMarketing: false,
+                    website: '',
                   });
                 }}
                 className="py-2.5 px-6 rounded-full bg-sand text-ink text-xs font-heading font-semibold uppercase tracking-wider hover:bg-sand/80"

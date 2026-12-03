@@ -577,5 +577,15 @@
   "checkout.items": "वस्तू",
   "checkout.summary_count": "ऑर्डर सारांश ({count} {unit})",
   "footer.refund": "परतावा आणि रद्द",
-  "footer.shipping": "शिपिंग आणि डिलिव्हरी"
+  "footer.shipping": "शिपिंग आणि डिलिव्हरी",
+  "consent.followup": "ColdEasy can contact me on WhatsApp or phone about this enquiry.",
+  "consent.marketing": "Send me ColdEasy updates and offers on WhatsApp and SMS. I can stop anytime by replying STOP.",
+  "consent.notify": "Message me on WhatsApp once when this product is back in stock.",
+  "consent.privacy_link": "How we use your details",
+  "form.error.not_configured": "We could not send this right now. Please message us on WhatsApp instead.",
+  "form.error.network": "We could not send this right now. Please message us on WhatsApp instead.",
+  "form.error.server": "We could not send this right now. Please message us on WhatsApp instead.",
+  "form.error.rate_limited": "Too many tries. Please wait a while or message us on WhatsApp.",
+  "form.error.verification_failed": "Please complete the check and try again.",
+  "form.success.ref": "Your reference number is {ref}."
 }
