@@ -120,11 +120,43 @@ The Redirect URLs list must allow the site with a wildcard, e.g. `https://cold-e
 
 Delivery-team accounts use role `developer`. On production they have no rights unless the owner sets `access_expires_at` to a time in the next few hours.
 
+## Lead capture
+
+Public forms post to two Edge Functions, `signup` and `enquiry`. They check the origin, a honeypot, a minimum time on the form, Cloudflare Turnstile, a Zod schema, and three rate limits, then call `submit_lead` with the service role. The browser only sends the publishable key. `verify_jwt` is off because that key is not a JWT.
+
+Local:
+
+```bash
+cp supabase/functions/.env.local.example supabase/functions/.env.local
+npm run db:start
+npm run fn:serve
+```
+
+Set `VITE_SUPABASE_URL` to `http://127.0.0.1:54321`, `VITE_SUPABASE_PUBLISHABLE_KEY` from `supabase start`, and `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA`.
+
+Deploy, after `supabase link` to the intended project:
+
+```bash
+supabase functions deploy signup
+supabase functions deploy enquiry
+supabase secrets set \
+  ALLOWED_ORIGINS='https://cold-easy.vercel.app,https://coldeasy.in,https://www.coldeasy.in' \
+  APP_ENV='production' \
+  RATE_LIMIT_SALT='replace-with-a-long-random-string' \
+  TURNSTILE_SECRET='replace-with-the-turnstile-secret' \
+  SITE_URL='https://cold-easy.vercel.app' \
+  RESEND_API_KEY='' \
+  LEAD_NOTIFY_FROM='' \
+  LEAD_NOTIFY_SALES='' \
+  LEAD_NOTIFY_PARTNERS=''
+```
+
+`APP_ENV=production` refuses to run without `TURNSTILE_SECRET`. Leave the Resend values empty until outbound mail is ready; a missing notify address never fails the form. Staff read the results at `#/admin/leads`.
+
 ## Not in this slice
 
 | Next | Why it matters |
 |---|---|
-| Edge Functions `signup`, `enquiry` (Turnstile, Zod, rate limit, service role) and wiring the forms | Today forms only write to localStorage. Leads are lost. |
 | `payments`, `webhook_events`, `serviceable_pincodes`, checkout + Razorpay webhook functions | Taking money |
 | `product_media` + storage buckets with provenance; `product_ratings` with evidence | Images still come from `/public`; ratings are unsourced so they are not seeded |
 | Pages reading the catalogue from Supabase instead of mock.ts | Until then the DB and mock.ts can drift; edit both or neither |
