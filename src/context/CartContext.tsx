@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Product, PRODUCTS } from '../data/mock';
+import { Product } from '../data/mock';
+import { useCatalogue } from '../data/useCatalogue';
 import { track } from '../lib/track';
 
 export interface CartItem {
@@ -27,6 +28,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const STORAGE_KEY = 'coldeasy_cart_items';
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { products } = useCatalogue();
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -39,13 +41,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // ignore
     }
-    // Initial sample item so the reviewer sees a populated cart immediately, or empty
-    const defaultProduct = PRODUCTS[0];
-    return [{ product: defaultProduct, quantity: 1 }];
+    return [];
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [openCheckoutModal, setOpenCheckoutModal] = useState(false);
+
+  useEffect(() => {
+    setItems((prev) => {
+      if (prev.length === 0) {
+        const sample = products[0];
+        return sample ? [{ product: sample, quantity: 1 }] : prev;
+      }
+      return prev.map((item) => {
+        const fresh = products.find((product) => product.id === item.product.id);
+        return fresh ? { ...item, product: fresh } : item;
+      });
+    });
+  }, [products]);
 
   useEffect(() => {
     try {
@@ -56,7 +69,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [items]);
 
   const addToCart = (productId: string, quantity: number = 1) => {
-    const product = PRODUCTS.find((p) => p.id === productId);
+    const product = products.find((p) => p.id === productId);
     if (!product || !product.inStock) return;
 
     track('add_to_cart', {
@@ -80,7 +93,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const buyNow = (productId: string, quantity: number = 1) => {
-    const product = PRODUCTS.find((p) => p.id === productId);
+    const product = products.find((p) => p.id === productId);
     if (!product || !product.inStock || product.price == null) return;
     const count = Math.min(10, Math.max(1, quantity));
     track('add_to_cart', {

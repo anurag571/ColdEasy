@@ -35,7 +35,7 @@ export const ProductsListPage: React.FC<ProductsListPageProps> = ({ onShowToast 
           />
         </div>
 
-        {/* Group 1: MAIN PRODUCTS */}
+        {/* Group 1: main range */}
         <div className="mb-16">
           <div className="mb-6 flex items-center justify-between">
             <h3 className="font-heading font-extrabold text-sm sm:text-base uppercase tracking-wider text-ink">
@@ -58,7 +58,7 @@ export const ProductsListPage: React.FC<ProductsListPageProps> = ({ onShowToast 
           </div>
         </div>
 
-        {/* Group 2: OTHER COLDEASY PRODUCTS */}
+        {/* Group 2: other ColdEasy units */}
         <div>
           <div className="mb-6 flex items-center justify-between">
             <h3 className="font-heading font-extrabold text-sm sm:text-base uppercase tracking-wider text-ink">

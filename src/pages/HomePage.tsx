@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { PRODUCTS, Product } from '../data/mock';
-import { useCatalogue } from '../data/useCatalogue';
+import { Product } from '../data/mock';
+import { pickProduct, useCatalogue } from '../data/useCatalogue';
 import { HowItWorksSection } from '../components/HowItWorksSection';
 import { ComparisonSection } from '../components/ComparisonSection';
 import { TestimonialsSection } from '../components/TestimonialsSection';
@@ -24,9 +24,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
 
   const { products } = useCatalogue();
   const bestSellerProducts = [
-    products.find((p) => p.id === 'coldeasy-box') || products[0] || PRODUCTS[0],
-    products.find((p) => p.id === 'coldeasy-autobox-3') || products[1] || PRODUCTS[1],
-    products.find((p) => p.id === 'coldeasy-autobox-2') || products[2] || PRODUCTS[2],
+    pickProduct(products, 'coldeasy-box'),
+    pickProduct(products, 'coldeasy-autobox-3'),
+    pickProduct(products, 'coldeasy-autobox-2'),
   ];
 
   const handleNotifySuccess = (phone: string) => {
@@ -100,7 +100,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
       {/* 2. HOW COLDEASY WORKS: The Interactive Product Animation */}
       <HowItWorksSection />
 
-      {/* 3. BEST SELLERS (3 PRODUCTS ONLY): Minimal layout */}
+      {/* 3. BEST SELLERS: Minimal layout */}
       <section id="bestsellers" className="home-fade home-fade-works relative w-full bg-cream pb-16 pt-10 md:pb-24 md:pt-14">
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="mb-8 flex items-center justify-between">

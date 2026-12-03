@@ -19,10 +19,12 @@ export const CatalogueProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
-    loadCatalogue().then((products) => {
-      if (cancelled || !products) return;
-      setState({ products, source: 'supabase' });
-    });
+    loadCatalogue()
+      .then((products) => {
+        if (cancelled || !products) return;
+        setState({ products, source: 'supabase' });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -33,4 +35,12 @@ export const CatalogueProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
 export function useCatalogue(): CatalogueState {
   return useContext(CatalogueContext);
+}
+
+export function pickProduct(products: Product[], id: string): Product {
+  return (
+    products.find((product) => product.id === id || product.slug === id) ??
+    products[0] ??
+    PRODUCTS[0]
+  );
 }
