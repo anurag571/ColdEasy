@@ -31,6 +31,10 @@ Open http://localhost:3000/
 | ---------------- | ------------- | ----------------------------------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY` | No            | Reserved for a future server. The site does not call Gemini. Leave it empty. Do not prefix it with `VITE_`. |
 | `APP_URL`        | No            | Public site origin, unused by the app today.                                                                |
+| `VITE_SUPABASE_URL` | Yes | Supabase project URL. Optional: without it the site runs on mock data. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable key. Never the secret key; the build fails if a `VITE_` variable holds one. |
+
+Database setup, migrations and RLS tests: [docs/supabase-setup.md](docs/supabase-setup.md).
 
 Only names that start with `VITE_` are embedded in the browser bundle. Do not put secrets in a `VITE_` variable.
 

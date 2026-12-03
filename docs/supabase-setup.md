@@ -1,0 +1,123 @@
+# Supabase backend
+
+The database for products, enquiries and orders. Schema follows build docs 05 (schema), 06 (API) and 07 (security). Zoho Books stays the financial record (doc 12 §13).
+
+## What is in this slice
+
+| Migration | Tables | Notes |
+|---|---|---|
+| `…080000_foundation.sql` | `admin_users`, `audit_log`, `app.settings` | Roles: owner, operations, marketing, support, reviewer, developer. Every admin permission needs MFA (`aal2`). Audit log is append-only. |
+| `…080100_catalogue.sql` | `products`, `product_variants`, `product_specs`, `product_highlights`, `faqs` | Public reads published rows only. Prices in paise. |
+| `…080200_leads.sql` | `contacts`, `consents`, `leads` | No public access. Forms will post to an Edge Function (next slice). |
+| `…080300_orders.sql` | `orders`, `order_items` | No public access. Status moves are checked; only the payment webhook can set `paid` or `refunded`. |
+
+`supabase/seed/10_catalogue.sql` loads the 6 products and 8 variants from `src/data/mock.ts` (official 3 Dec spec sheets). It runs once and skips itself if products already exist, so it can never overwrite prices edited later. Regenerate it with `npm run db:seed:generate` while mock.ts is still the source.
+
+`supabase/tests/database/rls.test.sql` has 38 tests that act as anon, a stranger, each admin role, owner without MFA, and the developer in production vs staging.
+
+### Rules the database enforces (not just the UI)
+
+| Rule | Where |
+|---|---|
+| Public sees only published products, their variants, specs, highlights, FAQs | RLS |
+| Public can never read contacts, leads, orders, audit log | RLS + no grants |
+| Admin rights need an active `admin_users` row **and** an MFA session | `app.current_admin_role()` |
+| Developer role = owner on staging; nothing in production unless the owner sets `access_expires_at` (break-glass) | `app.current_admin_role()` |
+| Only the owner publishes or unpublishes a product | trigger |
+| Operations can move a price by 10% at most; MRP, GST, HSN, SKU are owner-only | trigger |
+| Marketing edits copy, specs, FAQs; cannot touch price, stock, orders, contacts | RLS |
+| Support reads orders and only the leads assigned to them | RLS |
+| Order amounts, address-linked ids, payment and invoice ids cannot be edited through the API | trigger |
+| Nobody, including the owner, can mark an order paid through the API | trigger |
+| The last active owner cannot be removed | trigger |
+| Audit log never stores phone numbers, names, addresses or lead messages | trigger column lists |
+| A `VITE_` variable holding a secret key fails the build | `vite.config.ts` |
+
+## Local development
+
+Needs Docker running.
+
+```bash
+npm install
+npm run db:start          # starts Postgres, Auth, Studio; applies migrations + seed
+npm run db:test           # RLS tests
+npm run db:types          # regenerate src/lib/database.types.ts after a schema change
+npm run db:reset          # wipe and rebuild local DB from migrations + seed
+```
+
+Copy `API_URL` and `PUBLISHABLE_KEY` from the `db:start` output into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Studio is at http://127.0.0.1:54323.
+
+Schema changes: `npx supabase migration new <name>`, write SQL, `npm run db:reset`, `npm run db:test`, `npm run db:types`. Never edit a migration that has been pushed to staging or production; add a new one.
+
+## Hosted projects
+
+Two projects in ColdEasy's Supabase organisation, both in **Mumbai (ap-south-1)**. Region cannot be changed later.
+
+| Project | Plan | Used by |
+|---|---|---|
+| `coldeasy-staging` | Free (pauses after 7 days idle; no backups) | cold-easy.vercel.app, previews |
+| `coldeasy-prod` | Pro, before the first real order (backups, no pausing, MFA) | coldeasy.in |
+
+### Dashboard settings (both projects)
+
+1. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Admins are invited, there are no customer accounts.
+2. **Authentication → Multi-Factor**: enable **TOTP (authenticator app)**. Without it no admin can reach `aal2`, so no admin permission works.
+3. **Authentication → URL Configuration**: Site URL and Redirect URLs.
+   - staging: `https://cold-easy.vercel.app`, plus `http://localhost:3000/**`
+   - prod: `https://coldeasy.in` (and `https://www.coldeasy.in`) only. No localhost in prod.
+4. **Authentication → Passwords**: minimum 12 characters, lower + upper + digits.
+5. **Project Settings → Data API**: exposed schemas = `public` only (default). Do not expose `app`.
+6. **Project Settings → API Keys**: use the **Publishable** key in the site. The **Secret** key is for Edge Functions only and never leaves Supabase.
+
+### Push the schema (run on your machine, not in chat)
+
+```bash
+npx supabase login                               # opens the browser, no password typed here
+npx supabase link --project-ref <staging-ref>    # asks for the DB password in the terminal
+npx supabase db push --dry-run                   # shows the 4 migrations it will apply
+npx supabase db push --include-seed              # applies migrations + catalogue seed
+```
+
+The project ref is the `xxxx` in `https://xxxx.supabase.co`. Then mark staging as staging (SQL editor):
+
+```sql
+update app.settings set environment = 'staging';
+```
+
+Production keeps the default `'production'`. Do the same push to `coldeasy-prod` only when we are ready to launch; prod must not get migrations that staging has not run first.
+
+### Site env vars
+
+Vercel (staging) → Project → Settings → Environment Variables, for Production and Preview:
+
+| Name | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | `https://<staging-ref>.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | the `sb_publishable_…` key |
+
+Redeploy afterwards: Vite bakes these in at build time. Cloudflare Pages takes the same two names later.
+
+### First owner
+
+1. Authentication → Users → **Invite user** with the owner's email.
+2. SQL editor:
+
+```sql
+insert into public.admin_users (id, full_name, role)
+select id, 'Owner Name', 'owner' from auth.users where email = 'owner@coldeasy.in';
+```
+
+3. The owner signs in and enrols an authenticator app. Until then their account has no admin rights (by design).
+
+Delivery-team accounts use role `developer`. On production they have no rights unless the owner sets `access_expires_at` to a time in the next few hours.
+
+## Not in this slice
+
+| Next | Why it matters |
+|---|---|
+| Edge Functions `signup`, `enquiry` (Turnstile, Zod, rate limit, service role) and wiring the forms | Today forms only write to localStorage. Leads are lost. |
+| `payments`, `webhook_events`, `serviceable_pincodes`, checkout + Razorpay webhook functions | Taking money |
+| `product_media` + storage buckets with provenance; `product_ratings` with evidence | Images still come from `/public`; ratings are unsourced so they are not seeded |
+| Pages reading the catalogue from Supabase instead of mock.ts | Until then the DB and mock.ts can drift; edit both or neither |
+| `zoho_item_map`, `accounting_sync` | Invoices in Zoho Books |
+| Claims register in the DB; highlights linked to approved claims | "3.5x", "12 °C", "90%" are not substantiated yet |
