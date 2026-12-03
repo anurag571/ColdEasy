@@ -40,9 +40,8 @@ function build(): SupabaseClient<Database> | null {
   }
   return createClient<Database>(url, key, {
     auth: {
-      // PKCE puts the auth code in the query string. Invite links from older
-      // Supabase emails still arrive as #access_token fragments. main.tsx
-      // reads both and clears them before the hash router mounts.
+      // src/lib/authRedirect.ts reads invite and reset links before the hash
+      // router runs, for both implicit (#access_token) and PKCE (?code) links.
       flowType: 'pkce',
       detectSessionInUrl: false,
       persistSession: true,

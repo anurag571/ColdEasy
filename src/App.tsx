@@ -28,14 +28,11 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AdminAccountPage } from './pages/AdminAccountPage';
 
 import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider } from './data/useCatalogue';
-import { AdminAuthProvider } from './context/AdminAuth';
-import { AdminLoginPage } from './pages/admin/AdminLoginPage';
-import { AdminMfaPage } from './pages/admin/AdminMfaPage';
-import { AdminHomePage } from './pages/admin/AdminHomePage';
-import { consumeAuthCallback } from './lib/authCallback';
+import { captureAuthRedirect } from './lib/authRedirect';
 
 function AppContent() {
   const [currentRoute, setCurrentRoute] = useState(window.location.hash || '#/');
@@ -56,11 +53,10 @@ function AppContent() {
         authParams?.has('error_code') ||
         authParams?.has('error_description')
       ) {
-        void consumeAuthCallback().then(() => {
-          const next = window.location.hash || '#/';
-          routeRef.current = next;
-          setCurrentRoute(next);
-        });
+        captureAuthRedirect();
+        const next = window.location.hash || '#/';
+        routeRef.current = next;
+        setCurrentRoute(next);
         return;
       }
       const previous = routeRef.current;
@@ -204,9 +200,10 @@ function AppContent() {
       return <PolicyPage type="shipping" />;
     }
 
-    if (path === '#/admin/login') return <AdminLoginPage />;
-    if (path === '#/admin/mfa') return <AdminMfaPage />;
-    if (path === '#/admin') return <AdminHomePage />;
+    // Staff sign-in, password and MFA. Invite links land here.
+    if (path === '#/admin') {
+      return <AdminAccountPage />;
+    }
 
     // 15. 404 Page (Prompt 3.6)
     return <NotFoundPage />;
@@ -266,9 +263,7 @@ export default function App() {
       <LanguageProvider>
         <CartProvider>
           <CatalogueProvider>
-            <AdminAuthProvider>
-              <AppContent />
-            </AdminAuthProvider>
+            <AppContent />
           </CatalogueProvider>
         </CartProvider>
       </LanguageProvider>
