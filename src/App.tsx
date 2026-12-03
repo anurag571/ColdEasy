@@ -29,6 +29,7 @@ import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminAccountPage } from './pages/AdminAccountPage';
+import { AdminLeadsPage } from './pages/AdminLeadsPage';
 
 import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider } from './data/useCatalogue';
@@ -204,6 +205,9 @@ function AppContent() {
     // Staff sign-in, password and MFA. Invite links land here.
     if (path === '#/admin') {
       return <AdminAccountPage />;
+    }
+    if (path === '#/admin/leads') {
+      return <AdminLeadsPage />;
     }
 
     // 15. 404 Page (Prompt 3.6)

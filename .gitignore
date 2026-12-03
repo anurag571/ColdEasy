@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+!supabase/functions/.env.local.example
+supabase/functions/.env.local

@@ -147,6 +147,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
         <NotifyModal
           isOpen={!!selectedNotifyProduct}
           productName={selectedNotifyProduct.name}
+          productSlug={selectedNotifyProduct.slug}
           onClose={() => setSelectedNotifyProduct(null)}
           onSuccess={handleNotifySuccess}
         />

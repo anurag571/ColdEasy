@@ -3,8 +3,12 @@ import { INDIAN_STATES_AND_UTS, FORM_BENEFITS } from '../data/mock';
 import { useCatalogue } from '../data/useCatalogue';
 import { SectionHeading } from '../components/SectionHeading';
 import { track } from '../lib/track';
-import { CheckCircle2, ArrowRight, ArrowLeft, MessageCircle, Sparkles } from 'lucide-react';
+import { CheckCircle2, ArrowRight, ArrowLeft, MessageCircle, Sparkles, Loader2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { submitLead, type LeadReason } from '../lib/submitLead';
+import { FormHoneypot } from '../components/FormHoneypot';
+import { LeadFormError } from '../components/LeadFormError';
+import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
 
 export type LeadFormType = 'distributor' | 'partner' | 'affiliate' | 'bulk';
 
@@ -19,6 +23,13 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
   const [currentStep, setCurrentStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [refNo, setRefNo] = useState('');
+  const [reason, setReason] = useState<LeadReason | null>(null);
+  const [token, setToken] = useState('');
+  const [website, setWebsite] = useState('');
+  const mountedAt = useRef(Date.now());
+  const turnstileRef = useRef<TurnstileHandle>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const cardRef = useRef<HTMLDivElement>(null);
   const skipFocus = useRef(true);
@@ -59,7 +70,8 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
       teamSize: '1–5 people',
       monthlyUnits: '10–25 units',
       investmentComfort: '₹1 Lakh – ₹3 Lakhs',
-      consentContact: true,
+      consentContact: false,
+      consentMarketing: false,
 
       // Partner specific
       orgType: 'FPO / Farmer Producer Organisation',
@@ -122,7 +134,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
     const cleanMobile = formData.mobile.replace(/\D/g, '');
 
     if (currentStep === 0) {
-      if (formType === 'partner') {
+      if (formType === 'partner' || formType === 'bulk') {
         if (!formData.businessName.trim()) errs.businessName = 'Enter organisation name';
         if (!formData.name.trim()) errs.name = 'Enter contact person name';
       } else {
@@ -138,9 +150,8 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
       if (!/^\d{6}$/.test(formData.pincode.trim())) errs.pincode = 'PIN code must be 6 digits';
     }
 
-    if (formType === 'distributor' && currentStep === 3) {
-      if (!formData.consentContact)
-        errs.consent = 'Please agree to be contacted via WhatsApp/phone';
+    if (currentStep === totalSteps - 1 && !formData.consentContact) {
+      errs.consent = 'Please agree to be contacted via WhatsApp/phone';
     }
 
     setErrors(errs);
@@ -160,32 +171,86 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
     setCurrentStep((prev) => Math.max(0, prev - 1));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    try {
+      localStorage.removeItem('ce_leads');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateStep()) return;
-
-    // Log to console and save in localStorage under "ce_leads"
-    const payload = {
-      formType,
-      data: formData,
-      submittedAt: new Date().toISOString(),
-    };
-
-    console.log('[ColdEasy Lead Submission]:', payload);
-    track('generate_lead', {
-      form_type: formType,
-      state: formData.state,
-    });
-
-    try {
-      const existing = localStorage.getItem('ce_leads');
-      const list = existing ? JSON.parse(existing) : [];
-      list.push(payload);
-      localStorage.setItem('ce_leads', JSON.stringify(list));
-    } catch {
-      // storage unavailable
+    setReason(null);
+    setIsSending(true);
+    const quantityMatch = formData.bulkQuantity.match(/\d+/);
+    const quantity = quantityMatch ? Number(quantityMatch[0]) : undefined;
+    const persona =
+      formType === 'partner' && formData.orgType.startsWith('FPO') ? 'fpo' : formType === 'affiliate' ? 'other' : 'business';
+    const message = formData.description.trim() || formData.whyColdEasy.trim() || undefined;
+    const answersByType: Record<string, string | number | boolean | string[] | undefined> =
+      formType === 'distributor'
+        ? {
+            business_type: formData.businessType,
+            years_in_business: formData.yearsInBusiness,
+            storage_space: formData.storageSpace,
+            team_size: formData.teamSize,
+            monthly_units: formData.monthlyUnits,
+            investment_comfort: formData.investmentComfort,
+            markets_covered: formData.marketsCovered,
+          }
+        : formType === 'partner'
+          ? {
+              org_type: formData.orgType,
+              region_of_work: formData.regionOfWork,
+              partnership_interest: formData.partnershipInterest,
+            }
+          : formType === 'affiliate'
+            ? {
+                platform: formData.platform,
+                audience_size: formData.audienceSize,
+                profile_link: formData.profileLink,
+              }
+            : {
+                crops_stored: formData.cropsStored,
+                preferred_contact_time: formData.preferredContactTime,
+                selected_products: formData.selectedProducts,
+              };
+    const answers: Record<string, string | number | boolean | string[]> = {};
+    for (const [key, value] of Object.entries(answersByType)) {
+      if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) continue;
+      answers[key] = value;
     }
-
+    const result = await submitLead('enquiry', {
+      type: formType,
+      name: formData.name.trim(),
+      mobile: formData.mobile,
+      email: formData.email.trim() || undefined,
+      persona,
+      organisation: formData.businessName.trim() || undefined,
+      state: formData.state,
+      district: formData.district.trim() || undefined,
+      pincode: formData.pincode.trim() || undefined,
+      product_slug: formType === 'bulk' ? formData.selectedProducts[0] : undefined,
+      quantity: formType === 'bulk' && quantity ? quantity : undefined,
+      message,
+      answers,
+      consent_followup: true,
+      consent_marketing: formData.consentMarketing,
+      website,
+      turnstile_token: token,
+      mountedAt: mountedAt.current,
+    });
+    setIsSending(false);
+    if (result.ok === false) {
+      setReason(result.reason);
+      if (result.fields) setErrors(result.fields);
+      turnstileRef.current?.reset();
+      return;
+    }
+    track('generate_lead', { form_type: formType, state: formData.state });
+    setRefNo(result.ref);
     setIsSuccess(true);
   };
 
@@ -565,23 +630,6 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                           <span className="font-bold text-ink">{formData.monthlyUnits}</span>
                         </div>
                       </div>
-
-                      <label className="flex items-start gap-3 p-3 rounded-2xl border border-ink/10 bg-white cursor-pointer min-h-[44px]">
-                        <input
-                          type="checkbox"
-                          checked={formData.consentContact}
-                          onChange={(e) =>
-                            setFormData({ ...formData, consentContact: e.target.checked })
-                          }
-                          className="w-5 h-5 accent-leaf rounded mt-0.5"
-                        />
-                        <span className="text-xs text-ink font-medium leading-relaxed">
-                          I consent to being contacted by ColdEasy&apos;s partnership desk on
-                          WhatsApp and phone regarding dealership terms and catalog wholesale
-                          pricing.
-                        </span>
-                      </label>
-                      {errors.consent && <p className="text-xs text-chilli">{errors.consent}</p>}
                     </div>
                   )}
                 </>
@@ -665,6 +713,23 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                         {errors.mobile && (
                           <p className="text-xs text-chilli mt-1">{errors.mobile}</p>
                         )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-heading font-bold uppercase text-ink mb-1.5">
+                          State
+                        </label>
+                        <select
+                          value={formData.state}
+                          onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                          className="w-full min-h-[44px] px-4 py-2.5 rounded-full border border-ink-40/60 text-xs sm:text-sm font-medium focus:border-leaf focus:outline-hidden bg-white"
+                        >
+                          {INDIAN_STATES_AND_UTS.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   )}
@@ -881,6 +946,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                           placeholder="FPO / Agri Business Name"
                           className="w-full min-h-[44px] px-4 py-2.5 rounded-full border border-ink-40/60 text-xs sm:text-sm font-medium focus:border-leaf focus:outline-hidden"
                         />
+                        {errors.businessName && <p className="text-xs text-chilli mt-1">{errors.businessName}</p>}
                       </div>
 
                       <div>
@@ -1044,6 +1110,36 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                 </>
               )}
 
+              {currentStep === totalSteps - 1 && (
+                <div className="space-y-3 pt-2">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.consentContact}
+                      onChange={(e) => setFormData({ ...formData, consentContact: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 accent-leaf"
+                    />
+                    <span className="text-xs text-ink">
+                      {t('consent.followup')}{' '}
+                      <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.consentMarketing}
+                      onChange={(e) => setFormData({ ...formData, consentMarketing: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 accent-leaf"
+                    />
+                    <span className="text-xs text-ink">{t('consent.marketing')}</span>
+                  </label>
+                  {errors.consent && <p className="text-xs text-chilli">{errors.consent}</p>}
+                  <FormHoneypot value={website} onChange={setWebsite} />
+                  <TurnstileWidget ref={turnstileRef} onToken={setToken} />
+                  {reason && <LeadFormError reason={reason} />}
+                </div>
+              )}
+
               {/* Navigation Controls */}
               <div className="pt-6 border-t border-ink/10 flex items-center justify-between gap-3">
                 {currentStep > 0 ? (
@@ -1071,8 +1167,10 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                 ) : (
                   <button
                     type="submit"
-                    className="min-h-[44px] py-3 px-8 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all cursor-pointer shadow-sm ml-auto"
+                    disabled={isSending || (turnstileRequired && !token)}
+                    className="min-h-[44px] py-3 px-8 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all cursor-pointer shadow-sm ml-auto disabled:opacity-70 inline-flex items-center gap-2"
                   >
+                    {isSending && <Loader2 className="h-4 w-4 animate-spin" />}
                     Submit Application
                   </button>
                 )}
@@ -1088,7 +1186,8 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                 Application Received
               </h4>
               <p className="text-sm text-ink-60 font-body max-w-md mx-auto leading-relaxed">
-                Thanks. Our team will contact you on WhatsApp within 1–2 working days.
+                Thanks. Our team will contact you on WhatsApp within 1–2 working days.{' '}
+                {t('form.success.ref', { ref: refNo })}
               </p>
               <div className="pt-4">
                 <a

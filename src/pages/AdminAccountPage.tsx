@@ -382,7 +382,9 @@ export const AdminAccountPage: React.FC = () => {
                 </dd>
               </div>
             </dl>
-            <p className="text-xs text-ink-60">The admin dashboard is coming in a later release.</p>
+            <a href="#/admin/leads" className={`${primary} flex items-center justify-center`}>
+              Leads
+            </a>
             <button
               className={`${primary} flex items-center justify-center gap-2`}
               disabled={busy}

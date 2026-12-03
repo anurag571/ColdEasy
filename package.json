@@ -18,7 +18,9 @@
     "db:test": "supabase test db",
     "db:lint": "supabase db lint --level warning",
     "db:types": "supabase gen types --lang typescript --local > src/lib/database.types.ts && prettier --write src/lib/database.types.ts",
-    "db:seed:generate": "tsx scripts/gen-catalogue-seed.ts"
+    "db:seed:generate": "tsx scripts/gen-catalogue-seed.ts",
+    "fn:serve": "supabase functions serve --env-file supabase/functions/.env.local",
+    "fn:test": "deno test supabase/functions"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.2.8",

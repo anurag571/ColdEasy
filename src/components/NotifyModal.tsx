@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
-import { X, Bell } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Bell, Loader2, X } from 'lucide-react';
 import { BrandPattern } from './BrandPattern';
+import { track } from '../lib/track';
+import { submitLead, type LeadReason } from '../lib/submitLead';
+import { FormHoneypot } from './FormHoneypot';
+import { LeadFormError } from './LeadFormError';
+import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from './TurnstileWidget';
+import { useLanguage } from '../context/LanguageContext';
 
 interface NotifyModalProps {
   isOpen: boolean;
   productName: string;
+  productSlug: string;
   onClose: () => void;
   onSuccess: (phone: string) => void;
 }
@@ -12,12 +19,20 @@ interface NotifyModalProps {
 export const NotifyModal: React.FC<NotifyModalProps> = ({
   isOpen,
   productName,
+  productSlug,
   onClose,
   onSuccess,
 }) => {
+  const { t } = useLanguage();
   const [phone, setPhone] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [website, setWebsite] = useState('');
+  const [token, setToken] = useState('');
   const [error, setError] = useState('');
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [reason, setReason] = useState<LeadReason | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const mountedAt = useRef(Date.now());
+  const turnstileRef = useRef<TurnstileHandle>(null);
 
   if (!isOpen) return null;
 
@@ -25,7 +40,7 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
     return /^[6-9]\d{9}$/.test(num.trim());
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, '');
 
@@ -33,16 +48,35 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
       setError('Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.');
       return;
     }
+    if (!consent) {
+      setError(t('consent.notify'));
+      return;
+    }
 
     setError('');
-    setIsSubmitted(true);
-
-    setTimeout(() => {
-      onSuccess(cleanPhone);
-      onClose();
-      setIsSubmitted(false);
-      setPhone('');
-    }, 600);
+    setReason(null);
+    setIsSubmitting(true);
+    const result = await submitLead('enquiry', {
+      type: 'notify_me',
+      mobile: cleanPhone,
+      product_slug: productSlug,
+      consent_followup: true,
+      website,
+      turnstile_token: token,
+      mountedAt: mountedAt.current,
+    });
+    setIsSubmitting(false);
+    if (result.ok === false) {
+      setReason(result.reason);
+      if (result.fields) setError(Object.values(result.fields).join(' '));
+      turnstileRef.current?.reset();
+      return;
+    }
+    track('notify_me', { product_slug: productSlug });
+    onSuccess(cleanPhone);
+    onClose();
+    setPhone('');
+    setConsent(false);
   };
 
   return (
@@ -114,12 +148,29 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
               {error && <p className="mt-1.5 text-xs text-chilli font-medium">{error}</p>}
             </div>
 
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(event) => setConsent(event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-leaf"
+              />
+              <span className="text-[11px] text-ink-60">
+                {t('consent.notify')}{' '}
+                <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
+              </span>
+            </label>
+            <FormHoneypot value={website} onChange={setWebsite} />
+            <TurnstileWidget ref={turnstileRef} onToken={setToken} />
+            {reason && <LeadFormError reason={reason} />}
+
             <button
               type="submit"
-              disabled={isSubmitted}
+              disabled={isSubmitting || (turnstileRequired && !token)}
               className="w-full py-3.5 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
             >
-              {isSubmitted ? 'Saving...' : 'Notify Me'}
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {isSubmitting ? 'Saving...' : 'Notify Me'}
             </button>
           </form>
         </div>
