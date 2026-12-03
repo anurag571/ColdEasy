@@ -499,5 +499,12 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // Public forms. The site sends the publishable key, which is not a JWT.
+  // Turnstile, rate limits, origin checks and Zod are the gate.
+  "functions": {
+    "signup": { "verify_jwt": false },
+    "enquiry": { "verify_jwt": false }
   }
 }
