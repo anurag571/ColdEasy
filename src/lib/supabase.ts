@@ -40,9 +40,11 @@ function build(): SupabaseClient<Database> | null {
   }
   return createClient<Database>(url, key, {
     auth: {
-      // PKCE puts the auth code in the query string. The default implicit flow
-      // puts tokens in the URL hash, which collides with the #/ router.
+      // PKCE puts the auth code in the query string. Invite links from older
+      // Supabase emails still arrive as #access_token fragments. main.tsx
+      // reads both and clears them before the hash router mounts.
       flowType: 'pkce',
+      detectSessionInUrl: false,
       persistSession: true,
       autoRefreshToken: true,
     },

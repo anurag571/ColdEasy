@@ -30,6 +30,12 @@ import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 import { CheckCircle2 } from 'lucide-react';
+import { CatalogueProvider } from './data/useCatalogue';
+import { AdminAuthProvider } from './context/AdminAuth';
+import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { AdminMfaPage } from './pages/admin/AdminMfaPage';
+import { AdminHomePage } from './pages/admin/AdminHomePage';
+import { consumeAuthCallback } from './lib/authCallback';
 
 function AppContent() {
   const [currentRoute, setCurrentRoute] = useState(window.location.hash || '#/');
@@ -42,6 +48,21 @@ function AppContent() {
 
     const handleHashChange = () => {
       const hash = window.location.hash || '#/';
+      const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+      const authParams = raw.startsWith('/') ? null : new URLSearchParams(raw);
+      if (
+        authParams?.has('access_token') ||
+        authParams?.has('error') ||
+        authParams?.has('error_code') ||
+        authParams?.has('error_description')
+      ) {
+        void consumeAuthCallback().then(() => {
+          const next = window.location.hash || '#/';
+          routeRef.current = next;
+          setCurrentRoute(next);
+        });
+        return;
+      }
       const previous = routeRef.current;
       routeRef.current = hash;
       setCurrentRoute(hash);
@@ -63,6 +84,7 @@ function AppContent() {
 
   const isCheckoutView =
     currentRoute.startsWith('#/checkout') || currentRoute.startsWith('#checkout');
+  const isAdminView = currentRoute.startsWith('#/admin') || currentRoute.startsWith('#admin');
 
   const renderCurrentView = () => {
     // Normalise route and parse query string if any
@@ -182,6 +204,10 @@ function AppContent() {
       return <PolicyPage type="shipping" />;
     }
 
+    if (path === '#/admin/login') return <AdminLoginPage />;
+    if (path === '#/admin/mfa') return <AdminMfaPage />;
+    if (path === '#/admin') return <AdminHomePage />;
+
     // 15. 404 Page (Prompt 3.6)
     return <NotFoundPage />;
   };
@@ -201,7 +227,7 @@ function AppContent() {
       )}
 
       {/* Global Header System (hidden on checkout page to avoid distraction as specified in Prompt 3.1) */}
-      {!isCheckoutView && (
+      {!isCheckoutView && !isAdminView && (
         <>
           <TopBar onShowToast={showToast} />
           <Header currentRoute={currentRoute} />
@@ -212,7 +238,7 @@ function AppContent() {
       <main className="flex-1">{renderCurrentView()}</main>
 
       {/* Global Footer (hidden on checkout page which has its own legal footer) */}
-      {!isCheckoutView && (
+      {!isCheckoutView && !isAdminView && (
         <>
           <WaveDivider variant="layered" className="text-[#18140E]" />
           <Footer />
@@ -220,7 +246,7 @@ function AppContent() {
       )}
 
       {/* Slide-in Cart Drawer */}
-      <CartDrawer />
+      {!isAdminView && <CartDrawer />}
 
       {/* Tracking Debug Panel (activates when ?debug=1 is in URL) */}
       <TrackingDebugPanel />
@@ -239,7 +265,11 @@ export default function App() {
     <ThemeProvider>
       <LanguageProvider>
         <CartProvider>
-          <AppContent />
+          <CatalogueProvider>
+            <AdminAuthProvider>
+              <AppContent />
+            </AdminAuthProvider>
+          </CatalogueProvider>
         </CartProvider>
       </LanguageProvider>
     </ThemeProvider>
