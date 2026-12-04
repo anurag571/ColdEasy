@@ -147,11 +147,36 @@ supabase secrets set \
   SITE_URL='https://cold-easy.vercel.app' \
   RESEND_API_KEY='' \
   LEAD_NOTIFY_FROM='' \
-  LEAD_NOTIFY_SALES='' \
-  LEAD_NOTIFY_PARTNERS=''
+  LEAD_ALERTS_CRON_SECRET='replace-with-a-long-random-string' \
+  STAGING_ALERT_TO='' \
+  LEAD_ALERT_FALLBACK_TO='' \
+  ALERT_BURST_LIMIT='30'
 ```
 
-`APP_ENV=production` refuses to run without `TURNSTILE_SECRET`. Leave the Resend values empty until outbound mail is ready; a missing notify address never fails the form. Staff read the results at `#/admin/leads`.
+`APP_ENV=production` refuses to run without `TURNSTILE_SECRET`. Leave the Resend values empty until outbound mail is ready; a missed alert never fails the form. The outbox retries it. Staff read leads at `#/admin/leads`. The owner manages who is emailed at `#/admin/settings/alerts`.
+
+Deploy the alert sender with the same import map. `verify_jwt` stays off: only the cron secret can call it.
+
+```bash
+supabase functions deploy lead-alerts --no-verify-jwt --use-api --import-map supabase/functions/deno.json
+```
+
+## Lead alerts
+
+A trigger writes `public.lead_alerts` in the same transaction as the lead. The enquiry function tries to send immediately. `supabase/sql/schedule-lead-alerts.sql` is run by hand in the SQL editor (once per project, not as a migration) so a sweeper retries anything still unsent every 5 minutes and a digest goes out at 09:00 IST. Signup and “notify me” are counts in that digest, not their own emails.
+
+The email may include the ref, lead type, product name, quantity, state, when it arrived, and a link to `#/admin/leads?ref=…`. It never includes a name, mobile, email, pincode, district, organisation, message, answers, UTM, or IP. Contact details stay in the admin.
+
+Recipients are rows in `public.alert_recipients`, not function secrets. When `app.settings.environment` is not `production`, every message goes only to `STAGING_ALERT_TO` and the subject starts with `[STAGING]`, whatever the table says. `LEAD_ALERT_FALLBACK_TO` is used in production only when a route has no active recipient and the escalation route is empty too.
+
+To stop the jobs:
+
+```sql
+select cron.unschedule('lead-alerts-sweep');
+select cron.unschedule('lead-alerts-digest');
+```
+
+Before the Cloudflare nameserver cutover, recreate the Resend records. See `docs/dns-cutover.md`.
 
 ## Not in this slice
 

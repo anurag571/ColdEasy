@@ -505,6 +505,7 @@
   // Turnstile, rate limits, origin checks and Zod are the gate.
   "functions": {
     "signup": { "verify_jwt": false },
-    "enquiry": { "verify_jwt": false }
+    "enquiry": { "verify_jwt": false },
+    "lead-alerts": { "verify_jwt": false }
   }
 }
