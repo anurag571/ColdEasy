@@ -8,6 +8,7 @@ export function FormHoneypot({
   onChange: (value: string) => void;
 }) {
   const onChangeRef = useRef(onChange);
+  const typed = useRef(false);
   onChangeRef.current = onChange;
   useEffect(() => {
     // Browsers autofill name="website". Clear that so a real person is not discarded.
@@ -26,7 +27,12 @@ export function FormHoneypot({
         autoComplete="off"
         aria-hidden="true"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={() => {
+          typed.current = true;
+        }}
+        onChange={(event) => {
+          if (typed.current) onChange(event.target.value);
+        }}
       />
     </div>
   );
