@@ -29,6 +29,7 @@ import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminAccountPage } from './pages/AdminAccountPage';
+import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 
 import { CheckCircle2 } from 'lucide-react';
@@ -208,6 +209,9 @@ function AppContent() {
     }
     if (path === '#/admin/leads') {
       return <AdminLeadsPage />;
+    }
+    if (path === '#/admin/settings/alerts') {
+      return <AdminAlertSettingsPage />;
     }
 
     // 15. 404 Page (Prompt 3.6)

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z, type ZodError } from 'zod';
+import { alertLog, sendLeadAlertNow } from './alerts.ts';
 
 export type FnName = 'signup' | 'enquiry';
 
@@ -261,44 +262,6 @@ function fakeOk(origin: string | null, fn: FnName): Response {
   return json(200, { ref: 'L-00-00000' }, origin);
 }
 
-async function notify(fn: FnName, type: string, ref: string, input: EnquiryInput): Promise<void> {
-  const apiKey = Deno.env.get('RESEND_API_KEY');
-  const from = Deno.env.get('LEAD_NOTIFY_FROM');
-  if (!apiKey || !from || type === 'signup' || type === 'notify_me') return;
-  const partners =
-    type === 'partner' ||
-    type === 'distributor' ||
-    type === 'affiliate' ||
-    input.answers?.enquiry_type === 'media';
-  const to = Deno.env.get(partners ? 'LEAD_NOTIFY_PARTNERS' : 'LEAD_NOTIFY_SALES');
-  if (!to) return;
-  const site = Deno.env.get('SITE_URL') ?? '';
-  const message = (input.message ?? '').slice(0, 300);
-  const text = [
-    `Ref: ${ref}`,
-    `Type: ${type}`,
-    `Name: ${input.name ?? ''}`,
-    `Mobile: ${input.mobile}`,
-    `Place: ${[input.state, input.district].filter(Boolean).join(' / ')}`,
-    `Product: ${input.product_slug ?? ''}`,
-    message ? `Message: ${message}` : '',
-    site ? `Link: ${site}/#/admin/leads?ref=${ref}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from,
-      to: [to],
-      subject: `New ${type} lead ${ref}`,
-      text,
-    }),
-  });
-  log(fn, type, response.ok ? 'notify_ok' : 'notify_failed', response.status);
-}
-
 export async function handle(fn: FnName, req: Request): Promise<Response> {
   const requestOrigin = req.headers.get('origin');
   const origin = allowedOrigin(requestOrigin);
@@ -441,8 +404,8 @@ export async function handle(fn: FnName, req: Request): Promise<Response> {
     }
 
     if (enquiry && leadType !== 'notify_me') {
-      const task = notify(fn, leadType, row.lead_ref, enquiry).catch(() => {
-        log(fn, leadType, 'notify_failed', 0);
+      const task = sendLeadAlertNow(client, row.lead_ref).catch(() => {
+        alertLog('instant', row.lead_ref, leadType, 'error', 0);
       });
       const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } })
         .EdgeRuntime;

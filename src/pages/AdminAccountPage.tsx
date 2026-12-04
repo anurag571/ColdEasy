@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
+import { takeAdminReturn } from '../lib/adminReturn';
 
 /**
  * Staff account page (#/admin). Where invite and password-reset links land.
@@ -29,6 +30,12 @@ const linkBtn = 'text-xs text-ink-60 underline underline-offset-2 hover:text-ink
 
 export const AdminAccountPage: React.FC = () => {
   const [step, setStep] = useState<Step>({ kind: 'loading' });
+
+  useEffect(() => {
+    if (step.kind !== 'ready') return;
+    const next = takeAdminReturn();
+    if (next) window.location.hash = next;
+  }, [step]);
 
   useEffect(() => {
     const existing = document.querySelector('meta[name="robots"]');
@@ -385,6 +392,11 @@ export const AdminAccountPage: React.FC = () => {
             <a href="#/admin/leads" className={`${primary} flex items-center justify-center`}>
               Leads
             </a>
+            {step.role === 'owner' && (
+              <a href="#/admin/settings/alerts" className={`${primary} flex items-center justify-center`}>
+                Alert recipients
+              </a>
+            )}
             <button
               className={`${primary} flex items-center justify-center gap-2`}
               disabled={busy}
