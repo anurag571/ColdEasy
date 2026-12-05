@@ -63,6 +63,13 @@ export default defineConfig(({ mode }) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: process.env.LOCAL_FN_PROXY
+        ? {
+            '/auth': 'http://127.0.0.1:54321',
+            '/rest': 'http://127.0.0.1:54321',
+            '/functions': 'http://127.0.0.1:8787',
+          }
+        : undefined,
     },
   };
 });

@@ -57,6 +57,26 @@ Deno.test('enquiry rules', () => {
   });
   assertEquals(ok.success, true);
   if (ok.success) assertEquals(ok.data.mobile, '+919876543210');
+
+  const privacy = enquirySchema.safeParse({
+    ...notice,
+    type: 'privacy',
+    mobile: '9876543210',
+    name: 'Ada Lovelace',
+    message: 'Please send a copy of my data.',
+    answers: { request_type: 'access' },
+    consent_followup: true,
+  });
+  assertEquals(privacy.success, true);
+
+  const privacyMissing = enquirySchema.safeParse({
+    ...notice,
+    type: 'privacy',
+    mobile: '9876543210',
+    name: 'Ada Lovelace',
+    consent_followup: true,
+  });
+  assertEquals(privacyMissing.success, false);
 });
 
 Deno.test('signup requires marketing consent', () => {

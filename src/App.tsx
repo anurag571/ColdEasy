@@ -40,7 +40,7 @@ import { AdminProfilePage } from './pages/AdminProfilePage';
 import { AdminShopSettingsPage } from './pages/AdminShopSettingsPage';
 
 import { CheckCircle2 } from 'lucide-react';
-import { CatalogueProvider } from './data/useCatalogue';
+import { CatalogueProvider, storefrontRobots, useCatalogue } from './data/useCatalogue';
 import { CatalogueBadge } from './components/CatalogueBadge';
 import { captureAuthRedirect } from './lib/authRedirect';
 import { applyLegacyRedirect, installLinkInterceptor, useLocation } from './lib/router';
@@ -53,13 +53,21 @@ function AppContent() {
   const location = useLocation();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const matched = matchRoute(location.pathname);
+  const catalogue = useCatalogue();
   const adminHash = location.pathname === '/' ? location.hash.split('?')[0] : '';
   const isAdminView = adminHash === '#/admin' || adminHash === '#admin' || adminHash.startsWith('#/admin/') || adminHash.startsWith('#admin/');
   const isCheckoutView = location.pathname === '/checkout';
+  const productMissing =
+    matched.key === 'product' &&
+    storefrontRobots(catalogue.source, catalogue.products, matched.params.slug) === 'noindex';
   const meta = isAdminView
     ? matched.meta
-    : matched.key === 'notfound'
-      ? { ...matched.meta, noindex: true }
+    : matched.key === 'notfound' || productMissing
+      ? {
+          ...matched.meta,
+          noindex: true,
+          ...(productMissing ? { title: 'Page not found | ColdEasy' } : {}),
+        }
       : matched.meta;
   useDocumentMeta(meta);
 

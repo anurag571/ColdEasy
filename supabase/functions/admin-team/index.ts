@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { adminCorsHeaders, allowedOrigin, decodeJwtPayload } from '../_shared/http.ts';
 import { handleTeam, type StaffCaller, type TeamDeps } from './team.ts';
 
 function service() {
@@ -14,17 +15,45 @@ async function callerFrom(req: Request): Promise<StaffCaller | null> {
   const client = service();
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) return null;
-  const payload = JSON.parse(atob(token.split('.')[1] ?? '')) as { aal?: string };
-  const { data: row } = await client.from('admin_users').select('role, is_active').eq('id', data.user.id).maybeSingle();
-  if (!row) return null;
-  return { id: data.user.id, aal: payload.aal ?? 'aal1', role: row.role, active: row.is_active };
+  let claimsAal: string | undefined;
+  const auth = client.auth as {
+    getClaims?: (jwt: string) => Promise<{ data?: { claims?: { aal?: string } } | null }>;
+  };
+  if (typeof auth.getClaims === 'function') {
+    try {
+      const claims = await auth.getClaims(token);
+      claimsAal = claims.data?.claims?.aal;
+    } catch {
+      claimsAal = undefined;
+    }
+  }
+  const payload = claimsAal ? { aal: claimsAal } : decodeJwtPayload(token) as { aal?: string };
+  const { data: row } = await client
+    .from('admin_users')
+    .select('role, is_active, access_expires_at')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (!row?.is_active) return null;
+  if (row.access_expires_at && new Date(row.access_expires_at).getTime() <= Date.now()) return null;
+  return {
+    id: data.user.id,
+    aal: payload.aal ?? 'aal1',
+    role: row.role,
+    active: row.is_active,
+    accessExpiresAt: row.access_expires_at,
+  };
 }
 
-function productionDeps(req: Request): TeamDeps {
+export function productionDeps(req: Request): TeamDeps {
   const client = service();
   const redirectBase = Deno.env.get('SITE_URL') ?? '';
+  let actorId = '';
   return {
-    caller: () => callerFrom(req),
+    caller: async () => {
+      const caller = await callerFrom(req);
+      actorId = caller?.id ?? '';
+      return caller;
+    },
     environment: async () => {
       const { data } = await client.rpc('admin_environment');
       return data ?? 'production';
@@ -42,11 +71,16 @@ function productionDeps(req: Request): TeamDeps {
       if (error) throw new Error(error.message);
     },
     updateMember: async (id, patch) => {
-      const { error } = await client.from('admin_users').update(patch).eq('id', id);
+      const { error } = await client.rpc('admin_team_update', { p_actor: actorId, p_id: id, p_patch: patch });
       if (error) throw new Error(error.message);
     },
     audit: async (action, rowId, reason) => {
-      const { error } = await client.rpc('admin_record_team_audit', { p_action: action, p_row_id: rowId, p_reason: reason });
+      const { error } = await client.rpc('admin_record_team_audit', {
+        p_actor: actorId,
+        p_action: action,
+        p_row_id: rowId,
+        p_reason: reason,
+      });
       if (error) throw new Error(error.message);
     },
     admin: {
@@ -81,7 +115,10 @@ function productionDeps(req: Request): TeamDeps {
 }
 
 if (import.meta.main) {
-  Deno.serve((req) => handleTeam(req, productionDeps(req)).catch((error: Error) =>
-    new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { 'content-type': 'application/json' } })
-  ));
+  Deno.serve((req) => handleTeam(req, productionDeps(req)).catch((error: Error) => {
+    const origin = allowedOrigin(req.headers.get('Origin'));
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (origin) Object.assign(headers, adminCorsHeaders(origin));
+    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers });
+  }));
 }

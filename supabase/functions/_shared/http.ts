@@ -1,8 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+let originsOverride: string | undefined;
+
+/** Tests set the allow-list without Deno env permission. Production leaves this unset. */
+export function useAllowedOriginsForTests(value: string | undefined) {
+  originsOverride = value;
+}
+
 export function allowedOrigin(origin: string | null): string | null {
   if (!origin) return null;
-  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
+  const allowed = (originsOverride ?? Deno.env.get('ALLOWED_ORIGINS') ?? '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
@@ -16,6 +23,25 @@ export function corsHeaders(origin: string): HeadersInit {
     vary: 'Origin',
     'access-control-allow-methods': 'POST, OPTIONS',
   };
+}
+
+/** Staff functions send Authorization, so the preflight must allow that header. */
+export function adminCorsHeaders(origin: string): HeadersInit {
+  return {
+    ...corsHeaders(origin),
+    'access-control-allow-headers': 'content-type, apikey, x-client-info, authorization, x-rebuild-now',
+  };
+}
+
+/** JWT payloads are base64url. `atob` throws when the segment contains `-` or `_`. */
+export function decodeJwtPayload(token: string): Record<string, unknown> {
+  const segment = token.split('.')[1] ?? '';
+  const padded = segment.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(segment.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  return parsed as Record<string, unknown>;
 }
 
 export function json(status: number, body: unknown, origin: string | null): Response {

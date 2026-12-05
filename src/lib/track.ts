@@ -12,7 +12,7 @@ export interface TrackParams {
   value?: number;
   currency?: string;
   context?: string;
-  form_type?: 'contact' | 'bulk' | 'distributor' | 'partner' | 'affiliate';
+  form_type?: 'contact' | 'bulk' | 'distributor' | 'partner' | 'affiliate' | 'privacy';
   serviceable?: boolean;
   pincode?: string;
   faq_question?: string;

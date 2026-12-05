@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { adminCorsHeaders, allowedOrigin } from '../_shared/http.ts';
 import { handleRebuild, type RebuildDeps } from './rebuild.ts';
 
 function client() {
@@ -7,7 +8,7 @@ function client() {
   });
 }
 
-function productionDeps(req: Request): RebuildDeps {
+export function productionDeps(req: Request): RebuildDeps {
   const db = client();
   return {
     authorized: async () => {
@@ -39,4 +40,11 @@ function productionDeps(req: Request): RebuildDeps {
   };
 }
 
-if (import.meta.main) Deno.serve((req) => handleRebuild(req, productionDeps(req)));
+if (import.meta.main) {
+  Deno.serve((req) => handleRebuild(req, productionDeps(req)).catch((error: Error) => {
+    const origin = allowedOrigin(req.headers.get('Origin'));
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (origin) Object.assign(headers, adminCorsHeaders(origin));
+    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers });
+  }));
+}

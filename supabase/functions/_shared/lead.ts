@@ -16,6 +16,7 @@ const ENQUIRY_TYPES = [
   'affiliate',
   'contact',
   'notify_me',
+  'privacy',
 ] as const;
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 
@@ -119,6 +120,15 @@ export const enquirySchema = z
     }
     if (value.type === 'notify_me' && !value.product_slug) {
       ctx.addIssue({ code: 'custom', path: ['product_slug'], message: 'Required' });
+    }
+    if (value.type === 'privacy') {
+      const requestType = value.answers && typeof value.answers.request_type === 'string' ? value.answers.request_type : '';
+      if (!['access', 'correction', 'erasure', 'withdraw_consent', 'grievance', 'other'].includes(requestType)) {
+        ctx.addIssue({ code: 'custom', path: ['answers'], message: 'Required' });
+      }
+      if ((value.message ?? '').length > 1000) {
+        ctx.addIssue({ code: 'custom', path: ['message'], message: 'Too long' });
+      }
     }
   });
 

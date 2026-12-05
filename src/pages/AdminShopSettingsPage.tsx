@@ -140,8 +140,9 @@ export function AdminShopSettingsPage() {
                 setError(plainStaffError(insertError.message));
                 return;
               }
-              const { error: hookError } = await supabase.functions.invoke('site-rebuild', { headers: { 'x-rebuild-now': '1' } });
-              setSaved(hookError ? plainStaffError(hookError.message) : 'Search listing updates in about 10 minutes.');
+              const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', { headers: { 'x-rebuild-now': '1' } });
+              const hookMessage = data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
+              setSaved(hookError ? plainStaffError(hookError.message) : hookMessage || 'Search listing updates in about 10 minutes.');
             }}
           >
             Rebuild site now
