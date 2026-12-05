@@ -108,8 +108,8 @@ select pg_temp.reset_actor();
 -- Operations
 -- ---------------------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
-select lives_ok($$update product_variants set price_paise = 315000, stock_qty = 40 where sku = 'CE-BOX'$$,
-  'operations can move price by 5% and set stock');
+select lives_ok($$update product_variants set price_paise = 315000 where sku = 'CE-BOX'$$,
+  'operations can move price by 5%');
 select throws_ok($$update product_variants set price_paise = 200000 where sku = 'CE-BOX'$$,
   '42501', null, 'operations cannot move price by more than 10%');
 select throws_ok($$update product_variants set mrp_paise = 600000 where sku = 'CE-BOX'$$,

@@ -475,6 +475,42 @@ export type Database = {
           },
         ];
       };
+      order_events: {
+        Row: {
+          actor_id: string | null;
+          body: string | null;
+          created_at: string;
+          from_status: Database['public']['Enums']['order_status'] | null;
+          id: number;
+          kind: string;
+          order_id: string;
+          to_status: Database['public']['Enums']['order_status'] | null;
+          visible_to_customer: boolean;
+        };
+        Insert: {
+          actor_id?: string | null;
+          body?: string | null;
+          created_at?: string;
+          from_status?: Database['public']['Enums']['order_status'] | null;
+          id?: number;
+          kind: string;
+          order_id: string;
+          to_status?: Database['public']['Enums']['order_status'] | null;
+          visible_to_customer?: boolean;
+        };
+        Update: {
+          actor_id?: string | null;
+          body?: string | null;
+          created_at?: string;
+          from_status?: Database['public']['Enums']['order_status'] | null;
+          id?: number;
+          kind?: string;
+          order_id?: string;
+          to_status?: Database['public']['Enums']['order_status'] | null;
+          visible_to_customer?: boolean;
+        };
+        Relationships: [];
+      };
       orders: {
         Row: {
           accounting_status: string;
@@ -762,6 +798,153 @@ export type Database = {
           },
         ];
       };
+      payments: {
+        Row: {
+          amount_paise: number;
+          created_at: string;
+          error_code: string | null;
+          error_description: string | null;
+          id: string;
+          method: string | null;
+          order_id: string;
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          refunded_paise: number;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          amount_paise: number;
+          created_at?: string;
+          error_code?: string | null;
+          error_description?: string | null;
+          id?: string;
+          method?: string | null;
+          order_id: string;
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          refunded_paise?: number;
+          status: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount_paise?: number;
+          created_at?: string;
+          error_code?: string | null;
+          error_description?: string | null;
+          id?: string;
+          method?: string | null;
+          order_id?: string;
+          razorpay_order_id?: string;
+          razorpay_payment_id?: string;
+          refunded_paise?: number;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      webhook_events: {
+        Row: {
+          error: string | null;
+          event: string;
+          id: string;
+          outcome: string | null;
+          payload: Json;
+          processed_at: string | null;
+          received_at: string;
+        };
+        Insert: {
+          error?: string | null;
+          event: string;
+          id: string;
+          outcome?: string | null;
+          payload: Json;
+          processed_at?: string | null;
+          received_at?: string;
+        };
+        Update: {
+          error?: string | null;
+          event?: string;
+          id?: string;
+          outcome?: string | null;
+          payload?: Json;
+          processed_at?: string | null;
+          received_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_settings: {
+        Row: {
+          checkout_enabled: boolean;
+          free_shipping_above_paise: number;
+          id: number;
+          lead_response_hours: number;
+          low_stock_default: number;
+          max_qty_per_line: number;
+          pack_sla_hours: number;
+          payment_window_minutes: number;
+          shipping_flat_paise: number;
+          updated_at: string;
+        };
+        Insert: {
+          checkout_enabled?: boolean;
+          free_shipping_above_paise?: number;
+          id?: number;
+          lead_response_hours?: number;
+          low_stock_default?: number;
+          max_qty_per_line?: number;
+          pack_sla_hours?: number;
+          payment_window_minutes?: number;
+          shipping_flat_paise?: number;
+          updated_at?: string;
+        };
+        Update: {
+          checkout_enabled?: boolean;
+          free_shipping_above_paise?: number;
+          id?: number;
+          lead_response_hours?: number;
+          low_stock_default?: number;
+          max_qty_per_line?: number;
+          pack_sla_hours?: number;
+          payment_window_minutes?: number;
+          shipping_flat_paise?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      stock_movements: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          delta: number;
+          id: number;
+          note: string | null;
+          order_id: string | null;
+          reason: string;
+          variant_id: string;
+        };
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          delta: number;
+          id?: number;
+          note?: string | null;
+          order_id?: string | null;
+          reason: string;
+          variant_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          delta?: number;
+          id?: number;
+          note?: string | null;
+          order_id?: string | null;
+          reason?: string;
+          variant_id?: string;
+        };
+        Relationships: [];
+      };
       products: {
         Row: {
           best_for: string[];
@@ -810,6 +993,63 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      attach_razorpay_order: { Args: { p_order: string; p_razorpay_order_id: string }; Returns: undefined };
+      cancel_checkout_order: { Args: { p_order: string; p_reason: string }; Returns: undefined };
+      create_checkout_order: { Args: { p: Json }; Returns: Json };
+      expire_unpaid_orders: { Args: Record<PropertyKey, never>; Returns: number };
+      find_order_token: { Args: { p_mobile_e164: string; p_order_no: string }; Returns: string };
+      mark_order_paid: { Args: { p_payment: Json; p_razorpay_order_id: string }; Returns: Json };
+      mark_order_refunded: { Args: { p_razorpay_payment_id: string; p_refund: Json }; Returns: Json };
+      mark_order_verifying: { Args: { p_razorpay_order_id: string; p_token: string }; Returns: boolean };
+      mark_payment_failed: { Args: { p_payment: Json; p_razorpay_order_id: string }; Returns: Json };
+      order_public_view: { Args: { p_token: string }; Returns: Json };
+      orders_needing_recheck: {
+        Args: Record<PropertyKey, never>;
+        Returns: { order_id: string; razorpay_order_id: string; status: Database['public']['Enums']['order_status'] }[];
+      };
+      admin_adjust_stock: {
+        Args: { p_delta: number; p_note?: string; p_reason: string; p_sku: string };
+        Returns: boolean;
+      };
+      admin_inventory: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          last_actor: string | null;
+          last_at: string | null;
+          last_reason: string | null;
+          ledger_sum: number;
+          low_stock_at: number;
+          product_name: string;
+          sku: string;
+          status: Database['public']['Enums']['stock_status'];
+          stock_qty: number;
+          variant_label: string | null;
+        }[];
+      };
+      admin_set_low_stock: {
+        Args: { p_level: number; p_sku: string };
+        Returns: undefined;
+      };
+      admin_stock_history: {
+        Args: { p_limit?: number; p_offset?: number; p_sku: string };
+        Returns: {
+          actor_name: string | null;
+          created_at: string;
+          delta: number;
+          id: number;
+          note: string | null;
+          order_no: string | null;
+          reason: string;
+        }[];
+      };
+      admin_todo_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      admin_update_shop_settings: {
+        Args: { p: Json };
+        Returns: undefined;
+      };
       alert_environment: {
         Args: Record<PropertyKey, never>;
         Returns: string;

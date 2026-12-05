@@ -1,0 +1,157 @@
+-- Checkout pricing, payment state, and the new payment tables.
+begin;
+create extension if not exists pgtap with schema extensions;
+set search_path = public, extensions;
+
+select plan(19);
+
+insert into auth.users (id, email, aud, role) values
+  ('00000000-0000-0000-0000-0000000000c1', 'owner-pay@test.local', 'authenticated', 'authenticated');
+insert into admin_users (id, full_name, role) values
+  ('00000000-0000-0000-0000-0000000000c1', 'Pay Owner', 'owner');
+
+create function pg_temp.act_as(p_uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  execute 'set local role authenticated';
+end $$;
+create function pg_temp.act_as_anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  execute 'set local role anon';
+end $$;
+create function pg_temp.act_as_service() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+  execute 'set local role service_role';
+end $$;
+create function pg_temp.reset_actor() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
+
+select is(
+  public.create_checkout_order(jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1, 'shown_paise', 1)),
+    'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000001'),
+    'address', jsonb_build_object('line1', '1 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+  )) ->> 'error',
+  'checkout_closed',
+  'checkout stays closed until the launch switch is on'
+);
+
+update product_variants set gst_rate_bps = null, hsn_code = '8419' where sku = 'CE-BOX';
+update shop_settings set checkout_enabled = true where id = 1;
+select pg_temp.act_as_service();
+select is(
+  public.create_checkout_order(jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
+    'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000001'),
+    'address', jsonb_build_object('line1', '1 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+  )) ->> 'error',
+  'not_sellable',
+  'a variant with no GST rate cannot be sold'
+);
+
+select pg_temp.reset_actor();
+update product_variants set price_paise = 399000, gst_rate_bps = 1800, hsn_code = '8419' where sku = 'CE-BOX';
+select pg_temp.act_as_service();
+select app.adjust_stock((select id from product_variants where sku = 'CE-BOX'), 4, 'received', null, 'test stock');
+select is(
+  (public.create_checkout_order(jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1, 'shown_paise', 100)),
+    'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000001'),
+    'address', jsonb_build_object('line1', '1 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+  )) #>> '{prices,0,price_paise}')::int,
+  399000,
+  'a changed price comes back from the database'
+);
+
+select pg_temp.reset_actor();
+select pg_temp.act_as_service();
+select ok(
+  (public.create_checkout_order(jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 2)),
+    'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000001'),
+    'address', jsonb_build_object('line1', '1 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+  )) ->> 'total_paise')::int = 399000 * 2,
+  'the order total is the database price with free shipping above ₹5,000'
+);
+
+update orders set razorpay_order_id = 'order_test_1' where order_no = (
+  select order_no from orders order by created_at desc limit 1
+);
+select is(
+  (public.mark_order_paid('order_test_1', jsonb_build_object('id', 'pay_test_1', 'amount', 798000, 'method', 'upi')) ->> 'ok')::boolean,
+  true,
+  'a matching capture marks the order paid'
+);
+select public.mark_order_paid('order_test_1', jsonb_build_object('id', 'pay_test_1', 'amount', 798000, 'method', 'upi'));
+select is((select status from orders where razorpay_order_id = 'order_test_1'), 'paid', 'the second capture leaves the order paid');
+select is((select count(*)::int from payments where razorpay_payment_id = 'pay_test_1'), 1, 'the payment row is written once');
+select is(
+  (select count(*)::int from stock_movements where reason = 'sale' and note = 'CE-BOX'),
+  1,
+  'stock is decremented once'
+);
+
+select ok(
+  (public.create_checkout_order(jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
+    'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000002'),
+    'address', jsonb_build_object('line1', '2 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+  )) ? 'order_id',
+  'a second order can be created'
+);
+update orders set razorpay_order_id = 'order_mismatch' where status = 'pending_payment';
+select is(
+  public.mark_order_paid('order_mismatch', jsonb_build_object('id', 'pay_bad', 'amount', 1)) ->> 'error',
+  'amount_mismatch',
+  'a wrong amount does not mark the order paid'
+);
+select is((select status from orders where razorpay_order_id = 'order_mismatch'), 'pending_payment', 'the mismatched order stays unpaid');
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+select throws_ok(
+  $$update orders set status = 'paid' where razorpay_order_id = 'order_mismatch'$$,
+  '42501', null,
+  'staff cannot set paid'
+);
+select throws_ok(
+  $$update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch'$$,
+  '42501', 'Amounts, payment and invoice fields are set by the server only',
+  'staff cannot change amounts'
+);
+select pg_temp.reset_actor();
+select throws_ok(
+  $$update order_events set body = 'changed'$$,
+  'P0001', 'order_events is append-only',
+  'order events cannot be edited'
+);
+select throws_ok(
+  $$delete from stock_movements$$,
+  'P0001', 'stock_movements is append-only',
+  'the stock ledger cannot be deleted'
+);
+select throws_ok(
+  $$update product_variants set stock_qty = 0 where sku = 'CE-BOX'$$,
+  '42501', 'Stock changes go through the inventory screen',
+  'stock cannot change outside adjust_stock'
+);
+
+select ok(
+  not exists (
+    select 1 from product_variants v
+    where v.stock_qty <> coalesce((select sum(m.delta) from stock_movements m where m.variant_id = v.id), 0)
+  ),
+  'every variant ledger sums to its current stock'
+);
+
+select pg_temp.act_as_anon();
+select throws_ok('select * from payments', '42501', null, 'anon cannot read payments');
+select throws_ok('select * from webhook_events', '42501', null, 'anon cannot read webhook events');
+
+select * from finish();
+rollback;

@@ -1,6 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z, type ZodError } from 'zod';
 import { alertLog, sendLeadAlertNow } from './alerts.ts';
+import { allowedOrigin, clientIp, corsHeaders, json, limit, sha256, verifyTurnstile } from './http.ts';
+
+export { allowedOrigin, clientIp, corsHeaders, json, limit, sha256, verifyTurnstile };
 
 export type FnName = 'signup' | 'enquiry';
 
@@ -185,75 +188,14 @@ export function assertServiceConfig(): void {
   if (!Deno.env.get('SUPABASE_URL')) throw new Error('Missing SUPABASE_URL');
 }
 
-function adminClient(): SupabaseClient {
+export function serviceClient(): SupabaseClient {
   return createClient(Deno.env.get('SUPABASE_URL') ?? '', serviceKey(), {
     auth: { persistSession: false },
   });
 }
 
-function allowedOrigin(origin: string | null): string | null {
-  if (!origin) return null;
-  const allowed = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return allowed.includes(origin) ? origin : null;
-}
-
-function corsHeaders(origin: string): HeadersInit {
-  return {
-    'access-control-allow-origin': origin,
-    'access-control-allow-headers': 'content-type, apikey, x-client-info',
-    vary: 'Origin',
-    'access-control-allow-methods': 'POST, OPTIONS',
-  };
-}
-
-function json(status: number, body: unknown, origin: string | null): Response {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (origin) Object.assign(headers, corsHeaders(origin));
-  return new Response(JSON.stringify(body), { status, headers });
-}
-
 function log(fn: string, type: string, outcome: string, status: number): void {
   console.log(`${fn} ${type} ${outcome} ${status}`);
-}
-
-function clientIp(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return req.headers.get('cf-connecting-ip') || 'unknown';
-}
-
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
-  const secret = Deno.env.get('TURNSTILE_SECRET') ?? '';
-  const body = new URLSearchParams({ secret, response: token, remoteip: ip });
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body,
-  });
-  const result = (await response.json()) as { success?: boolean };
-  return result.success === true;
-}
-
-async function limit(
-  client: SupabaseClient,
-  bucket: string,
-  max: number,
-  windowSeconds: number,
-): Promise<boolean> {
-  const { data, error } = await client.rpc('rate_limit_hit', {
-    p_bucket: bucket,
-    p_max: max,
-    p_window_seconds: windowSeconds,
-  });
-  if (error) throw error;
-  return data === true;
 }
 
 function fakeOk(origin: string | null, fn: FnName): Response {
@@ -330,7 +272,7 @@ export async function handle(fn: FnName, req: Request): Promise<Response> {
 
   let client: SupabaseClient;
   try {
-    client = adminClient();
+    client = serviceClient();
   } catch (error) {
     console.error(fn, error instanceof Error ? error.message : 'config');
     log(fn, leadType, 'server', 500);

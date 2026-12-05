@@ -506,6 +506,10 @@
   "functions": {
     "signup": { "verify_jwt": false },
     "enquiry": { "verify_jwt": false },
-    "lead-alerts": { "verify_jwt": false }
+    "lead-alerts": { "verify_jwt": false },
+    "checkout": { "verify_jwt": false },
+    "checkout-verify": { "verify_jwt": false },
+    "razorpay-webhook": { "verify_jwt": false },
+    "order-status": { "verify_jwt": false }
   }
 }

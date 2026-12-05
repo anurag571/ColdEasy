@@ -1,0 +1,133 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { AdminLayout } from '../components/admin/AdminLayout';
+import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
+import { rememberAdminReturn } from '../lib/adminReturn';
+import { supabase } from '../lib/supabase';
+import { useAdminSession } from '../lib/useAdminSession';
+
+type Settings = {
+  low_stock_default: number;
+  lead_response_hours: number;
+  pack_sla_hours: number;
+};
+
+const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24 };
+
+export function AdminShopSettingsPage() {
+  const session = useAdminSession();
+  const [form, setForm] = useState<Settings>(DEFAULTS);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (session.status === 'ready') return;
+    rememberAdminReturn();
+  }, [session.status]);
+
+  useEffect(() => {
+    if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;
+    supabase
+      .from('shop_settings')
+      .select('low_stock_default, lead_response_hours, pack_sla_hours')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data, error: queryError }) => {
+        if (queryError) {
+          setError(plainStaffError(queryError.message));
+          return;
+        }
+        if (data) setForm(data);
+      });
+  }, [session]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setSaved('');
+    setError('');
+    const { error: rpcError } = await supabase.rpc('admin_update_shop_settings', { p: form });
+    setBusy(false);
+    if (rpcError) {
+      setError(plainStaffError(rpcError.message));
+      return;
+    }
+    setSaved('Saved. Home and inventory use these numbers from now on.');
+  }
+
+  if (session.status !== 'ready') {
+    const message =
+      session.status === 'loading'
+        ? 'Checking your staff session…'
+        : session.status === 'needs_mfa'
+          ? 'Finish two-step verification before opening shop settings.'
+          : session.status === 'no_role'
+            ? 'This account has no admin role.'
+            : 'Sign in on the staff page to change shop settings.';
+    return (
+      <main className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p className="text-sm text-ink">{message}</p>
+        <a href="/#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline" onClick={rememberAdminReturn}>
+          Go to staff sign-in
+        </a>
+      </main>
+    );
+  }
+
+  if (session.role !== 'owner' && session.role !== 'developer') {
+    return (
+      <AdminLayout>
+        <AdminPage title="Shop settings">
+          <p className="text-sm text-ink">Only the owner can change shop settings.</p>
+        </AdminPage>
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout>
+      <AdminPage title="Shop settings" help="These rules apply to the whole shop. Leave a field at its default unless you mean to change it.">
+        <form onSubmit={save} className="max-w-lg space-y-5">
+          <label className="block text-sm">
+            Default low-stock level
+            <input
+              className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
+              inputMode="numeric"
+              value={form.low_stock_default}
+              onChange={(event) => setForm({ ...form, low_stock_default: Number(event.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-ink-60">Used as the starting warning level. Default {DEFAULTS.low_stock_default}. Allowed 0 to 10000. Changing this does not rewrite existing variants.</span>
+          </label>
+          <label className="block text-sm">
+            Lead response time (hours)
+            <input
+              className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
+              inputMode="numeric"
+              value={form.lead_response_hours}
+              onChange={(event) => setForm({ ...form, lead_response_hours: Number(event.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-ink-60">A new lead older than this shows on Home. Default {DEFAULTS.lead_response_hours} hours. Allowed 1 to 168.</span>
+          </label>
+          <label className="block text-sm">
+            Pack time (hours)
+            <input
+              className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
+              inputMode="numeric"
+              value={form.pack_sla_hours}
+              onChange={(event) => setForm({ ...form, pack_sla_hours: Number(event.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-ink-60">How long a paid order may wait before it is packed. Default {DEFAULTS.pack_sla_hours} hours. The order desk uses this later.</span>
+          </label>
+          {error && <p className="text-sm text-chilli">{error}</p>}
+          {saved && <p className="text-sm text-leaf">{saved}</p>}
+          <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
+            <button type="submit" className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
+              Save settings
+            </button>
+          </div>
+        </form>
+      </AdminPage>
+    </AdminLayout>
+  );
+}

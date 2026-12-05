@@ -29,7 +29,10 @@ import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
+import { AdminInventoryPage } from './pages/AdminInventoryPage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
+import { AdminProfilePage } from './pages/AdminProfilePage';
+import { AdminShopSettingsPage } from './pages/AdminShopSettingsPage';
 
 import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider } from './data/useCatalogue';
@@ -105,8 +108,17 @@ function AppContent() {
       if (adminPath === '#/admin/settings/alerts' || adminPath === '#admin/settings/alerts') {
         return <AdminAlertSettingsPage />;
       }
+      if (adminPath === '#/admin/settings/shop' || adminPath === '#admin/settings/shop') {
+        return <AdminShopSettingsPage />;
+      }
       if (adminPath === '#/admin/leads' || adminPath === '#admin/leads' || adminPath.startsWith('#/admin/leads/') || adminPath.startsWith('#admin/leads/')) {
         return <AdminLeadsPage />;
+      }
+      if (adminPath === '#/admin/inventory' || adminPath === '#admin/inventory') {
+        return <AdminInventoryPage />;
+      }
+      if (adminPath === '#/admin/account' || adminPath === '#admin/account') {
+        return <AdminProfilePage />;
       }
       return <AdminAccountPage />;
     }

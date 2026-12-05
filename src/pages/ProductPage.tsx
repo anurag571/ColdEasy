@@ -302,7 +302,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
   const handleBuyNow = () => {
     if (isAvailableForPurchase && displayPrice !== null) {
-      buyNow(baseProduct.id, quantity);
+      buyNow(baseProduct.id, quantity, isAutoBox ? powerVariant : undefined);
     }
   };
 
@@ -333,7 +333,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
   const handleAddToCart = () => {
     if (!isAvailableForPurchase) return;
-    addToCart(baseProduct.id, quantity);
+    addToCart(baseProduct.id, quantity, isAutoBox ? powerVariant : undefined);
     setIsCartOpen(true);
     onShowToast?.(t('product.added', { count: quantity, name: baseProduct.name }));
   };

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
+import { KeyRound, Smartphone } from 'lucide-react';
+import { AdminHomePage } from './AdminHomePage';
 import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
 import { takeAdminReturn } from '../lib/adminReturn';
@@ -221,6 +222,10 @@ export const AdminAccountPage: React.FC = () => {
     />
   );
 
+  if (step.kind === 'ready') {
+    return <AdminHomePage />;
+  }
+
   return (
     <div className="w-full min-h-[70vh] bg-sand py-16 px-4 sm:px-6 flex items-center justify-center">
       <div className="w-full max-w-md bg-cream rounded-[28px] p-8 sm:p-10 border border-ink/10 shadow-lg">
@@ -369,44 +374,6 @@ export const AdminAccountPage: React.FC = () => {
           </form>
         )}
 
-        {step.kind === 'ready' && (
-          <div className="space-y-4">
-            <p className="flex items-center gap-2 text-sm text-ink">
-              <ShieldCheck className="w-4 h-4 text-leaf" /> Signed in with two-step verification
-            </p>
-            <dl className="text-sm text-ink space-y-1">
-              <div>
-                <dt className="inline text-ink-60">Email: </dt>
-                <dd className="inline">{step.email}</dd>
-              </div>
-              <div>
-                <dt className="inline text-ink-60">Name: </dt>
-                <dd className="inline">{step.name ?? 'Not set'}</dd>
-              </div>
-              <div>
-                <dt className="inline text-ink-60">Role: </dt>
-                <dd className="inline">
-                  {step.role ?? 'No admin role yet. Ask the owner to add you.'}
-                </dd>
-              </div>
-            </dl>
-            <a href="/#/admin/leads" className={`${primary} flex items-center justify-center`}>
-              Leads
-            </a>
-            {step.role === 'owner' && (
-              <a href="/#/admin/settings/alerts" className={`${primary} flex items-center justify-center`}>
-                Alert recipients
-              </a>
-            )}
-            <button
-              className={`${primary} flex items-center justify-center gap-2`}
-              disabled={busy}
-              onClick={signOut}
-            >
-              <LogOut className="w-4 h-4" /> Sign out
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

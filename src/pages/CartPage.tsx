@@ -10,7 +10,7 @@ import { navigate } from '../lib/router';
 
 export const CartPage: React.FC = () => {
   const { t } = useLanguage();
-  const { items, updateQuantity, removeFromCart, subtotal, totalItems } = useCart();
+  const { items, updateQuantity, removeFromCart, subtotal, totalItems, droppedNotice } = useCart();
 
   const [pincode, setPincode] = useState('');
   const [pincodeResult, setPincodeResult] = useState<string | null>(null);
@@ -70,6 +70,7 @@ export const CartPage: React.FC = () => {
             <p className="mt-2 text-sm text-ink-60 font-body">
               Explore our passive evaporative cooling crates designed for fresh Indian produce.
             </p>
+            {droppedNotice ? <p className="mt-3 text-sm text-ink">{t('cart.dropped')}</p> : null}
 
             <a
               href="/products/coldeasy-box"
@@ -89,13 +90,14 @@ export const CartPage: React.FC = () => {
         <h1 className="font-heading font-bold text-2xl sm:text-3xl uppercase tracking-wider text-ink mb-8">
           Shopping Cart ({totalItems})
         </h1>
+        {droppedNotice ? <p className="mb-4 text-sm text-ink-60">{t('cart.dropped')}</p> : null}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column (Items) */}
           <div className="lg:col-span-7 space-y-4">
             {items.map((item) => (
               <div
-                key={item.product.id}
+                key={item.sku}
                 className="p-5 sm:p-6 rounded-[24px] bg-white border border-ink/10 shadow-xs flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between"
               >
                 {/* Thumbnail & Info */}
@@ -124,8 +126,8 @@ export const CartPage: React.FC = () => {
                       {t(`product.desc.${item.product.id}`)}
                     </p>
                     <div className="mt-1 font-heading font-bold text-sm text-leaf">
-                      {item.product.price !== null
-                        ? `₹${item.product.price.toLocaleString('en-IN')}`
+                      {item.unitPaise !== null
+                        ? `₹${(item.unitPaise / 100).toLocaleString('en-IN')}`
                         : '—'}
                     </div>
                   </div>
@@ -135,7 +137,7 @@ export const CartPage: React.FC = () => {
                 <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-ink/5">
                   <div className="flex items-center border border-ink-40/50 rounded-full bg-sand/30 px-2 py-1">
                     <button
-                      onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                      onClick={() => updateQuantity(item.sku, item.quantity - 1)}
                       className="p-1 text-ink hover:text-leaf transition-colors cursor-pointer"
                       aria-label="Decrease quantity"
                     >
@@ -145,7 +147,7 @@ export const CartPage: React.FC = () => {
                       {item.quantity}
                     </span>
                     <button
-                      onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                      onClick={() => updateQuantity(item.sku, item.quantity + 1)}
                       className="p-1 text-ink hover:text-leaf transition-colors cursor-pointer"
                       aria-label="Increase quantity"
                       disabled={item.quantity >= 10}
@@ -155,13 +157,13 @@ export const CartPage: React.FC = () => {
                   </div>
 
                   <span className="font-heading font-bold text-base text-ink min-w-[80px] text-right">
-                    {item.product.price !== null
-                      ? `₹${(item.product.price * item.quantity).toLocaleString('en-IN')}`
+                    {item.unitPaise !== null
+                      ? `₹${((item.unitPaise * item.quantity) / 100).toLocaleString('en-IN')}`
                       : '—'}
                   </span>
 
                   <button
-                    onClick={() => removeFromCart(item.product.id)}
+                    onClick={() => removeFromCart(item.sku)}
                     className="p-2 text-ink-40 hover:text-chilli transition-colors cursor-pointer"
                     aria-label={`Remove ${item.product.name}`}
                   >

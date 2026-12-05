@@ -81,7 +81,7 @@ export const CartDrawer: React.FC = () => {
               <div className="space-y-4">
                 {items.map((item) => (
                   <div
-                    key={item.product.id}
+                    key={item.sku}
                     className="flex gap-4 p-3 sm:p-4 rounded-[20px] bg-sand/60 border border-ink/5"
                   >
                     {/* Thumbnail */}
@@ -115,7 +115,7 @@ export const CartDrawer: React.FC = () => {
                           </span>
                         </div>
                         <button
-                          onClick={() => removeFromCart(item.product.id)}
+                          onClick={() => removeFromCart(item.sku)}
                           className="text-ink-40 hover:text-chilli p-1 transition-colors cursor-pointer"
                           aria-label={`Remove ${item.product.name} from cart`}
                         >
@@ -127,7 +127,7 @@ export const CartDrawer: React.FC = () => {
                       <div className="flex items-center justify-between mt-3">
                         <div className="flex items-center border border-ink-40/50 rounded-full bg-white px-2 py-0.5">
                           <button
-                            onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                            onClick={() => updateQuantity(item.sku, item.quantity - 1)}
                             className="p-1 text-ink hover:text-leaf transition-colors cursor-pointer"
                             aria-label="Decrease quantity"
                           >
@@ -137,7 +137,7 @@ export const CartDrawer: React.FC = () => {
                             {item.quantity}
                           </span>
                           <button
-                            onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                            onClick={() => updateQuantity(item.sku, item.quantity + 1)}
                             className="p-1 text-ink hover:text-leaf transition-colors cursor-pointer"
                             aria-label="Increase quantity"
                             disabled={item.quantity >= 10}

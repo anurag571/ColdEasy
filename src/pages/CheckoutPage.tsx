@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from '../context/CartContext';
 import { Logo } from '../components/Logo';
 import { PlaceholderPill } from '../components/PlaceholderPill';
-import { PaymentDemoModal } from '../components/PaymentDemoModal';
 import {
   lookupPincode,
-  FREE_SHIPPING_THRESHOLD,
   EMI_THRESHOLD,
   INDIAN_STATES_AND_UTS,
 } from '../data/mock';
+import { quoteTotals, rupeesFromPaise } from '../lib/pricing';
+import { loadRazorpay, startCheckout, verifyCheckout, type CheckoutReady } from '../lib/checkoutClient';
+import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
 import { track } from '../lib/track';
 import { waLink, handleWaClick } from '../lib/wa';
 import { useLanguage } from '../context/LanguageContext';
@@ -28,7 +29,15 @@ import {
 
 export const CheckoutPage: React.FC = () => {
   const { t } = useLanguage();
-  const { items, subtotal, totalItems, clearCart } = useCart();
+  const { items, subtotal, totalItems, clearCart, removeSkus, setShownPrices, droppedNotice } = useCart();
+  const turnstileRef = useRef<TurnstileHandle>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [orderUpdates, setOrderUpdates] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [checkoutClosed, setCheckoutClosed] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [pendingOrder, setPendingOrder] = useState<CheckoutReady | null>(null);
+  const [website, setWebsite] = useState('');
 
   // Empty-cart guard
   useEffect(() => {
@@ -75,8 +84,6 @@ export const CheckoutPage: React.FC = () => {
   const [gstin, setGstin] = useState('');
   const [gstinError, setGstinError] = useState('');
 
-  // Payment Demo Sheet & Failure State
-  const [isPaymentSheetOpen, setIsPaymentSheetOpen] = useState(false);
   const [paymentFailed, setPaymentFailed] = useState(false);
 
   // Auto-fill city/state upon entering 6 digits
@@ -110,8 +117,12 @@ export const CheckoutPage: React.FC = () => {
       setContactError('checkout.err.mobile');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setContactError('checkout.err.email');
+      return;
+    }
+    if (!orderUpdates) {
+      setContactError('checkout.err.consent');
       return;
     }
     setContactError('');
@@ -127,10 +138,6 @@ export const CheckoutPage: React.FC = () => {
     const cleanPin = pincode.replace(/\D/g, '');
     if (cleanPin.length !== 6) {
       setDeliveryError('checkout.err.pin');
-      return;
-    }
-    if (!isServiceable) {
-      setDeliveryError('checkout.err.unserviceable');
       return;
     }
     if (hasGstin && gstin) {
@@ -156,85 +163,114 @@ export const CheckoutPage: React.FC = () => {
     setActiveStep(3);
   };
 
-  // Calculations
-  const isFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD;
-  // TODO(client): shipping charge comes from the courier API (Amazon Shipping) in the production build. Flat ₹250 / free above ₹5,000 is still sample data.
-  const shippingAmount = isFreeShipping ? 0 : 250;
-  const totalAmount = subtotal + shippingAmount;
+  const quote = quoteTotals(
+    items
+      .filter((item) => item.unitPaise != null)
+      .map((item) => ({ pricePaise: item.unitPaise as number, qty: item.quantity })),
+  );
+  const displayPaise = pendingOrder?.amount_paise ?? quote.totalPaise;
+  const isFreeShipping = quote.shippingPaise === 0;
+  const shippingAmount = rupeesFromPaise(quote.shippingPaise);
+  const totalAmount = rupeesFromPaise(displayPaise);
   const isEmiAvailable = totalAmount >= EMI_THRESHOLD;
 
-  const handleInitiatePayment = () => {
-    track('add_payment_info', {
-      value: totalAmount,
+  const openRazorpay = async (order: CheckoutReady) => {
+    await loadRazorpay();
+    if (!window.Razorpay) throw new Error('razorpay');
+    // TODO(analytics): purchase is recorded on the server after paid, not in the browser.
+    track('add_payment_info', { value: rupeesFromPaise(order.amount_paise), currency: 'INR' });
+    const checkout = new window.Razorpay({
+      key: order.key_id,
+      amount: order.amount_paise,
       currency: 'INR',
+      name: 'ColdEasy',
+      order_id: order.razorpay_order_id,
+      prefill: order.prefill,
+      handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+        const verified = await verifyCheckout({
+          order_token: order.order_token,
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+        });
+        if (!verified.ok) {
+          setPayError('checkout.pay_incomplete');
+          return;
+        }
+        clearCart();
+        navigate(verified.next);
+      },
+      modal: {
+        ondismiss: () => setPayError('checkout.pay_incomplete'),
+      },
     });
-    setIsPaymentSheetOpen(true);
+    checkout.open();
   };
 
-  const handleSimulateSuccess = () => {
-    setIsPaymentSheetOpen(false);
-
-    // Mock Order ID generation (e.g. CE-2026-XXXXX)
-    const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
-    const orderId = `CE-2026-${randomCode}`;
-
-    const orderRecord = {
-      orderId,
-      items,
-      subtotal,
-      shipping: isFreeShipping ? 'Free' : '₹250',
-      total: totalAmount,
-      contact: {
-        mobile,
-        email,
-        sendWhatsAppUpdates,
-      },
-      delivery: {
-        fullName,
-        addressLine1,
-        addressLine2,
-        landmark,
-        pincode,
-        city,
-        state,
-        gstin: hasGstin ? gstin.toUpperCase() : undefined,
-      },
-      createdAt: new Date().toISOString(),
-    };
-
-    try {
-      const existing = localStorage.getItem('ce_orders');
-      const list = existing ? JSON.parse(existing) : [];
-      list.unshift(orderRecord);
-      localStorage.setItem('ce_orders', JSON.stringify(list));
-    } catch {
-      // storage unavailable
+  const handleInitiatePayment = async () => {
+    if (turnstileRequired && !turnstileToken) {
+      setPayError('checkout.err.turnstile');
+      return;
     }
-
-    track('purchase', {
-      item_id: orderId,
-      value: totalAmount,
-      currency: 'INR',
-      items: items.map((i) => ({
-        item_id: i.product.id,
-        item_name: i.product.name,
-        price: i.product.price || 0,
-        quantity: i.quantity,
-      })),
-    });
-
-    // Clear cart and route to order confirmation
-    clearCart();
-    navigate(`/order/${orderId}`);
-  };
-
-  const handleSimulateFailure = () => {
-    setIsPaymentSheetOpen(false);
-    setPaymentFailed(true);
-    track('payment_failed', {
-      value: totalAmount,
-      currency: 'INR',
-    });
+    setPaying(true);
+    setPayError('');
+    try {
+      const stillPending =
+        pendingOrder && (!pendingOrder.expires_at || new Date(pendingOrder.expires_at).getTime() > Date.now());
+      if (stillPending && pendingOrder) {
+        await openRazorpay(pendingOrder);
+        return;
+      }
+      const result = await startCheckout({
+        items: items.map((item) => ({
+          sku: item.sku,
+          qty: item.quantity,
+          ...(item.unitPaise ? { shown_paise: item.unitPaise } : {}),
+        })),
+        contact: { name: fullName.trim(), mobile, email: email.trim() || undefined },
+        address: {
+          line1: addressLine1.trim(),
+          line2: addressLine2.trim() || undefined,
+          landmark: landmark.trim() || undefined,
+          city: city.trim(),
+          state,
+          pincode: pincode.replace(/\D/g, ''),
+        },
+        gstin: hasGstin && gstin ? gstin.toUpperCase() : undefined,
+        consent_order_updates: true,
+        turnstile_token: turnstileToken || undefined,
+        website,
+      });
+      if (result.ok === false) {
+        const paymentNotLive =
+          result.error === 'checkout_closed' ||
+          result.error === 'not_configured' ||
+          result.status === 0 ||
+          result.status === 404;
+        if (paymentNotLive) {
+          setCheckoutClosed(true);
+          setPayError('checkout.not_open');
+        } else if (result.error === 'price_changed') {
+          setShownPrices((result.prices ?? []).map((price) => ({ sku: price.sku, pricePaise: price.price_paise })));
+          setPendingOrder(null);
+          setPayError('checkout.price_changed');
+        } else if (result.error === 'out_of_stock' || result.error === 'not_sellable') {
+          removeSkus(result.skus ?? []);
+          setPendingOrder(null);
+          setPayError(result.error === 'out_of_stock' ? 'checkout.out_of_stock' : 'checkout.not_sellable');
+        } else if (result.status === 0 || result.status === 502 || result.status >= 500) {
+          setPayError('checkout.payment_unavailable');
+        } else setPayError('checkout.pay_incomplete');
+        turnstileRef.current?.reset();
+        return;
+      }
+      setPendingOrder(result.order);
+      await openRazorpay(result.order);
+    } catch {
+      setPayError('checkout.payment_unavailable');
+    } finally {
+      setPaying(false);
+    }
   };
 
   const stepColors = ['bg-sky', 'bg-marigold', 'bg-chilli', 'bg-leaf'];
@@ -293,20 +329,20 @@ export const CheckoutPage: React.FC = () => {
         {isMobileSummaryOpen && (
           <div className="px-4 pb-4 pt-1 space-y-3 border-t border-ink/5 bg-sand/80 text-xs">
             {items.map((it) => (
-              <div key={it.product.id} className="flex justify-between items-center">
+              <div key={it.sku} className="flex justify-between items-center">
                 <span>
                   {it.product.name} × {it.quantity}
                 </span>
                 <span className="font-heading font-semibold">
-                  {it.product.price !== null
-                    ? `₹${(it.product.price * it.quantity).toLocaleString('en-IN')}`
+                  {it.unitPaise !== null
+                    ? `₹${((it.unitPaise * it.quantity) / 100).toLocaleString('en-IN')}`
                     : '—'}
                 </span>
               </div>
             ))}
             <div className="pt-2 border-t border-ink/10 flex justify-between">
               <span className="text-ink-60">{t('checkout.shipping')}</span>
-              <span className="font-semibold text-leaf">{isFreeShipping ? t('checkout.free') : '₹250'}</span>
+              <span className="font-semibold text-leaf">{isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}</span>
             </div>
             {isEmiAvailable && (
               <div className="p-2 rounded-xl bg-white text-olive text-[11px] font-medium text-center">
@@ -338,7 +374,7 @@ export const CheckoutPage: React.FC = () => {
               <button
                 onClick={() => {
                   setPaymentFailed(false);
-                  setIsPaymentSheetOpen(true);
+                  void handleInitiatePayment();
                 }}
                 className="w-full min-h-[44px] py-3.5 px-6 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
               >
@@ -461,7 +497,6 @@ export const CheckoutPage: React.FC = () => {
                       </label>
                       <input
                         type="email"
-                        required
                         autoComplete="email"
                         value={email}
                         onChange={(e) => {
@@ -476,17 +511,33 @@ export const CheckoutPage: React.FC = () => {
                       )}
                     </div>
 
-                    <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
+                    <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={orderUpdates}
+                        onChange={(e) => {
+                          setOrderUpdates(e.target.checked);
+                          if (contactError === 'checkout.err.consent') setContactError('');
+                        }}
+                        className="mt-0.5 w-4 h-4 accent-leaf rounded"
+                      />
+                      <span className="text-xs text-ink font-medium">
+                        {t('checkout.consent')}{' '}
+                        <a href="/privacy" className="text-leaf underline">{t('footer.privacy')}</a>
+                      </span>
+                    </label>
+                    <label className="flex items-center gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={sendWhatsAppUpdates}
                         onChange={(e) => setSendWhatsAppUpdates(e.target.checked)}
                         className="w-4 h-4 accent-leaf rounded"
                       />
-                      <span className="text-xs text-ink font-medium">
-                        {t('checkout.wa_updates')}
-                      </span>
+                      <span className="text-xs text-ink font-medium">{t('checkout.wa_updates')}</span>
                     </label>
+                    {contactError === 'checkout.err.consent' && (
+                      <p className="text-xs text-chilli">{t(contactError)}</p>
+                    )}
 
                     <div className="pt-3">
                       <button
@@ -679,7 +730,7 @@ export const CheckoutPage: React.FC = () => {
                           className="w-4 h-4 accent-leaf rounded"
                         />
                         <span className="text-xs font-semibold text-ink">
-                          {t('checkout.gstin')}
+                          {t('checkout.business')}
                         </span>
                       </label>
 
@@ -737,7 +788,7 @@ export const CheckoutPage: React.FC = () => {
                     <div className="space-y-3 divide-y divide-ink/10">
                       {items.map((it) => (
                         <div
-                          key={it.product.id}
+                          key={it.sku}
                           className="pt-3 first:pt-0 flex justify-between items-center text-xs"
                         >
                           <div>
@@ -747,8 +798,8 @@ export const CheckoutPage: React.FC = () => {
                             <span className="text-ink-60">{t('checkout.qty', { count: it.quantity })}</span>
                           </div>
                           <span className="font-heading font-bold text-ink">
-                            {it.product.price !== null
-                              ? `₹${(it.product.price * it.quantity).toLocaleString('en-IN')}`
+                            {it.unitPaise !== null
+                              ? `₹${((it.unitPaise * it.quantity) / 100).toLocaleString('en-IN')}`
                               : '—'}
                           </span>
                         </div>
@@ -766,7 +817,7 @@ export const CheckoutPage: React.FC = () => {
                       <div className="flex justify-between items-center text-ink-60">
                         <span>{t('checkout.shipping')}</span>
                         <span className="font-bold text-leaf">
-                          {isFreeShipping ? 'Free (Orders above ₹5,000)' : '₹250'}
+                          {isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}
                         </span>
                       </div>
                       <div className="pt-2 border-t border-ink/10 flex justify-between items-center text-sm">
@@ -786,12 +837,26 @@ export const CheckoutPage: React.FC = () => {
 
                     {/* Primary Button */}
                     <div className="space-y-3">
+                      {checkoutClosed ? (
+                        <a
+                          href={`/enquiry/bulk?product=${encodeURIComponent(items[0]?.product.slug ?? '')}&quantity=${items[0]?.quantity ?? 1}`}
+                          className="flex w-full min-h-[48px] items-center justify-center rounded-full bg-leaf px-6 py-4 font-heading text-sm font-bold uppercase tracking-wider text-white"
+                        >
+                          {t('checkout.enquire')}
+                        </a>
+                      ) : (
                       <button
-                        onClick={handleInitiatePayment}
-                        className="w-full min-h-[48px] py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                        onClick={() => void handleInitiatePayment()}
+                        disabled={paying}
+                        className="w-full min-h-[48px] py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
                       >
                         Pay ₹{totalAmount.toLocaleString('en-IN')} securely
                       </button>
+                      )}
+                      <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
+                      <input className="hidden" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} aria-hidden="true" />
+                      {droppedNotice ? <p className="text-xs text-ink-60">{t('cart.dropped')}</p> : null}
+                      {payError ? <p className="text-xs text-chilli">{t(payError)}</p> : null}
 
                       <div className="text-center space-y-1">
                         <div className="flex items-center justify-center gap-1.5 text-[11px] text-ink-40 font-heading">
@@ -828,7 +893,7 @@ export const CheckoutPage: React.FC = () => {
                 <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
                   {items.map((it) => (
                     <div
-                      key={it.product.id}
+                      key={it.sku}
                       className="flex justify-between items-start text-xs pb-2 border-b border-ink/5"
                     >
                       <div>
@@ -838,8 +903,8 @@ export const CheckoutPage: React.FC = () => {
                         <span className="text-ink-40">{t('checkout.qty', { count: it.quantity })}</span>
                       </div>
                       <span className="font-heading font-semibold text-ink">
-                        {it.product.price !== null
-                          ? `₹${(it.product.price * it.quantity).toLocaleString('en-IN')}`
+                        {it.unitPaise !== null
+                          ? `₹${((it.unitPaise * it.quantity) / 100).toLocaleString('en-IN')}`
                           : '—'}
                       </span>
                     </div>
@@ -854,7 +919,7 @@ export const CheckoutPage: React.FC = () => {
                   <div className="flex justify-between text-ink-60">
                     <span>{t('checkout.shipping')}</span>
                     <span className="font-bold text-leaf">
-                      {isFreeShipping ? 'Free (Freight Complimentary)' : '₹250'}
+                      {isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}
                     </span>
                   </div>
                   <div className="pt-3 border-t border-ink/10 flex justify-between items-center text-sm">
@@ -881,15 +946,6 @@ export const CheckoutPage: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* Payment Demo Sheet Modal */}
-      <PaymentDemoModal
-        isOpen={isPaymentSheetOpen}
-        totalAmount={totalAmount}
-        onSimulateSuccess={handleSimulateSuccess}
-        onSimulateFailure={handleSimulateFailure}
-        onClose={() => setIsPaymentSheetOpen(false)}
-      />
 
       {/* Minimal Footer with Legal Links Only */}
       <footer className="w-full py-8 text-center text-xs text-ink-40 border-t border-ink/10 mt-12 bg-white">

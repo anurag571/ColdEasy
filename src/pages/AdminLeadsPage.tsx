@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AdminLayout } from '../components/admin/AdminLayout';
+import { AdminPage } from '../components/admin/AdminBits';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn } from '../lib/adminReturn';
+import { formatIst } from '../lib/format';
 import { waLink } from '../lib/wa';
 
 const TYPES = [
@@ -59,17 +62,6 @@ type AlertRow = {
   attempts: number;
 };
 
-function received(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).format(new Date(iso));
-}
-
 function humanKey(key: string): string {
   return key.replace(/_/g, ' ');
 }
@@ -80,7 +72,7 @@ function hashRef(): string {
 
 function alertCopy(row: AlertRow | null): string {
   if (!row || row.status === 'skipped') return 'No alert for this type';
-  if (row.status === 'sent') return `Team alerted ${row.sent_at ? received(row.sent_at) : ''}`.trim();
+  if (row.status === 'sent') return `Team alerted ${row.sent_at ? formatIst(row.sent_at) : ''}`.trim();
   if (row.status === 'throttled') return 'Alert held during a spike';
   return 'Alert failed (will retry)';
 }
@@ -90,14 +82,19 @@ export function AdminLeadsPage() {
   const [rows, setRows] = useState<LeadRow[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(0);
-  const [type, setType] = useState<LeadType | 'all'>('all');
+  const [type, setType] = useState<LeadType | 'all'>(() => {
+    const value = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('type') ?? '';
+    return (TYPES as readonly string[]).includes(value) ? (value as LeadType) : 'all';
+  });
   const [status, setStatus] = useState<LeadStatus | 'all'>('all');
   const [search, setSearch] = useState(hashRef);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<LeadRow | null>(null);
   const [consents, setConsents] = useState<ConsentRow[]>([]);
   const [alert, setAlert] = useState<AlertRow | null>(null);
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(
+    () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('overdue') === '1',
+  );
   const [statusError, setStatusError] = useState('');
 
   const load = useCallback(async () => {
@@ -209,16 +206,8 @@ export function AdminLeadsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold uppercase text-ink">Leads</h1>
-          <p className="text-xs text-ink-60">{count} matching</p>
-        </div>
-        <a href="/#/admin" className="text-xs font-semibold text-leaf underline">
-          Staff account
-        </a>
-      </div>
+    <AdminLayout>
+    <AdminPage title="Leads" help={`${count} matching`}>
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={type} onChange={(event) => { setPage(0); setType(event.target.value as LeadType | 'all'); }}>
           <option value="all">All types</option>
@@ -267,7 +256,7 @@ export function AdminLeadsPage() {
             {rows.map((row) => (
               <tr key={row.id} className="cursor-pointer border-t border-ink/10" onClick={() => setSelected(row)}>
                 <td className="px-2 py-2 font-semibold">{row.ref_no}</td>
-                <td className="px-2 py-2">{received(row.created_at)}</td>
+                <td className="px-2 py-2">{formatIst(row.created_at)}</td>
                 <td className="px-2 py-2">{row.type}</td>
                 <td className="px-2 py-2">{row.status}</td>
                 <td className="px-2 py-2">{row.contact ? row.contact.name || '—' : 'Hidden for your role'}</td>
@@ -283,7 +272,7 @@ export function AdminLeadsPage() {
         {rows.map((row) => (
           <button key={row.id} type="button" className="w-full rounded-2xl border border-ink/10 bg-white p-4 text-left" onClick={() => setSelected(row)}>
             <div className="flex justify-between text-sm font-semibold"><span>{row.ref_no}</span><span>{row.status}</span></div>
-            <p className="text-xs text-ink-60">{received(row.created_at)} · {row.type}</p>
+            <p className="text-xs text-ink-60">{formatIst(row.created_at)} · {row.type}</p>
             <p className="mt-1 text-sm">{row.contact ? row.contact.name || '—' : 'Hidden for your role'}</p>
           </button>
         ))}
@@ -308,7 +297,7 @@ export function AdminLeadsPage() {
           <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             <div><dt className="text-ink-60">Type</dt><dd>{selected.type}</dd></div>
-            <div><dt className="text-ink-60">Received</dt><dd>{received(selected.created_at)}</dd></div>
+            <div><dt className="text-ink-60">Received</dt><dd>{formatIst(selected.created_at)}</dd></div>
             <div><dt className="text-ink-60">Name</dt><dd>{selected.contact ? selected.contact.name || '—' : 'Hidden for your role'}</dd></div>
             <div>
               <dt className="text-ink-60">Mobile</dt>
@@ -344,13 +333,14 @@ export function AdminLeadsPage() {
           <ul className="text-sm">
             {consents.map((consent) => (
               <li key={`${consent.purpose}-${consent.captured_at}`}>
-                {consent.purpose}: {consent.granted ? 'granted' : 'not granted'} · {consent.notice_version} · {received(consent.captured_at)}
+                {consent.purpose}: {consent.granted ? 'granted' : 'not granted'} · {consent.notice_version} · {formatIst(consent.captured_at)}
               </li>
             ))}
             {consents.length === 0 && <li className="text-ink-60">None visible.</li>}
           </ul>
         </section>
       )}
-    </main>
+    </AdminPage>
+    </AdminLayout>
   );
 }
