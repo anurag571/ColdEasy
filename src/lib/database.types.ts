@@ -843,6 +843,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      payment_refunds: {
+        Row: {
+          amount_paise: number;
+          created_at: string;
+          payment_id: string;
+          razorpay_refund_id: string;
+        };
+        Insert: {
+          amount_paise: number;
+          created_at?: string;
+          payment_id: string;
+          razorpay_refund_id: string;
+        };
+        Update: {
+          amount_paise?: number;
+          created_at?: string;
+          payment_id?: string;
+          razorpay_refund_id?: string;
+        };
+        Relationships: [];
+      };
       webhook_events: {
         Row: {
           error: string | null;

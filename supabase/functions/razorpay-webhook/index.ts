@@ -3,23 +3,60 @@ import { constantTimeEqual } from '../_shared/http.ts';
 import { serviceClient } from '../_shared/lead.ts';
 import { fetchOrderPayments, scrubWebhookPayload, verifyWebhookSignature } from '../_shared/razorpay.ts';
 
-Deno.serve((req) => handleWebhook(req));
+if (import.meta.main) Deno.serve((req) => handleWebhook(req));
 
 function waitUntil(task: Promise<unknown>) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;
   if (runtime) runtime.waitUntil(task);
 }
 
-export async function handleWebhook(req: Request): Promise<Response> {
+type RpcError = { message: string };
+type RpcResult = { data: unknown; error: RpcError | null };
+
+type EventUpdate = PromiseLike<{ data: { id: string }[] | null; error: RpcError | null }> & {
+  eq: (column: string, value: string) => EventUpdate;
+  or: (filters: string) => EventUpdate;
+  select: (columns: string) => EventUpdate;
+};
+
+type WebhookDb = {
+  from: (table: 'webhook_events') => {
+    insert: (row: Record<string, unknown>) => PromiseLike<{ error: { code?: string; message?: string } | null }>;
+    select: (columns: string) => {
+      eq: (column: string, value: string) => {
+        maybeSingle: () => PromiseLike<{ data: { outcome: string | null } | null; error: RpcError | null }>;
+      };
+    };
+    update: (patch: Record<string, unknown>) => EventUpdate;
+  };
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<RpcResult>;
+};
+
+type ParsedEvent = {
+  event?: string;
+  payload?: { payment?: { entity?: Record<string, unknown> }; refund?: { entity?: Record<string, unknown> } };
+};
+
+const SETTLED = ['ok', 'ignored', 'alert'];
+
+export async function handleWebhook(
+  req: Request,
+  deps?: {
+    client?: WebhookDb;
+    notifyPaid?: (razorpayOrderId: string) => Promise<void>;
+    verify?: (raw: string, header: string | null) => Promise<boolean>;
+  },
+): Promise<Response> {
   const url = new URL(req.url);
   if (url.searchParams.get('job') === 'sweep') return sweep(req);
   if (req.method !== 'POST') return new Response('method', { status: 405 });
   const raw = await req.text();
   if (raw.length > 65_536) return new Response('too_large', { status: 413 });
   const header = req.headers.get('x-razorpay-signature');
-  if (!(await verifyWebhookSignature(raw, header))) return new Response('bad_signature', { status: 400 });
+  const signatureOk = deps?.verify ? await deps.verify(raw, header) : await verifyWebhookSignature(raw, header);
+  if (!signatureOk) return new Response('bad_signature', { status: 400 });
 
-  let parsed: { event?: string; payload?: { payment?: { entity?: Record<string, unknown> }; refund?: { entity?: Record<string, unknown> } } };
+  let parsed: ParsedEvent;
   try {
     parsed = JSON.parse(raw);
   } catch {
@@ -28,20 +65,55 @@ export async function handleWebhook(req: Request): Promise<Response> {
   const eventId = req.headers.get('x-razorpay-event-id');
   if (!eventId) return new Response('missing_event', { status: 400 });
 
-  const client = serviceClient();
+  const client = deps?.client ?? (serviceClient() as unknown as WebhookDb);
+  const notify = deps?.notifyPaid ?? notifyPaid;
   const { error: insertError } = await client.from('webhook_events').insert({
     id: eventId,
     event: parsed.event ?? 'unknown',
     payload: scrubWebhookPayload(parsed),
   });
   if (insertError) {
-    if (insertError.code === '23505') return new Response('ok', { status: 200 });
+    if (insertError.code === '23505') return retryEvent(client, eventId, parsed, notify);
     return new Response('error', { status: 500 });
   }
+  return finishEvent(client, eventId, parsed, notify);
+}
 
+async function retryEvent(
+  client: WebhookDb,
+  eventId: string,
+  parsed: ParsedEvent,
+  notify: (razorpayOrderId: string) => Promise<void>,
+): Promise<Response> {
+  const { data: stored, error: readError } = await client.from('webhook_events').select('outcome').eq('id', eventId).maybeSingle();
+  if (readError) return new Response('error', { status: 500 });
+  const outcome = stored?.outcome ?? '';
+  if (SETTLED.some((prefix) => outcome.startsWith(prefix))) return new Response('ok', { status: 200 });
+
+  const { data: claimed, error: claimError } = await client
+    .from('webhook_events')
+    .update({ outcome: 'processing', processed_at: new Date().toISOString() })
+    .eq('id', eventId)
+    .or('outcome.is.null,outcome.eq.error')
+    .select('id');
+  if (claimError) return new Response('error', { status: 500 });
+  if (!claimed || claimed.length === 0) return new Response('ok', { status: 200 });
+  return finishEvent(client, eventId, parsed, notify);
+}
+
+async function finishEvent(
+  client: WebhookDb,
+  eventId: string,
+  parsed: ParsedEvent,
+  notify: (razorpayOrderId: string) => Promise<void>,
+): Promise<Response> {
   try {
-    await applyEvent(parsed);
-    await client.from('webhook_events').update({ processed_at: new Date().toISOString(), outcome: 'ok' }).eq('id', eventId);
+    const applied = await applyEvent(parsed, client, notify);
+    await client.from('webhook_events').update({
+      processed_at: new Date().toISOString(),
+      outcome: applied.outcome,
+      error: null,
+    }).eq('id', eventId);
     return new Response('ok', { status: 200 });
   } catch (error) {
     await client.from('webhook_events').update({
@@ -52,16 +124,26 @@ export async function handleWebhook(req: Request): Promise<Response> {
   }
 }
 
-async function applyEvent(parsed: {
-  event?: string;
-  payload?: { payment?: { entity?: Record<string, unknown> }; refund?: { entity?: Record<string, unknown> } };
-}) {
-  const client = serviceClient();
+function settle(result: RpcResult): { outcome: string; already: boolean } {
+  if (result.error) throw new Error(result.error.message);
+  const data = (result.data ?? null) as { error?: string; already?: boolean } | null;
+  const code = data?.error;
+  if (!code) return { outcome: 'ok', already: data?.already === true };
+  if (code === 'unknown_order' || code === 'unknown_payment') return { outcome: `ignored:${code}`, already: false };
+  if (code === 'amount_mismatch') return { outcome: 'alert:amount_mismatch', already: false };
+  throw new Error(code);
+}
+
+async function applyEvent(
+  parsed: ParsedEvent,
+  client: WebhookDb,
+  notify: (razorpayOrderId: string) => Promise<void>,
+): Promise<{ outcome: string }> {
   const payment = parsed.payload?.payment?.entity;
   const refund = parsed.payload?.refund?.entity;
   if (parsed.event === 'payment.captured' || parsed.event === 'order.paid') {
     const orderId = String(payment?.order_id ?? '');
-    const result = await client.rpc('mark_order_paid', {
+    const settled = settle(await client.rpc('mark_order_paid', {
       p_razorpay_order_id: orderId,
       p_payment: {
         id: payment?.id,
@@ -69,24 +151,25 @@ async function applyEvent(parsed: {
         method: payment?.method ?? null,
         status: payment?.status ?? 'captured',
       },
-    });
-    const paid = result.data as { error?: string } | null;
-    if (!result.error && !paid?.error) waitUntil(notifyPaid(orderId));
-    return;
+    }));
+    if (settled.outcome === 'ok' && !settled.already) waitUntil(notify(orderId));
+    return { outcome: settled.outcome };
   }
   if (parsed.event === 'payment.failed') {
-    await client.rpc('mark_payment_failed', {
+    const settled = settle(await client.rpc('mark_payment_failed', {
       p_razorpay_order_id: String(payment?.order_id ?? ''),
       p_payment: payment ?? {},
-    });
-    return;
+    }));
+    return { outcome: settled.outcome };
   }
   if (parsed.event === 'refund.processed') {
-    await client.rpc('mark_order_refunded', {
+    const settled = settle(await client.rpc('mark_order_refunded', {
       p_razorpay_payment_id: String(refund?.payment_id ?? ''),
-      p_refund: { amount: refund?.amount },
-    });
+      p_refund: { id: refund?.id, amount: refund?.amount },
+    }));
+    return { outcome: settled.outcome };
   }
+  return { outcome: 'ok' };
 }
 
 async function notifyPaid(razorpayOrderId: string) {
