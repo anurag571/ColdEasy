@@ -100,16 +100,19 @@ select is(
   'the second signup does not insert another lead'
 );
 
+create temporary table pg_temp.notify_me_result on commit drop as
+select * from public.submit_lead($${
+  "type": "notify_me",
+  "mobile_e164": "+919812300002",
+  "product_slug": "coldeasy-box",
+  "notice_version": "2026-12-03-draft",
+  "consents": [{"purpose": "lead_followup"}],
+  "evidence": {"form": "enquiry:notify_me", "ip_hash": "def456"}
+}$$::jsonb);
+
 select ok(
   (select l.product_id is not null
-     from public.submit_lead($${
-       "type": "notify_me",
-       "mobile_e164": "+919812300002",
-       "product_slug": "coldeasy-box",
-       "notice_version": "2026-12-03-draft",
-       "consents": [{"purpose": "lead_followup"}],
-       "evidence": {"form": "enquiry:notify_me", "ip_hash": "def456"}
-     }$$::jsonb) s
+     from pg_temp.notify_me_result s
      join leads l on l.ref_no = s.lead_ref),
   'notify_me stores the product id for coldeasy-box'
 );

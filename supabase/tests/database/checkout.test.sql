@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(19);
+select plan(29);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000c1', 'owner-pay@test.local', 'authenticated', 'authenticated');
@@ -88,7 +88,11 @@ select is(
   true,
   'a matching capture marks the order paid'
 );
-select public.mark_order_paid('order_test_1', jsonb_build_object('id', 'pay_test_1', 'amount', 798000, 'method', 'upi'));
+select is(
+  (public.mark_order_paid('order_test_1', jsonb_build_object('id', 'pay_test_1', 'amount', 798000, 'method', 'upi')) ->> 'already')::boolean,
+  true,
+  'the second capture reports already paid'
+);
 select is((select status from orders where razorpay_order_id = 'order_test_1'), 'paid', 'the second capture leaves the order paid');
 select is((select count(*)::int from payments where razorpay_payment_id = 'pay_test_1'), 1, 'the payment row is written once');
 select is(
@@ -97,12 +101,24 @@ select is(
   'stock is decremented once'
 );
 
+update orders set status = 'packed' where razorpay_order_id = 'order_test_1';
+select is(
+  (public.mark_order_paid('order_test_1', jsonb_build_object('id', 'pay_test_1', 'amount', 798000, 'method', 'upi')) ->> 'already')::boolean,
+  true,
+  'a capture after packing reports already paid'
+);
+select is(
+  (select status from orders where razorpay_order_id = 'order_test_1'),
+  'packed',
+  'packing is left as it is'
+);
+
 select ok(
-  (public.create_checkout_order(jsonb_build_object(
+  jsonb_exists(public.create_checkout_order(jsonb_build_object(
     'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
     'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000002'),
     'address', jsonb_build_object('line1', '2 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
-  )) ? 'order_id',
+  )), 'order_id'),
   'a second order can be created'
 );
 update orders set razorpay_order_id = 'order_mismatch' where status = 'pending_payment';
@@ -112,6 +128,87 @@ select is(
   'a wrong amount does not mark the order paid'
 );
 select is((select status from orders where razorpay_order_id = 'order_mismatch'), 'pending_payment', 'the mismatched order stays unpaid');
+
+select app.adjust_stock((select id from product_variants where sku = 'CE-BOX'), 3, 'received', null, 'refund stock');
+
+create temporary table pg_temp.created_refund_once on commit drop as
+select public.create_checkout_order(jsonb_build_object(
+  'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
+  'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000003'),
+  'address', jsonb_build_object('line1', '3 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+)) as result;
+update orders set razorpay_order_id = 'order_refund_once'
+where id = ((select result from pg_temp.created_refund_once) ->> 'order_id')::uuid;
+select public.mark_order_paid(
+  'order_refund_once',
+  jsonb_build_object('id', 'pay_refund_once', 'amount', (select total_paise from orders where razorpay_order_id = 'order_refund_once'), 'method', 'upi')
+);
+select public.mark_order_refunded('pay_refund_once', jsonb_build_object('id', 'rfnd_once', 'amount', 1000));
+select public.mark_order_refunded('pay_refund_once', jsonb_build_object('id', 'rfnd_once', 'amount', 1000));
+select is(
+  (select refunded_paise from payments where razorpay_payment_id = 'pay_refund_once'),
+  1000,
+  'the same refund id is counted once'
+);
+
+create temporary table pg_temp.created_refund_full on commit drop as
+select public.create_checkout_order(jsonb_build_object(
+  'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
+  'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000004'),
+  'address', jsonb_build_object('line1', '4 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+)) as result;
+update orders set razorpay_order_id = 'order_refund_full'
+where id = ((select result from pg_temp.created_refund_full) ->> 'order_id')::uuid;
+select public.mark_order_paid(
+  'order_refund_full',
+  jsonb_build_object('id', 'pay_refund_full', 'amount', (select total_paise from orders where razorpay_order_id = 'order_refund_full'), 'method', 'upi')
+);
+select public.mark_order_refunded(
+  'pay_refund_full',
+  jsonb_build_object('id', 'rfnd_a', 'amount', 200000)
+);
+select public.mark_order_refunded(
+  'pay_refund_full',
+  jsonb_build_object('id', 'rfnd_b', 'amount', (select total_paise - 200000 from orders where razorpay_order_id = 'order_refund_full'))
+);
+select is(
+  (select status from payments where razorpay_payment_id = 'pay_refund_full'),
+  'refunded',
+  'partial refunds that add up are a full refund'
+);
+select is(
+  (select status from orders where razorpay_order_id = 'order_refund_full'),
+  'refunded',
+  'a fully refunded payment refunds the order'
+);
+
+create temporary table pg_temp.created_cancel on commit drop as
+select public.create_checkout_order(jsonb_build_object(
+  'items', jsonb_build_array(jsonb_build_object('sku', 'CE-BOX', 'qty', 1)),
+  'contact', jsonb_build_object('name', 'Ada', 'mobile', '+919000000005'),
+  'address', jsonb_build_object('line1', '5 Road', 'city', 'Hyderabad', 'state', 'Telangana', 'pincode', '500001')
+)) as result;
+update orders set razorpay_order_id = 'order_cancel'
+where id = ((select result from pg_temp.created_cancel) ->> 'order_id')::uuid;
+select public.cancel_checkout_order((select id from orders where razorpay_order_id = 'order_cancel'), 'buyer left');
+select is(
+  (public.mark_order_paid(
+    'order_cancel',
+    jsonb_build_object('id', 'pay_cancel', 'amount', (select total_paise from orders where razorpay_order_id = 'order_cancel'), 'method', 'upi')
+  ) ->> 'late')::boolean,
+  true,
+  'a capture on a cancelled order is recorded and left cancelled'
+);
+select is(
+  (select status from orders where razorpay_order_id = 'order_cancel'),
+  'cancelled',
+  'a cancelled order is not reopened'
+);
+select is(
+  (select count(*)::int from stock_movements where order_id = (select id from orders where razorpay_order_id = 'order_cancel') and reason = 'sale'),
+  0,
+  'a cancelled capture does not change stock'
+);
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
 select throws_ok(
@@ -152,6 +249,7 @@ select ok(
 select pg_temp.act_as_anon();
 select throws_ok('select * from payments', '42501', null, 'anon cannot read payments');
 select throws_ok('select * from webhook_events', '42501', null, 'anon cannot read webhook events');
+select throws_ok('select * from payment_refunds', '42501', null, 'anon cannot read refunds');
 
 select * from finish();
 rollback;
