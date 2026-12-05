@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
+import { rememberAdminReturn } from '../lib/adminReturn';
 import { waLink } from '../lib/wa';
 
 const TYPES = [
@@ -52,6 +53,12 @@ type ConsentRow = {
   captured_at: string;
 };
 
+type AlertRow = {
+  status: string;
+  sent_at: string | null;
+  attempts: number;
+};
+
 function received(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata',
@@ -71,6 +78,13 @@ function hashRef(): string {
   return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('ref') ?? '';
 }
 
+function alertCopy(row: AlertRow | null): string {
+  if (!row || row.status === 'skipped') return 'No alert for this type';
+  if (row.status === 'sent') return `Team alerted ${row.sent_at ? received(row.sent_at) : ''}`.trim();
+  if (row.status === 'throttled') return 'Alert held during a spike';
+  return 'Alert failed (will retry)';
+}
+
 export function AdminLeadsPage() {
   const session = useAdminSession();
   const [rows, setRows] = useState<LeadRow[]>([]);
@@ -82,6 +96,8 @@ export function AdminLeadsPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<LeadRow | null>(null);
   const [consents, setConsents] = useState<ConsentRow[]>([]);
+  const [alert, setAlert] = useState<AlertRow | null>(null);
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [statusError, setStatusError] = useState('');
 
   const load = useCallback(async () => {
@@ -101,7 +117,10 @@ export function AdminLeadsPage() {
       .order('created_at', { ascending: false })
       .range(page * 25, page * 25 + 24);
     if (type !== 'all') query = query.eq('type', type);
-    if (status === 'all') query = query.neq('status', 'spam');
+    if (overdueOnly) {
+      const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      query = query.eq('status', 'new').lt('created_at', cutoff);
+    } else if (status === 'all') query = query.neq('status', 'spam');
     else query = query.eq('status', status);
     if (refQuery) query = query.eq('ref_no', search.trim().toUpperCase());
     if (mobileQuery) query = query.ilike('contact.mobile_e164', `%${digits}%`);
@@ -116,11 +135,16 @@ export function AdminLeadsPage() {
     setCount(total ?? list.length);
     const wanted = hashRef().toUpperCase();
     if (wanted) setSelected(list.find((row) => row.ref_no === wanted) ?? list[0] ?? null);
-  }, [page, search, session.status, status, type]);
+  }, [overdueOnly, page, search, session.status, status, type]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (session.status === 'ready') return;
+    rememberAdminReturn();
+  }, [session.status]);
 
   useEffect(() => {
     const contactId = selected?.contact?.id;
@@ -134,6 +158,19 @@ export function AdminLeadsPage() {
       .eq('contact_id', contactId)
       .order('captured_at', { ascending: false })
       .then(({ data }) => setConsents((data ?? []) as ConsentRow[]));
+  }, [selected]);
+
+  useEffect(() => {
+    if (!supabase || !selected) {
+      setAlert(null);
+      return;
+    }
+    supabase
+      .from('lead_alerts')
+      .select('status, sent_at, attempts')
+      .eq('lead_id', selected.id)
+      .maybeSingle()
+      .then(({ data }) => setAlert((data ?? null) as AlertRow | null));
   }, [selected]);
 
   async function changeStatus(id: string, next: LeadStatus) {
@@ -160,7 +197,11 @@ export function AdminLeadsPage() {
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <p className="text-sm text-ink">{message}</p>
-        <a href="/#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
+        <a
+          href="/#/admin"
+          className="mt-4 inline-block text-sm font-semibold text-leaf underline"
+          onClick={rememberAdminReturn}
+        >
           Go to staff sign-in
         </a>
       </main>
@@ -178,12 +219,12 @@ export function AdminLeadsPage() {
           Staff account
         </a>
       </div>
-      <div className="mb-4 grid gap-2 sm:grid-cols-3">
+      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={type} onChange={(event) => { setPage(0); setType(event.target.value as LeadType | 'all'); }}>
           <option value="all">All types</option>
           {TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
-        <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={status} onChange={(event) => { setPage(0); setStatus(event.target.value as LeadStatus | 'all'); }}>
+        <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={status} onChange={(event) => { setPage(0); setOverdueOnly(false); setStatus(event.target.value as LeadStatus | 'all'); }}>
           <option value="all">All except spam</option>
           {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
@@ -193,6 +234,17 @@ export function AdminLeadsPage() {
           value={search}
           onChange={(event) => { setPage(0); setSearch(event.target.value); }}
         />
+        <button
+          type="button"
+          aria-pressed={overdueOnly}
+          className={`rounded-full border px-3 py-2 text-sm ${overdueOnly ? 'border-leaf bg-leaf/10' : 'border-ink/15 bg-white'}`}
+          onClick={() => {
+            setPage(0);
+            setOverdueOnly((value) => !value);
+          }}
+        >
+          Waiting over 24h
+        </button>
       </div>
       {error && <p className="mb-4 text-sm text-chilli">{error}</p>}
       {!error && rows.length === 0 && (
@@ -253,6 +305,7 @@ export function AdminLeadsPage() {
             </select>
           </div>
           {statusError && <p className="mt-2 text-xs text-chilli">{statusError}</p>}
+          <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             <div><dt className="text-ink-60">Type</dt><dd>{selected.type}</dd></div>
             <div><dt className="text-ink-60">Received</dt><dd>{received(selected.created_at)}</dd></div>

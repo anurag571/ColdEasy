@@ -28,6 +28,7 @@ import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminAccountPage } from './pages/AdminAccountPage';
+import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 
 import { CheckCircle2 } from 'lucide-react';
@@ -100,10 +101,11 @@ function AppContent() {
 
   const renderCurrentView = () => {
     if (isAdminView) {
-      if (
-        location.hash.startsWith('#/admin/leads') ||
-        location.hash.startsWith('#admin/leads')
-      ) {
+      const adminPath = location.hash.split('?')[0];
+      if (adminPath === '#/admin/settings/alerts' || adminPath === '#admin/settings/alerts') {
+        return <AdminAlertSettingsPage />;
+      }
+      if (adminPath === '#/admin/leads' || adminPath === '#admin/leads' || adminPath.startsWith('#/admin/leads/') || adminPath.startsWith('#admin/leads/')) {
         return <AdminLeadsPage />;
       }
       return <AdminAccountPage />;

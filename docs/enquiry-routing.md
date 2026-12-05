@@ -1,10 +1,13 @@
 # Enquiry routing
 
-The contact form records `enquiry_type`. Delivery to a person is a backend job. Do not put these addresses in the website bundle.
+Instant alerts are queued on the lead row. The `lead-alerts` function emails the route below. Signup and notify-me are counts in the daily digest only.
 
-| enquiry_type | Owner | Inbox |
-|---|---|---|
-| customer, bulk | Rishabh Anand | `TODO(client): rishab@ or rishabh@temperatetech.com? The sheet spells it both ways.` |
-| partner, media | Sanchi Madan | sanchi@temperatetech.com |
+| Lead | alert_route |
+|---|---|
+| Product enquiry, bulk, contact | sales |
+| Partner, distributor, affiliate, and a contact whose `answers.enquiry_type` is `media` | partners |
+| Privacy (data requests), digest rows older than 48 hours, and burst notices | escalation |
 
-Recommended: route through role inboxes (sales@, partners@ on coldeasy.in) that forward to these people, so staff changes do not need a code change.
+The owner edits recipients at `#/admin/settings/alerts`. Use role inboxes (`sales@`, `partners@`, and an escalation inbox on `coldeasy.in`) that forward to the people who answer them, so a staff change does not need a code change.
+
+On staging the table is ignored. Mail goes only to the staging test address, with `[STAGING]` on the subject.

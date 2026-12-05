@@ -1,6 +1,6 @@
 # Routing and SEO
 
-Public pages use real paths (`/products/coldeasy-box`). Admin stays on the hash at the site root (`/#/admin`, `/#/admin/leads?ref=...`).
+Public pages use real paths (`/products/coldeasy-box`). Admin stays on the hash at the site root (`/#/admin`, `/#/admin/leads?ref=...`, `/#/admin/settings/alerts`). A path such as `/admin/leads?ref=...` is rewritten to that hash before the staff page stores the return link.
 
 `npm run build` runs Vite, then `scripts/generate-static-routes.ts`. That script copies `dist/index.html` to `dist/<path>/index.html` and injects the route's title, description, canonical, Open Graph, Twitter tags, robots, and JSON-LD. The page body is still rendered by React.
 

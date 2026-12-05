@@ -110,6 +110,103 @@ export type Database = {
         };
         Relationships: [];
       };
+      // hand-added, replace with gen types after db push
+      alert_digests: {
+        Row: {
+          counts: Json;
+          created_at: string;
+          digest_date: string;
+          sent_at: string | null;
+          status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Insert: {
+          counts?: Json;
+          created_at?: string;
+          digest_date: string;
+          sent_at?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Update: {
+          counts?: Json;
+          created_at?: string;
+          digest_date?: string;
+          sent_at?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Relationships: [];
+      };
+      alert_recipients: {
+        Row: {
+          created_at: string;
+          email: string;
+          id: string;
+          is_active: boolean;
+          label: string | null;
+          route: 'sales' | 'partners' | 'escalation';
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          email: string;
+          id?: string;
+          is_active?: boolean;
+          label?: string | null;
+          route: 'sales' | 'partners' | 'escalation';
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          id?: string;
+          is_active?: boolean;
+          label?: string | null;
+          route?: 'sales' | 'partners' | 'escalation';
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      lead_alerts: {
+        Row: {
+          attempts: number;
+          channel: string;
+          claimed_at: string | null;
+          created_at: string;
+          id: string;
+          last_http_status: number | null;
+          lead_id: string;
+          provider_message_id: string | null;
+          route: 'sales' | 'partners' | 'escalation';
+          sent_at: string | null;
+          status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Insert: {
+          attempts?: number;
+          channel?: string;
+          claimed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          last_http_status?: number | null;
+          lead_id: string;
+          provider_message_id?: string | null;
+          route: 'sales' | 'partners' | 'escalation';
+          sent_at?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Update: {
+          attempts?: number;
+          channel?: string;
+          claimed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          last_http_status?: number | null;
+          lead_id?: string;
+          provider_message_id?: string | null;
+          route?: 'sales' | 'partners' | 'escalation';
+          sent_at?: string | null;
+          status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Relationships: [];
+      };
       consents: {
         Row: {
           captured_at: string;
@@ -713,6 +810,45 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      alert_environment: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      claim_lead_alerts: {
+        Args: { p_lead_ref?: string; p_limit: number };
+        Returns: {
+          alert_id: string;
+          created_at: string;
+          product_name: string | null;
+          quantity: number | null;
+          ref_no: string;
+          route: 'sales' | 'partners' | 'escalation';
+          state: string | null;
+          type:
+            | 'signup'
+            | 'product_enquiry'
+            | 'bulk'
+            | 'distributor'
+            | 'partner'
+            | 'affiliate'
+            | 'contact'
+            | 'notify_me'
+            | 'privacy';
+        }[];
+      };
+      finish_lead_alert: {
+        Args: {
+          p_alert_id: string;
+          p_http_status?: number | null;
+          p_provider_id?: string | null;
+          p_status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
+        };
+        Returns: undefined;
+      };
+      lead_digest_data: {
+        Args: { p_since: string };
+        Returns: Json;
+      };
       rate_limit_hit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -727,6 +863,8 @@ export type Database = {
     };
     Enums: {
       admin_role: 'owner' | 'operations' | 'marketing' | 'support' | 'reviewer' | 'developer';
+      alert_route: 'sales' | 'partners' | 'escalation';
+      alert_status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
       lead_status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost' | 'spam';
       lead_type:
         | 'signup'
@@ -875,6 +1013,8 @@ export const Constants = {
   public: {
     Enums: {
       admin_role: ['owner', 'operations', 'marketing', 'support', 'reviewer', 'developer'],
+      alert_route: ['sales', 'partners', 'escalation'],
+      alert_status: ['pending', 'sending', 'sent', 'failed', 'skipped', 'throttled'],
       lead_status: ['new', 'contacted', 'qualified', 'won', 'lost', 'spam'],
       lead_type: [
         'signup',

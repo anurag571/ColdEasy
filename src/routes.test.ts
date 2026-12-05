@@ -98,6 +98,7 @@ describe('legacyHashToPath', () => {
     expect(legacyHashToPath('#/admin/settings/alerts')).toBeNull();
     expect(legacyHashToPath('#access_token=abc&type=invite')).toBeNull();
     expect(legacyHashToPath('#error=access_denied')).toBeNull();
+    expect(legacyHashToPath('#error_code=otp_expired')).toBeNull();
     expect(legacyHashToPath('#')).toBeNull();
     expect(legacyHashToPath('#/')).toBeNull();
   });
