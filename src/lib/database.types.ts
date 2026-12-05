@@ -1046,7 +1046,7 @@ export type Database = {
         Relationships: [];
       };
       lead_notes: {
-        Row: { actor_id: string; body: string; created_at: string; id: number; kind: string; lead_id: string };
+        Row: { actor_id: string; body: string; created_at: string; id: string; kind: string; lead_id: string };
         Insert: { actor_id: string; body: string; kind: string; lead_id: string };
         Update: { body?: string };
         Relationships: [];
@@ -1137,6 +1137,7 @@ export type Database = {
       admin_export_contacts: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_export_leads: { Args: { p_from?: string; p_to?: string; p_type?: string }; Returns: Json };
       admin_set_follow_up: { Args: { p_at: string; p_lead_id: string }; Returns: undefined };
+      admin_save_product_specs: { Args: { p_product_id: string; p_specs: Json }; Returns: undefined };
       admin_set_lead_status: { Args: { p_lead_id: string; p_lost_reason?: string; p_status: string }; Returns: undefined };
       admin_todo_counts: {
         Args: Record<PropertyKey, never>;

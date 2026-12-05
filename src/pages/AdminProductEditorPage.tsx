@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { highlightError, moveSpec, specSavePayload, type SpecDraft } from '../lib/adminDesk';
 import { guardMessage, seoCounter, shouldBlockLeave } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -48,7 +49,10 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [history, setHistory] = useState<Array<{ at: string; actor_name: string | null; action: string; changed_columns: string[] }>>([]);
+  const [specs, setSpecs] = useState<SpecDraft[]>([]);
+  const [highlights, setHighlights] = useState<Array<{ text: string; claim_id: string }>>([]);
+  const [faqs, setFaqs] = useState<Array<{ question: string; answer: string }>>([]);
+  const [history, setHistory] = useState<Array<{ at: string; table_name?: string; actor_name: string | null; action: string; changed_columns: string[] }>>([]);
   const [rebuild, setRebuild] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,6 +68,17 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           return;
         }
         setProduct(data as Product);
+        if (!supabase) return;
+        const productId = (data as Product).id;
+        supabase.from('product_specs').select('section, label, value, sort_order').eq('product_id', productId).is('variant_id', null).order('sort_order').then(({ data: specRows }) => {
+          setSpecs((specRows ?? []).map((row) => ({ section: row.section, label: row.label, value: row.value })));
+        });
+        supabase.from('product_highlights').select('text, claim_id, sort_order').eq('product_id', productId).is('variant_id', null).order('sort_order').then(({ data: highlightRows }) => {
+          setHighlights((highlightRows ?? []).map((row) => ({ text: row.text, claim_id: row.claim_id ?? '' })));
+        });
+        supabase.from('faqs').select('question, answer, sort_order').eq('product_id', productId).order('sort_order').then(({ data: faqRows }) => {
+          setFaqs((faqRows ?? []).map((row) => ({ question: row.question, answer: row.answer })));
+        });
       });
     supabase
       .from('site_rebuilds')
@@ -103,18 +118,86 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
   async function save() {
     if (!supabase || !product) return;
     setError('');
-    const { error: updateError } = await supabase.from('products').update({
-      name: product.name,
-      short_description: product.short_description,
-      best_for: product.best_for,
-      not_for: product.not_for,
-      seo_title: product.seo_title,
-      seo_description: product.seo_description,
-      spec_sheet_path: product.spec_sheet_path,
-    }).eq('id', product.id);
-    if (updateError) {
-      setError(guardMessage(updateError.message));
-      return;
+    if (tab === 'specs') {
+      const role = session.status === 'ready' ? session.role : '';
+      if (role === 'owner' || role === 'operations' || role === 'developer') {
+        const { error: rpcError } = await supabase.rpc('admin_save_product_specs', {
+          p_product_id: product.id,
+          p_specs: specSavePayload(specs),
+        });
+        if (rpcError) {
+          setError(guardMessage(rpcError.message));
+          return;
+        }
+      } else {
+        const { error: deleteError } = await supabase.from('product_specs').delete().eq('product_id', product.id).is('variant_id', null);
+        if (deleteError) {
+          setError(guardMessage(deleteError.message));
+          return;
+        }
+        if (specs.length > 0) {
+          const { error: insertError } = await supabase.from('product_specs').insert(specSavePayload(specs).map((row) => ({ ...row, product_id: product.id })));
+          if (insertError) {
+            setError(guardMessage(insertError.message));
+            return;
+          }
+        }
+      }
+    } else if (tab === 'highlights') {
+      const blocked = highlights.map((row) => highlightError(row.text)).find(Boolean);
+      if (blocked) {
+        setError(blocked);
+        return;
+      }
+      const { error: deleteError } = await supabase.from('product_highlights').delete().eq('product_id', product.id).is('variant_id', null);
+      if (deleteError) {
+        setError(guardMessage(deleteError.message));
+        return;
+      }
+      if (highlights.length > 0) {
+        const { error: insertError } = await supabase.from('product_highlights').insert(
+          highlights.map((row, index) => ({ product_id: product.id, text: row.text.trim(), claim_id: row.claim_id.trim() || null, sort_order: index * 10 })),
+        );
+        if (insertError) {
+          setError(guardMessage(insertError.message));
+          return;
+        }
+      }
+    } else if (tab === 'faqs') {
+      const { error: deleteError } = await supabase.from('faqs').delete().eq('product_id', product.id);
+      if (deleteError) {
+        setError(guardMessage(deleteError.message));
+        return;
+      }
+      if (faqs.length > 0) {
+        const { error: insertError } = await supabase.from('faqs').insert(
+          faqs.map((row, index) => ({
+            product_id: product.id,
+            question: row.question.trim(),
+            answer: row.answer.trim(),
+            is_published: true,
+            sort_order: index * 10,
+          })),
+        );
+        if (insertError) {
+          setError(guardMessage(insertError.message));
+          return;
+        }
+      }
+    } else {
+      const { error: updateError } = await supabase.from('products').update({
+        name: product.name,
+        short_description: product.short_description,
+        best_for: product.best_for,
+        not_for: product.not_for,
+        seo_title: product.seo_title,
+        seo_description: product.seo_description,
+        spec_sheet_path: product.spec_sheet_path,
+      }).eq('id', product.id);
+      if (updateError) {
+        setError(guardMessage(updateError.message));
+        return;
+      }
     }
     setDirty(false);
     setSaved('Live on the site now. Search listing updates in about 10 minutes.');
@@ -132,20 +215,21 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
 
   async function loadHistory() {
     if (!supabase || !product) return;
-    const { data, error: rpcError } = await supabase.rpc('admin_audit_search', {
-      p_table: 'products',
-      p_actor: undefined,
-      p_from: undefined,
-      p_to: undefined,
-      p_row_id: product.id,
-      p_limit: 20,
-      p_offset: 0,
-    });
-    if (rpcError) {
-      setError(guardMessage(rpcError.message));
-      return;
+    const tables = ['products', 'product_specs', 'product_highlights', 'faqs'] as const;
+    const collected: typeof history = [];
+    for (const table of tables) {
+      const { data, error: rpcError } = await supabase.rpc('admin_audit_search', {
+        p_table: table,
+        p_limit: 20,
+        p_offset: 0,
+      });
+      if (rpcError) {
+        setError(guardMessage(rpcError.message));
+        return;
+      }
+      collected.push(...((data ?? []) as typeof history).map((row) => ({ ...row, table_name: table })));
     }
-    setHistory((data ?? []) as typeof history);
+    setHistory(collected);
     setTab('history');
   }
 
@@ -213,13 +297,63 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
             {missingTax.length > 0 && <p className="text-sm text-chilli">{missingTax.length} variant{missingTax.length === 1 ? '' : 's'} cannot be sold online.</p>}
           </ul>
         )}
-        {tab === 'specs' && <p className="text-sm text-ink-60">Specs stay on the product. Add and reorder them from this tab once the row is loaded in the catalogue editor. Saving a spec uses the same product update rules.</p>}
-        {tab === 'highlights' && <p className="text-sm text-ink-60">Highlight text cannot contain [TBC] or [CONFIRM]. The database refuses those words.</p>}
-        {tab === 'faqs' && <p className="text-sm text-ink-60">FAQs for this product are edited here and stay unpublished until an owner publishes the product.</p>}
+        {tab === 'specs' && (
+          <div className="space-y-3">
+            {['measurements', 'features_specs', 'materials_care'].map((section) => (
+              <section key={section}>
+                <h3 className="text-xs font-bold uppercase">{section.replaceAll('_', ' ')}</h3>
+                {specs.map((row, index) => row.section === section && (
+                  <div key={`${section}-${index}`} className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                    <input aria-label={`${section} label ${index}`} className="rounded-xl border px-3 py-2 text-sm" value={row.label} onChange={(event) => { setSpecs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, label: event.target.value } : item)); setDirty(true); }} />
+                    <input aria-label={`${section} value ${index}`} className="rounded-xl border px-3 py-2 text-sm" value={row.value} onChange={(event) => { setSpecs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, value: event.target.value } : item)); setDirty(true); }} />
+                    <span className="flex gap-1">
+                      <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setSpecs((current) => moveSpec(current, index, -1)); setDirty(true); }}>Up</button>
+                      <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setSpecs((current) => moveSpec(current, index, 1)); setDirty(true); }}>Down</button>
+                      <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setSpecs((current) => current.filter((_, itemIndex) => itemIndex !== index)); setDirty(true); }}>Delete</button>
+                    </span>
+                  </div>
+                ))}
+                <button type="button" className="mt-2 text-sm text-leaf underline" onClick={() => { setSpecs((current) => [...current, { section, label: '', value: '' }]); setDirty(true); }}>Add row</button>
+              </section>
+            ))}
+          </div>
+        )}
+        {tab === 'highlights' && (
+          <div className="space-y-2">
+            {highlights.map((row, index) => (
+              <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <input aria-label={`Highlight ${index}`} className="rounded-xl border px-3 py-2 text-sm" value={row.text} onChange={(event) => { setHighlights((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item)); setDirty(true); setError(highlightError(event.target.value) ?? ''); }} />
+                <input aria-label={`Claim ${index}`} className="rounded-xl border px-3 py-2 text-sm" placeholder="Claim id" value={row.claim_id} onChange={(event) => { setHighlights((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, claim_id: event.target.value } : item)); setDirty(true); }} />
+                <span className="flex gap-1">
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setHighlights((current) => moveSpec(current, index, -1)); setDirty(true); }}>Up</button>
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setHighlights((current) => moveSpec(current, index, 1)); setDirty(true); }}>Down</button>
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setHighlights((current) => current.filter((_, itemIndex) => itemIndex !== index)); setDirty(true); }}>Delete</button>
+                </span>
+              </div>
+            ))}
+            <button type="button" className="text-sm text-leaf underline" onClick={() => { setHighlights((current) => [...current, { text: '', claim_id: '' }]); setDirty(true); }}>Add highlight</button>
+          </div>
+        )}
+        {tab === 'faqs' && (
+          <div className="space-y-2">
+            {faqs.map((row, index) => (
+              <div key={index} className="grid gap-2">
+                <input aria-label={`Question ${index}`} className="rounded-xl border px-3 py-2 text-sm" value={row.question} onChange={(event) => { setFaqs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, question: event.target.value } : item)); setDirty(true); }} />
+                <textarea aria-label={`Answer ${index}`} className="rounded-xl border px-3 py-2 text-sm" value={row.answer} onChange={(event) => { setFaqs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, answer: event.target.value } : item)); setDirty(true); }} />
+                <span className="flex gap-1">
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setFaqs((current) => moveSpec(current, index, -1)); setDirty(true); }}>Up</button>
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setFaqs((current) => moveSpec(current, index, 1)); setDirty(true); }}>Down</button>
+                  <button type="button" className="rounded-full border px-2 text-xs" onClick={() => { setFaqs((current) => current.filter((_, itemIndex) => itemIndex !== index)); setDirty(true); }}>Delete</button>
+                </span>
+              </div>
+            ))}
+            <button type="button" className="text-sm text-leaf underline" onClick={() => { setFaqs((current) => [...current, { question: '', answer: '' }]); setDirty(true); }}>Add FAQ</button>
+          </div>
+        )}
         {tab === 'history' && (
           <ul className="space-y-2 text-sm">
             {history.map((row) => (
-              <li key={`${row.at}-${row.action}`}>{row.at} · {row.actor_name ?? 'Someone'} · {row.action} · {row.changed_columns.join(', ')}</li>
+              <li key={`${row.table_name}-${row.at}-${row.action}`}>{row.at} · {row.table_name} · {row.actor_name ?? 'Someone'} · {row.action} · {row.changed_columns.join(', ')}</li>
             ))}
             {history.length === 0 && <li>No history yet.</li>}
           </ul>
@@ -229,7 +363,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         {rebuild && <p className="mt-1 text-xs text-ink-60">Last site rebuild {rebuild}</p>}
         <div className="sticky bottom-16 mt-4 flex flex-wrap gap-2 bg-sand py-2">
           <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white" onClick={save}>Save</button>
-          <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setDirty(false)}>Discard</button>
+          <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => window.location.reload()}>Discard</button>
           {owner && !product.is_published && !product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ is_published: true })}>Publish</button>}
           {owner && product.is_published && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ is_published: false })}>Hide</button>}
           {owner && !product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ archived_at: new Date().toISOString(), is_published: false })}>Archive</button>}
