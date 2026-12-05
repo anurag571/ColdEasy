@@ -1,10 +1,14 @@
 import {
   Bell,
+  ClipboardList,
   Home,
   Inbox,
   Package,
+  ScrollText,
   Settings,
+  Shield,
   Store,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -27,7 +31,11 @@ const STAFF: AdminRole[] = ['owner', 'operations', 'marketing', 'support', 'revi
 export const ADMIN_NAV: NavItem[] = [
   { label: 'Home', hash: '#/admin', roles: STAFF, icon: Home },
   { label: 'Leads', hash: '#/admin/leads', roles: ['owner', 'operations', 'marketing', 'support'], icon: Inbox },
-  { label: 'Inventory', hash: '#/admin/inventory', roles: ['owner', 'operations', 'support'], icon: Package },
+  { label: 'Products', hash: '#/admin/products', roles: ['owner', 'operations', 'marketing', 'support'], icon: Package },
+  { label: 'Inventory', hash: '#/admin/inventory', roles: ['owner', 'operations', 'support'], icon: ClipboardList },
+  { label: 'Team', hash: '#/admin/team', roles: ['owner'], icon: Users },
+  { label: 'Audit', hash: '#/admin/audit', roles: ['owner', 'operations'], icon: ScrollText },
+  { label: 'Privacy', hash: '#/admin/privacy', roles: ['owner'], icon: Shield },
   {
     label: 'Settings',
     hash: '#/admin/settings',

@@ -36,10 +36,15 @@ export type Database = {
       admin_users: {
         Row: {
           access_expires_at: string | null;
+          access_reason: string | null;
           created_at: string;
+          deactivated_at: string | null;
+          email: string | null;
           full_name: string;
           id: string;
+          invited_at: string | null;
           is_active: boolean;
+          last_sign_in_at: string | null;
           locales: string[];
           role: Database['public']['Enums']['admin_role'];
           updated_at: string;
@@ -255,7 +260,8 @@ export type Database = {
           email: string | null;
           gstin: string | null;
           id: string;
-          mobile_e164: string;
+          erased_at: string | null;
+          mobile_e164: string | null;
           name: string | null;
           persona: string | null;
           pincode: string | null;
@@ -344,7 +350,10 @@ export type Database = {
           created_at: string;
           district: string | null;
           id: string;
+          last_contacted_at: string | null;
+          lost_reason: string | null;
           message: string | null;
+          next_follow_up_at: string | null;
           organisation: string | null;
           owner_id: string | null;
           product_id: string | null;
@@ -719,8 +728,10 @@ export type Database = {
       };
       product_variants: {
         Row: {
+          archived_at: string | null;
           created_at: string;
           emi_eligible: boolean;
+          price_floor_paise: number | null;
           gst_rate_bps: number | null;
           height_mm: number | null;
           hsn_code: string | null;
@@ -897,6 +908,7 @@ export type Database = {
       shop_settings: {
         Row: {
           checkout_enabled: boolean;
+          data_request_days: number;
           free_shipping_above_paise: number;
           id: number;
           lead_response_hours: number;
@@ -921,6 +933,7 @@ export type Database = {
         };
         Update: {
           checkout_enabled?: boolean;
+          data_request_days?: number;
           free_shipping_above_paise?: number;
           id?: number;
           lead_response_hours?: number;
@@ -968,6 +981,7 @@ export type Database = {
       };
       products: {
         Row: {
+          archived_at: string | null;
           best_for: string[];
           created_at: string;
           id: string;
@@ -975,9 +989,12 @@ export type Database = {
           name: string;
           not_for: string[];
           range_group: string;
+          seo_description: string | null;
+          seo_title: string | null;
           short_description: string | null;
           slug: string;
           sort_order: number;
+          spec_sheet_path: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -995,6 +1012,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          archived_at?: string | null;
           best_for?: string[];
           created_at?: string;
           id?: string;
@@ -1002,11 +1020,47 @@ export type Database = {
           name?: string;
           not_for?: string[];
           range_group?: string;
+          seo_description?: string | null;
+          seo_title?: string | null;
           short_description?: string | null;
           slug?: string;
           sort_order?: number;
+          spec_sheet_path?: string | null;
           updated_at?: string;
         };
+        Relationships: [];
+      };
+      data_requests: {
+        Row: {
+          contact_id: string;
+          due_at: string;
+          id: string;
+          identity_verified_at: string | null;
+          outcome_note: string | null;
+          ref_no: string;
+          status: Database['public']['Enums']['data_request_status'];
+          type: Database['public']['Enums']['data_request_type'];
+        };
+        Insert: { contact_id: string; due_at: string; id?: string; type: Database['public']['Enums']['data_request_type'] };
+        Update: { identity_verified_at?: string | null; outcome_note?: string | null; status?: Database['public']['Enums']['data_request_status'] };
+        Relationships: [];
+      };
+      lead_notes: {
+        Row: { actor_id: string; body: string; created_at: string; id: number; kind: string; lead_id: string };
+        Insert: { actor_id: string; body: string; kind: string; lead_id: string };
+        Update: { body?: string };
+        Relationships: [];
+      };
+      export_log: {
+        Row: { at: string; export_kind: string; id: number; row_count: number };
+        Insert: { export_kind: string; row_count: number };
+        Update: { export_kind?: string };
+        Relationships: [];
+      };
+      site_rebuilds: {
+        Row: { id: number; reason: string | null; requested_at: string; status: string; triggered_at: string | null };
+        Insert: { reason?: string | null; requested_by?: string | null };
+        Update: { status?: string; triggered_at?: string | null };
         Relationships: [];
       };
     };
@@ -1063,6 +1117,27 @@ export type Database = {
           reason: string;
         }[];
       };
+      admin_assign_lead: { Args: { p_lead_id: string; p_owner_id: string }; Returns: undefined };
+      admin_audit_search: {
+        Args: { p_actor?: string; p_from?: string; p_limit?: number; p_offset?: number; p_row_id?: string; p_table?: string; p_to?: string };
+        Returns: {
+          action: string;
+          actor_name: string | null;
+          actor_role: string | null;
+          after: Json | null;
+          at: string;
+          before: Json | null;
+          changed_columns: string[];
+          row_id: string;
+          table_name: string;
+        }[];
+      };
+      admin_erase_contact: { Args: { p_contact_id: string; p_request_id: string }; Returns: undefined };
+      admin_export_contact_data: { Args: { p_contact_id: string }; Returns: Json };
+      admin_export_contacts: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_export_leads: { Args: { p_from?: string; p_to?: string; p_type?: string }; Returns: Json };
+      admin_set_follow_up: { Args: { p_at: string; p_lead_id: string }; Returns: undefined };
+      admin_set_lead_status: { Args: { p_lead_id: string; p_lost_reason?: string; p_status: string }; Returns: undefined };
       admin_todo_counts: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
@@ -1124,6 +1199,8 @@ export type Database = {
     };
     Enums: {
       admin_role: 'owner' | 'operations' | 'marketing' | 'support' | 'reviewer' | 'developer';
+      data_request_status: 'open' | 'verifying_identity' | 'in_progress' | 'done' | 'rejected';
+      data_request_type: 'access' | 'correction' | 'erasure' | 'withdraw_consent' | 'grievance' | 'other';
       alert_route: 'sales' | 'partners' | 'escalation';
       alert_status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
       lead_status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost' | 'spam';

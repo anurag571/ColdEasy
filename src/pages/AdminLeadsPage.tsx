@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn } from '../lib/adminReturn';
 import { formatIst } from '../lib/format';
+import { guardMessage } from '../lib/staffCopy';
 import { waLink } from '../lib/wa';
 
 const TYPES = [
@@ -173,9 +174,18 @@ export function AdminLeadsPage() {
   async function changeStatus(id: string, next: LeadStatus) {
     if (!supabase) return;
     setStatusError('');
-    const { error: updateError } = await supabase.from('leads').update({ status: next }).eq('id', id);
+    const reason = next === 'lost' ? window.prompt('Why was this lead lost?') ?? '' : '';
+    if (next === 'lost' && !reason.trim()) {
+      setStatusError('A lost lead needs a reason.');
+      return;
+    }
+    const { error: updateError } = await supabase.rpc('admin_set_lead_status', {
+      p_lead_id: id,
+      p_status: next,
+      p_lost_reason: reason,
+    });
     if (updateError) {
-      setStatusError(updateError.message);
+      setStatusError(guardMessage(updateError.message));
       return;
     }
     await load();
@@ -294,6 +304,64 @@ export function AdminLeadsPage() {
             </select>
           </div>
           {statusError && <p className="mt-2 text-xs text-chilli">{statusError}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>Create quote (coming next)</button>
+            <button
+              type="button"
+              className="rounded-full border px-3 py-1 text-xs"
+              onClick={async () => {
+                if (!supabase) return;
+                const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {});
+                if (rpcError || !Array.isArray(data)) {
+                  setStatusError(rpcError ? guardMessage(rpcError.message) : 'Export failed');
+                  return;
+                }
+                const rows = data as Record<string, unknown>[];
+                const keys = rows[0] ? Object.keys(rows[0]) : [];
+                const csv = [keys.join(','), ...rows.map((row) => keys.map((key) => JSON.stringify(row[key] ?? '')).join(','))].join('\n');
+                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'leads.csv';
+                link.click();
+                URL.revokeObjectURL(url);
+                setStatusError('Export logged');
+              }}
+            >
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-3 py-1 text-xs"
+              onClick={async () => {
+                if (!supabase || !selected) return;
+                const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
+                  p_lead_id: selected.id,
+                  p_at: new Date(Date.now() + 86400000).toISOString(),
+                });
+                setStatusError(rpcError ? guardMessage(rpcError.message) : 'Follow-up set for tomorrow');
+              }}
+            >
+              Follow up tomorrow
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-3 py-1 text-xs"
+              onClick={async () => {
+                if (!supabase || !selected || !session.userId) return;
+                const { error: noteError } = await supabase.from('lead_notes').insert({
+                  lead_id: selected.id,
+                  body: 'Called the person',
+                  kind: 'call',
+                  actor_id: session.userId,
+                });
+                setStatusError(noteError ? guardMessage(noteError.message) : 'Call logged');
+                await load();
+              }}
+            >
+              Log a call
+            </button>
+          </div>
           <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             <div><dt className="text-ink-60">Type</dt><dd>{selected.type}</dd></div>

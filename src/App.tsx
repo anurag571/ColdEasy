@@ -31,6 +31,11 @@ import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
+import { AdminProductsPage } from './pages/AdminProductsPage';
+import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
+import { AdminTeamPage } from './pages/AdminTeamPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminPrivacyPage } from './pages/AdminPrivacyPage';
 import { AdminProfilePage } from './pages/AdminProfilePage';
 import { AdminShopSettingsPage } from './pages/AdminShopSettingsPage';
 
@@ -111,6 +116,13 @@ function AppContent() {
       if (adminPath === '#/admin/settings/shop' || adminPath === '#admin/settings/shop') {
         return <AdminShopSettingsPage />;
       }
+      if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
+      if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
+        return <AdminProductEditorPage slug={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      }
+      if (adminPath === '#/admin/team' || adminPath === '#admin/team') return <AdminTeamPage />;
+      if (adminPath === '#/admin/audit' || adminPath === '#admin/audit') return <AdminAuditPage />;
+      if (adminPath === '#/admin/privacy' || adminPath === '#admin/privacy') return <AdminPrivacyPage />;
       if (adminPath === '#/admin/leads' || adminPath === '#admin/leads' || adminPath.startsWith('#/admin/leads/') || adminPath.startsWith('#admin/leads/')) {
         return <AdminLeadsPage />;
       }

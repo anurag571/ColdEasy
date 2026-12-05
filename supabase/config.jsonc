@@ -510,6 +510,8 @@
     "checkout": { "verify_jwt": false },
     "checkout-verify": { "verify_jwt": false },
     "razorpay-webhook": { "verify_jwt": false },
-    "order-status": { "verify_jwt": false }
+    "order-status": { "verify_jwt": false },
+    "admin-team": { "verify_jwt": true },
+    "site-rebuild": { "verify_jwt": false }
   }
 }

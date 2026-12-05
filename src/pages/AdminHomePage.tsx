@@ -10,6 +10,12 @@ type Counts = {
   alerts_failed_24h?: number;
   low_stock?: number;
   out_of_stock?: number;
+  follow_ups_due?: number;
+  leads_unassigned?: number;
+  variants_missing_tax?: number;
+  data_requests_open?: number;
+  data_requests_due_7d?: number;
+  data_requests_overdue?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -36,6 +42,42 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Wrong stock status',
     help: 'These still say in stock, but the quantity is zero.',
     href: '/#/admin/inventory?filter=wrong',
+  },
+  {
+    key: 'follow_ups_due',
+    title: 'Follow-ups due',
+    help: 'Leads whose follow-up date has arrived.',
+    href: '/#/admin/leads?followup=1',
+  },
+  {
+    key: 'leads_unassigned',
+    title: 'Unassigned leads',
+    help: 'New leads with nobody assigned, older than 2 hours.',
+    href: '/#/admin/leads?unassigned=1',
+  },
+  {
+    key: 'variants_missing_tax',
+    title: 'Variants missing tax',
+    help: 'A variant without GST or HSN cannot be sold online.',
+    href: '/#/admin/products',
+  },
+  {
+    key: 'data_requests_open',
+    title: 'Data requests open',
+    help: 'Privacy requests that are not closed.',
+    href: '/#/admin/privacy',
+  },
+  {
+    key: 'data_requests_due_7d',
+    title: 'Data requests due in 7 days',
+    help: 'These privacy requests are inside the last week.',
+    href: '/#/admin/privacy',
+  },
+  {
+    key: 'data_requests_overdue',
+    title: 'Data requests overdue',
+    help: 'The due date has passed.',
+    href: '/#/admin/privacy',
   },
   {
     key: 'alerts_failed_24h',

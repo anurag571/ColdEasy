@@ -7,7 +7,7 @@ function labels(role: string): string[] {
 
 describe('navForRole', () => {
   it('shows the owner the home, leads, inventory, and settings', () => {
-    expect(labels('owner')).toEqual(['Home', 'Leads', 'Inventory', 'Settings']);
+    expect(labels('owner')).toEqual(['Home', 'Leads', 'Products', 'Inventory', 'Team', 'Audit', 'Privacy', 'Settings']);
     expect(navForRole('owner').find((item) => item.label === 'Settings')?.children?.map((item) => item.label)).toEqual([
       'Alerts',
       'Shop settings',
@@ -15,18 +15,18 @@ describe('navForRole', () => {
   });
 
   it('lets operations adjust stock paths but not shop settings', () => {
-    expect(labels('operations')).toEqual(['Home', 'Leads', 'Inventory']);
+    expect(labels('operations')).toEqual(['Home', 'Leads', 'Products', 'Inventory', 'Audit']);
   });
 
   it('shows support inventory and hides settings', () => {
-    expect(labels('support')).toEqual(['Home', 'Leads', 'Inventory']);
+    expect(labels('support')).toEqual(['Home', 'Leads', 'Products', 'Inventory']);
   });
 
   it('hides inventory from marketing', () => {
-    expect(labels('marketing')).toEqual(['Home', 'Leads']);
+    expect(labels('marketing')).toEqual(['Home', 'Leads', 'Products']);
   });
 
   it('treats a developer like the owner', () => {
-    expect(labels('developer')).toEqual(['Home', 'Leads', 'Inventory', 'Settings']);
+    expect(labels('developer')).toEqual(['Home', 'Leads', 'Products', 'Inventory', 'Team', 'Audit', 'Privacy', 'Settings']);
   });
 });

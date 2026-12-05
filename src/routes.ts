@@ -15,6 +15,8 @@ export interface SeoProduct {
   slug: string;
   name: string;
   description: string;
+  seoTitle?: string;
+  seoDescription?: string;
   images: string[];
   sku?: string;
   priceRupees?: number | null;
@@ -335,8 +337,8 @@ export function matchRoute(
       key: 'product',
       params: { slug },
       meta: meta({
-        title: pageTitle(product.name),
-        description: product.description,
+        title: pageTitle(product.seoTitle || product.name),
+        description: product.seoDescription || product.description,
         canonicalPath: `/products/${slug}`,
         ogImage: product.images[0] || DEFAULT_IMAGE,
         ogType: 'product',
