@@ -1,12 +1,11 @@
 import { supabaseConfigError } from '../lib/supabase';
 import { useCatalogue } from '../data/useCatalogue';
-
-const PRODUCTION_HOSTS = new Set(['coldeasy.in', 'www.coldeasy.in']);
+import { isProductionHost } from '../routes';
 
 /** Staging and local only. Shows whether the page is reading Supabase or the built-in catalogue. */
 export function CatalogueBadge() {
   const { source } = useCatalogue();
-  if (typeof window === 'undefined' || PRODUCTION_HOSTS.has(window.location.hostname)) return null;
+  if (typeof window === 'undefined' || isProductionHost(window.location.hostname)) return null;
 
   const live = source === 'supabase';
   return (

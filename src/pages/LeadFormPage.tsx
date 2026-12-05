@@ -42,9 +42,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
     let initialProd = initialProductSlug || 'coldeasy-box';
 
     if (typeof window !== 'undefined') {
-      const rawHash = window.location.hash || '';
-      const [, queryPart] = rawHash.split('?');
-      const params = new URLSearchParams(queryPart || window.location.search || '');
+      const params = new URLSearchParams(window.location.search);
       if (params.get('product')) initialProd = params.get('product')!;
       if (params.get('crop')) initialCrop = params.get('crop')!;
       if (params.get('quantity')) initialQty = params.get('quantity')!;
@@ -1122,7 +1120,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
                     />
                     <span className="text-xs text-ink">
                       {t('consent.followup')}{' '}
-                      <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
+                      <a href="/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 cursor-pointer">
@@ -1192,7 +1190,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
               </p>
               <div className="pt-4">
                 <a
-                  href="#/"
+                  href="/"
                   className="inline-block py-2.5 px-6 rounded-full bg-sand text-ink text-xs font-heading font-semibold uppercase tracking-wider hover:bg-sand/80"
                 >
                   Return to Home

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Product } from '../data/mock';
 import { useCatalogue } from '../data/useCatalogue';
 import { track } from '../lib/track';
+import { navigate } from '../lib/router';
 
 export interface CartItem {
   product: Product;
@@ -103,7 +104,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       quantity: count,
     });
     setItems([{ product, quantity: count }]);
-    window.location.hash = '#/checkout';
+    navigate('/checkout');
   };
 
   const updateQuantity = (productId: string, quantity: number) => {

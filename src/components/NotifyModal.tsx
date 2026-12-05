@@ -158,7 +158,7 @@ export const NotifyModal: React.FC<NotifyModalProps> = ({
               />
               <span className="text-[11px] text-ink-60">
                 {t('consent.notify')}{' '}
-                <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
+                <a href="/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a>
               </span>
             </label>
             <FormHoneypot value={website} onChange={setWebsite} />

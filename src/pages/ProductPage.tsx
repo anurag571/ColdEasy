@@ -251,7 +251,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
 
   // Amazon-style Share handler
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}#/products/${baseProduct.slug}`;
+    const shareUrl = `${window.location.origin}/products/${baseProduct.slug}`;
     const shareText = `Check out ${baseProduct.name} on ColdEasy: ${shareUrl}`;
 
     track('share_product', {
@@ -346,11 +346,11 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
           aria-label="Breadcrumb"
           className="flex items-center gap-2 text-xs font-heading font-medium text-ink-60"
         >
-          <a href="#/" className="hover:text-leaf transition-colors">
+          <a href="/" className="hover:text-leaf transition-colors">
             Home
           </a>
           <ChevronRight className="w-3.5 h-3.5 text-ink-40" />
-          <a href="#/products" className="hover:text-leaf transition-colors">
+          <a href="/products" className="hover:text-leaf transition-colors">
             Products
           </a>
           <ChevronRight className="w-3.5 h-3.5 text-ink-40" />
@@ -747,7 +747,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             )}
           </div>
           <a
-            href={baseProduct.seecSection?.learnMoreHref || '#/science'}
+            href={baseProduct.seecSection?.learnMoreHref || '/science'}
             className="mt-8 inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 font-heading text-xs font-bold uppercase tracking-wider text-cream transition duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf focus-visible:ring-offset-2 focus-visible:ring-offset-sand"
           >
             <span>{t('product.learn_more')}</span>
@@ -880,7 +880,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box',
             <p className="mt-3 font-body text-base leading-relaxed text-ink-70">{t('product.bulk_body')}</p>
             <div className="mt-6 flex flex-col gap-3">
               <a
-                href={`#/enquiry/bulk?product=${encodeURIComponent(baseProduct.id)}&quantity=${quantity}`}
+                href={`/enquiry/bulk?product=${encodeURIComponent(baseProduct.id)}&quantity=${quantity}`}
                 className="buy-press inline-flex h-12 items-center justify-center rounded-full bg-leaf px-6 font-heading text-sm font-extrabold uppercase tracking-wider text-white"
               >
                 {t('product.bulk_contact')}

@@ -38,7 +38,7 @@ export const NotFoundPage: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
-            href="#/"
+            href="/"
             className="w-full sm:w-auto py-3 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-1.5 shadow-xs"
           >
             <Home className="w-4 h-4" />
@@ -46,7 +46,7 @@ export const NotFoundPage: React.FC = () => {
           </a>
 
           <a
-            href="#/products"
+            href="/products"
             className="w-full sm:w-auto py-3 px-6 rounded-full border-2 border-ink text-ink font-heading font-semibold text-xs uppercase tracking-wider hover:bg-sand transition-all flex items-center justify-center gap-1.5"
           >
             <ShoppingBag className="w-4 h-4" />

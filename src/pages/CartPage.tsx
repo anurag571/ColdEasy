@@ -6,6 +6,7 @@ import { BrandPattern } from '../components/BrandPattern';
 import { track } from '../lib/track';
 import { lookupPincode } from '../data/mock';
 import { useLanguage } from '../context/LanguageContext';
+import { navigate } from '../lib/router';
 
 export const CartPage: React.FC = () => {
   const { t } = useLanguage();
@@ -71,7 +72,7 @@ export const CartPage: React.FC = () => {
             </p>
 
             <a
-              href="#/products/coldeasy-box"
+              href="/products/coldeasy-box"
               className="mt-6 py-3.5 px-8 rounded-full bg-leaf text-white font-heading font-semibold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all shadow-xs"
             >
               Shop ColdEasy
@@ -240,7 +241,7 @@ export const CartPage: React.FC = () => {
 
               <button
                 onClick={() => {
-                  window.location.hash = '#/checkout';
+                  navigate('/checkout');
                 }}
                 className="w-full py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
               >

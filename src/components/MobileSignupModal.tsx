@@ -232,7 +232,7 @@ export const MobileSignupModal: React.FC<MobileSignupModalProps> = ({
               />
               <span className="text-[11px] text-ink-60 leading-tight">
                 {t('consent.marketing')}{' '}
-                <a href="#/privacy" className="text-leaf underline" onClick={onClose}>
+                <a href="/privacy" className="text-leaf underline" onClick={onClose}>
                   {t('consent.privacy_link')}
                 </a>
               </span>

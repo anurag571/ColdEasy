@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { CartProvider } from './context/CartContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -11,7 +11,6 @@ import { TrackingDebugPanel } from './components/TrackingDebugPanel';
 import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
 import { ThemeToggleFloatingButton } from './components/ThemeToggleFloatingButton';
 
-// Pages
 import { HomePage } from './pages/HomePage';
 import { ProductsListPage } from './pages/ProductsListPage';
 import { ProductPage } from './pages/ProductPage';
@@ -35,43 +34,62 @@ import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider } from './data/useCatalogue';
 import { CatalogueBadge } from './components/CatalogueBadge';
 import { captureAuthRedirect } from './lib/authRedirect';
+import { applyLegacyRedirect, installLinkInterceptor, useLocation } from './lib/router';
+import { matchRoute } from './routes';
+import { track } from './lib/track';
+import { useDocumentMeta } from './lib/useDocumentMeta';
+import { rememberUtm } from './lib/submitLead';
 
 function AppContent() {
-  const [currentRoute, setCurrentRoute] = useState(window.location.hash || '#/');
-  const routeRef = useRef(currentRoute);
+  const location = useLocation();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const matched = matchRoute(location.pathname);
+  const adminHash = location.pathname === '/' ? location.hash.split('?')[0] : '';
+  const isAdminView = adminHash === '#/admin' || adminHash === '#admin' || adminHash.startsWith('#/admin/') || adminHash.startsWith('#admin/');
+  const isCheckoutView = location.pathname === '/checkout';
+  const meta = isAdminView
+    ? matched.meta
+    : matched.key === 'notfound'
+      ? { ...matched.meta, noindex: true }
+      : matched.meta;
+  useDocumentMeta(meta);
 
   useEffect(() => {
-    const isAboutFamily = (hash: string) =>
-      hash.startsWith('#/about') || hash === '#about' || hash.startsWith('#partners-');
-
-    const handleHashChange = () => {
-      const hash = window.location.hash || '#/';
-      const raw = hash.startsWith('#') ? hash.slice(1) : hash;
-      const authParams = raw.startsWith('/') ? null : new URLSearchParams(raw);
-      if (
-        authParams?.has('access_token') ||
-        authParams?.has('error') ||
-        authParams?.has('error_code') ||
-        authParams?.has('error_description')
-      ) {
+    const onHash = () => {
+      const raw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+      if (raw && !raw.startsWith('/') && (raw.includes('access_token=') || raw.startsWith('error'))) {
         captureAuthRedirect();
-        const next = window.location.hash || '#/';
-        routeRef.current = next;
-        setCurrentRoute(next);
-        return;
       }
-      const previous = routeRef.current;
-      routeRef.current = hash;
-      setCurrentRoute(hash);
-      if (isAboutFamily(previous) && isAboutFamily(hash)) return;
-      if (new URLSearchParams(hash.split('?')[1] || '').get('section')) return;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      applyLegacyRedirect();
     };
-
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  useEffect(() => installLinkInterceptor(), []);
+
+  useEffect(() => {
+    if (isAdminView) return;
+    rememberUtm();
+    track('page_view', { page_path: location.pathname });
+  }, [isAdminView, location.pathname, location.search, location.hash]);
+
+  const previousPath = useRef(location.pathname);
+  const firstPaint = useRef(true);
+  useEffect(() => {
+    if (firstPaint.current) {
+      firstPaint.current = false;
+      previousPath.current = location.pathname;
+      return;
+    }
+    const section = new URLSearchParams(location.search).get('section');
+    const about = (path: string) => path === '/about' || path.startsWith('/about/');
+    const stay =
+      (about(previousPath.current) && about(location.pathname)) || Boolean(section);
+    previousPath.current = location.pathname;
+    if (stay) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [location.pathname, location.search]);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -80,143 +98,48 @@ function AppContent() {
     }, 4000);
   };
 
-  const isCheckoutView =
-    currentRoute.startsWith('#/checkout') || currentRoute.startsWith('#checkout');
-  const isAdminView = currentRoute.startsWith('#/admin') || currentRoute.startsWith('#admin');
-
   const renderCurrentView = () => {
-    // Normalise route and parse query string if any
-    const rawHash = currentRoute || '#/';
-    const [pathPart, queryPart] = rawHash.split('?');
-    const path = pathPart.replace(/\/$/, '') || '#/';
-
-    const searchParams = new URLSearchParams(queryPart || '');
-    const productQuery = searchParams.get('product') || undefined;
-
-    // 1. Home
-    if (path === '#' || path === '#/' || path === '') {
-      return <HomePage onShowToast={showToast} />;
-    }
-
-    // 2. Products List
-    if (path === '#/products' || path === '#products') {
-      return <ProductsListPage onShowToast={showToast} />;
-    }
-
-    // 3. Product Detail: #/products/:slug or legacy #coldeasy-box
-    if (path.startsWith('#/products/')) {
-      const slug = path.replace('#/products/', '');
-      return <ProductPage slug={slug} onShowToast={showToast} />;
-    }
-    if (path === '#coldeasy-box' || path === '#product') {
-      return <ProductPage slug="coldeasy-box" onShowToast={showToast} />;
-    }
-
-    // 4. Cart Page
-    if (path === '#/cart' || path === '#cart') {
-      return <CartPage />;
-    }
-
-    // 5. Checkout Flow (Prompt 3.1)
-    if (path === '#/checkout' || path === '#checkout') {
-      return <CheckoutPage />;
-    }
-
-    // 6. Order Confirmation Flow: #/order/:orderId (Prompt 3.3)
-    if (path.startsWith('#/order/')) {
-      const orderId = path.replace('#/order/', '');
-      return <OrderConfirmationPage orderId={orderId} />;
-    }
-
-    // 7. Track Order Page: #/track (Prompt 3.3)
-    if (path === '#/track' || path === '#track') {
-      return <TrackOrderPage />;
-    }
-
-    // 8. Calculator route: #/calculator (disabled per client brief)
-    if (path === '#/calculator' || path === '#calculator') {
-      return <NotFoundPage />;
-    }
-
-    // 9. Science Page
-    if (path === '#/science' || path === '#science') {
-      return <SciencePage />;
-    }
-
-    if (path.startsWith('#/deployment-story/')) {
-      const slug = path.replace('#/deployment-story/', '');
-      return <DeploymentStoryPage slug={slug} />;
-    }
-
-    // 9. Customer Story Detail: #/story/:id or #/impact/stories/:id
-    if (path.startsWith('#/story/') || path.startsWith('#/impact/stories/')) {
-      const storyId = path.replace('#/story/', '').replace('#/impact/stories/', '');
-      return <CustomerStoryDetailPage storyId={storyId} />;
-    }
-
-    // 10. Impact Page
-    if (path === '#/impact' || path === '#impact') {
-      return <ImpactPage />;
-    }
-
-    // 11. About Page, including a shared partner category such as #/about/partners-csr
-    if (
-      path === '#/about' ||
-      path === '#about' ||
-      path.startsWith('#/about/partners-') ||
-      path.startsWith('#partners-')
-    ) {
-      return <AboutPage />;
-    }
-
-    // 12. Contact Page
-    if (path === '#/contact' || path === '#contact') {
-      return <ContactPage />;
-    }
-
-    // 13. Partner & Enquiry Forms
-    if (path === '#/partner/distributor' || path === '#distributor') {
-      return <LeadFormPage formType="distributor" />;
-    }
-    if (path === '#/partner/partner' || path === '#partner') {
-      return <LeadFormPage formType="partner" />;
-    }
-    if (path === '#/partner/affiliate' || path === '#affiliate') {
-      return <LeadFormPage formType="affiliate" />;
-    }
-    if (path === '#/enquiry/bulk' || path === '#bulk') {
-      return <LeadFormPage formType="bulk" initialProductSlug={productQuery} />;
-    }
-
-    // 14. Policies (Prompt 3.6)
-    if (path === '#/terms' || path === '#terms') {
-      return <PolicyPage type="terms" />;
-    }
-    if (path === '#/privacy' || path === '#privacy') {
-      return <PolicyPage type="privacy" />;
-    }
-    if (path === '#/refund-policy' || path === '#refund-policy') {
-      return <PolicyPage type="refund" />;
-    }
-    if (path === '#/shipping-policy' || path === '#shipping-policy') {
-      return <PolicyPage type="shipping" />;
-    }
-
-    // Staff sign-in, password and MFA. Invite links land here.
-    if (path === '#/admin') {
+    if (isAdminView) {
+      if (
+        location.hash.startsWith('#/admin/leads') ||
+        location.hash.startsWith('#admin/leads')
+      ) {
+        return <AdminLeadsPage />;
+      }
       return <AdminAccountPage />;
     }
-    if (path === '#/admin/leads') {
-      return <AdminLeadsPage />;
-    }
 
-    // 15. 404 Page (Prompt 3.6)
+    const searchParams = new URLSearchParams(location.search);
+    const productQuery = searchParams.get('product') || undefined;
+    const path = location.pathname.replace(/\/$/, '') || '/';
+
+    if (path === '/') return <HomePage onShowToast={showToast} />;
+    if (path === '/products') return <ProductsListPage onShowToast={showToast} />;
+    if (matched.key === 'product') return <ProductPage slug={matched.params.slug} onShowToast={showToast} />;
+    if (path === '/cart') return <CartPage />;
+    if (path === '/checkout') return <CheckoutPage />;
+    if (matched.key === 'order') return <OrderConfirmationPage orderId={matched.params.id} />;
+    if (path === '/track') return <TrackOrderPage />;
+    if (path === '/calculator') return <NotFoundPage />;
+    if (path === '/science') return <SciencePage />;
+    if (matched.key === 'deployment-story') return <DeploymentStoryPage slug={matched.params.slug} />;
+    if (matched.key === 'customer-story') return <CustomerStoryDetailPage storyId={matched.params.id} />;
+    if (path === '/impact') return <ImpactPage />;
+    if (matched.key === 'about' || path === '/about') return <AboutPage />;
+    if (path === '/contact') return <ContactPage />;
+    if (path === '/partner/distributor') return <LeadFormPage formType="distributor" />;
+    if (path === '/partner/partner') return <LeadFormPage formType="partner" />;
+    if (path === '/partner/affiliate') return <LeadFormPage formType="affiliate" />;
+    if (path === '/enquiry/bulk') return <LeadFormPage formType="bulk" initialProductSlug={productQuery} />;
+    if (path === '/terms') return <PolicyPage type="terms" />;
+    if (path === '/privacy') return <PolicyPage type="privacy" />;
+    if (path === '/refund-policy') return <PolicyPage type="refund" />;
+    if (path === '/shipping-policy') return <PolicyPage type="shipping" />;
     return <NotFoundPage />;
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-cream text-ink font-body selection:bg-marigold-light selection:text-ink">
-      {/* Toast Notification */}
       {toastMessage && (
         <div
           role="status"
@@ -228,18 +151,15 @@ function AppContent() {
         </div>
       )}
 
-      {/* Global Header System (hidden on checkout page to avoid distraction as specified in Prompt 3.1) */}
       {!isCheckoutView && !isAdminView && (
         <>
           <TopBar onShowToast={showToast} />
-          <Header currentRoute={currentRoute} />
+          <Header pathname={location.pathname} />
         </>
       )}
 
-      {/* Main Content Area */}
       <main className="flex-1">{renderCurrentView()}</main>
 
-      {/* Global Footer (hidden on checkout page which has its own legal footer) */}
       {!isCheckoutView && !isAdminView && (
         <>
           <WaveDivider variant="layered" className="text-[#18140E]" />
@@ -247,16 +167,9 @@ function AppContent() {
         </>
       )}
 
-      {/* Slide-in Cart Drawer */}
       {!isAdminView && <CartDrawer />}
-
-      {/* Tracking Debug Panel (activates when ?debug=1 is in URL) */}
       <TrackingDebugPanel />
-
-      {/* Floating WhatsApp Action Button */}
       <WhatsAppFloatingButton />
-
-      {/* Floating Theme Quick Switch Button */}
       <ThemeToggleFloatingButton />
       <CatalogueBadge />
     </div>

@@ -78,7 +78,7 @@ export const ProductFitHelper: React.FC = () => {
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <a
-            href={`#/products/${recommendation.product.slug}`}
+            href={`/products/${recommendation.product.slug}`}
             className="flex-1 sm:flex-initial py-2.5 px-5 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
           >
             View Match <ArrowRight className="w-3.5 h-3.5" />

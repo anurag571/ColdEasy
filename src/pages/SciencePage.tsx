@@ -248,13 +248,22 @@ export const SciencePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
-    if (section !== 'science-how') return;
-    const el = document.getElementById('science-how');
-    if (!el) return;
-    requestAnimationFrame(() => {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    const scroll = () => {
+      const section = new URLSearchParams(window.location.search).get('section');
+      if (section !== 'science-how') return;
+      const el = document.getElementById('science-how');
+      if (!el) return;
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
+    scroll();
+    window.addEventListener('popstate', scroll);
+    window.addEventListener('ce:navigate', scroll);
+    return () => {
+      window.removeEventListener('popstate', scroll);
+      window.removeEventListener('ce:navigate', scroll);
+    };
   }, []);
 
   const storageSide: StorageSide = isColdEasyView ? 'box' : 'ambient';
@@ -304,7 +313,7 @@ export const SciencePage: React.FC = () => {
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <a href="#/products/coldeasy-box" className={buttonLeaf}>
+                <a href="/products/coldeasy-box" className={buttonLeaf}>
                   {t('science.cta')}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
@@ -1076,13 +1085,13 @@ export const SciencePage: React.FC = () => {
               </div>
             </div>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <a href="#/products/coldeasy-box" className={`${buttonLeaf} w-full sm:w-auto`}>
+              <a href="/products/coldeasy-box" className={`${buttonLeaf} w-full sm:w-auto`}>
                 {t('science.cta')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
               {fieldStory ? (
                 <a
-                  href={`#/deployment-story/${fieldStory.slug}`}
+                  href={`/deployment-story/${fieldStory.slug}`}
                   className={`${buttonQuiet} w-full sm:w-auto`}
                 >
                   {t('impact.read')}

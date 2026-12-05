@@ -160,7 +160,7 @@ export function AdminLeadsPage() {
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <p className="text-sm text-ink">{message}</p>
-        <a href="#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
+        <a href="/#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
           Go to staff sign-in
         </a>
       </main>
@@ -174,7 +174,7 @@ export function AdminLeadsPage() {
           <h1 className="font-heading text-2xl font-bold uppercase text-ink">Leads</h1>
           <p className="text-xs text-ink-60">{count} matching</p>
         </div>
-        <a href="#/admin" className="text-xs font-semibold text-leaf underline">
+        <a href="/#/admin" className="text-xs font-semibold text-leaf underline">
           Staff account
         </a>
       </div>

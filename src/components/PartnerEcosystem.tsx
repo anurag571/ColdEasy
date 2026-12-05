@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import partnersFile from '../content/partners.json';
 import { useLanguage } from '../context/LanguageContext';
+import { navigate, useLocation } from '../lib/router';
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -27,29 +28,26 @@ interface Partner {
 
 const partners = (partnersFile.partners ?? []) as Partner[];
 
-export function partnerCategoryFromHash(hash: string): CategoryId {
-  const match = hash.match(/partners-(all|deployment|funding|ecosystem|government|research|csr)/);
+export function partnerCategoryFromPath(pathname: string): CategoryId {
+  const match = pathname.match(/partners-(all|deployment|funding|ecosystem|government|research|csr)/);
   const id = match?.[1];
   return TABS.some((tab) => tab.id === id) ? (id as CategoryId) : 'all';
 }
 
-function partnerHash(id: CategoryId) {
-  return `#/about/partners-${id}`;
+function partnerPath(id: CategoryId) {
+  return id === 'all' ? '/about' : `/about/partners-${id}`;
 }
 
 export const PartnerEcosystem: React.FC = () => {
   const { t } = useLanguage();
-  const [category, setCategory] = useState<CategoryId>(() =>
-    partnerCategoryFromHash(window.location.hash),
-  );
+  const { pathname } = useLocation();
+  const [category, setCategory] = useState<CategoryId>(() => partnerCategoryFromPath(pathname));
   const [reducedMotion, setReducedMotion] = useState(false);
   const skipScroll = useRef(false);
 
   useEffect(() => {
-    const sync = () => setCategory(partnerCategoryFromHash(window.location.hash));
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
-  }, []);
+    setCategory(partnerCategoryFromPath(pathname));
+  }, [pathname]);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,15 +62,17 @@ export const PartnerEcosystem: React.FC = () => {
       skipScroll.current = false;
       return;
     }
-    if (!window.location.hash.includes('partners-')) return;
+    if (!window.location.pathname.includes('partners-')) return;
     document.getElementById('partners')?.scrollIntoView({ block: 'start' });
   }, [category]);
 
   const selectCategory = (id: CategoryId) => {
     skipScroll.current = true;
     setCategory(id);
-    const next = partnerHash(id);
-    if (window.location.hash !== next) window.location.hash = next;
+    const next = partnerPath(id);
+    if (`${window.location.pathname}${window.location.search}` !== next) {
+      navigate(next, { scroll: false });
+    }
     document.getElementById(`partner-tab-${id}`)?.focus();
   };
 

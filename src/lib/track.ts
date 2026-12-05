@@ -40,7 +40,8 @@ export type TrackEventName =
   | 'calculator_cta'
   | 'video_start'
   | 'video_complete'
-  | 'video_step_click';
+  | 'video_step_click'
+  | 'page_view';
 
 export interface RecordedEvent {
   id: string;

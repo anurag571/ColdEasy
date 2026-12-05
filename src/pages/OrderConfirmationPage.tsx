@@ -274,7 +274,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
         {/* Action Buttons: Track order, Continue shopping, Chat on WhatsApp */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
-            href={`#/track?orderId=${orderId}`}
+            href={`/track?orderId=${orderId}`}
             className="w-full sm:w-auto py-3.5 px-7 rounded-full bg-leaf text-white font-heading font-bold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all flex items-center justify-center gap-2 shadow-xs"
           >
             <Truck className="w-4 h-4" />
@@ -282,7 +282,7 @@ export const OrderConfirmationPage: React.FC<OrderConfirmationPageProps> = ({ or
           </a>
 
           <a
-            href="#/products"
+            href="/products"
             className="w-full sm:w-auto py-3.5 px-7 rounded-full border-2 border-ink text-ink font-heading font-bold text-xs uppercase tracking-wider hover:bg-sand transition-all flex items-center justify-center gap-2 text-center"
           >
             <ShoppingBag className="w-4 h-4" />

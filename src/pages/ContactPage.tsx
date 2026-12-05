@@ -385,7 +385,7 @@ export const ContactPage: React.FC = () => {
 
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input type="checkbox" checked={formData.consentFollowup} onChange={(e) => setFormData({ ...formData, consentFollowup: e.target.checked })} className="mt-0.5 h-4 w-4 accent-leaf" />
-                <span className="text-xs text-ink">{t('consent.followup')} <a href="#/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a></span>
+                <span className="text-xs text-ink">{t('consent.followup')} <a href="/privacy" className="text-leaf underline">{t('consent.privacy_link')}</a></span>
               </label>
               {errors.consent && <p className="text-xs text-chilli">{errors.consent}</p>}
               <label className="flex items-start gap-2.5 cursor-pointer">

@@ -17,10 +17,10 @@ import { COMPANY } from '../content/company';
 import { CartCount } from './CartCount';
 
 interface HeaderProps {
-  currentRoute: string;
+  pathname: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
+export const Header: React.FC<HeaderProps> = ({ pathname }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isContactHovered, setIsContactHovered] = useState(false);
@@ -64,19 +64,17 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
 
   // TODO(client): the brief lists two different navs.
   const navLinks = [
-    { label: t('nav.home'), href: '#/' },
-    { label: t('nav.products'), href: '#/products' },
-    { label: t('nav.science'), href: '#/science' },
-    { label: t('nav.impact'), href: '#/impact' },
-    { label: t('nav.about'), href: '#/about' },
-    { label: t('nav.contact'), href: '#/contact' },
+    { label: t('nav.home'), href: '/' },
+    { label: t('nav.products'), href: '/products' },
+    { label: t('nav.science'), href: '/science' },
+    { label: t('nav.impact'), href: '/impact' },
+    { label: t('nav.about'), href: '/about' },
+    { label: t('nav.contact'), href: '/contact' },
   ];
 
   const isCurrent = (href: string) => {
-    if (href === '#/' && (currentRoute === '' || currentRoute === '#/' || currentRoute === '#')) {
-      return true;
-    }
-    return currentRoute === href;
+    if (href === '/') return pathname === '/';
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   return (
@@ -90,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 min-h-[inherit] py-2 flex items-center justify-between gap-3">
           {/* Logo on the left */}
           <a
-            href="#/"
+            href="/"
             className="flex items-center gap-2 group focus:outline-hidden focus:ring-2 focus:ring-leaf/40 rounded-lg p-1"
             aria-label={t('header.home')}
           >
@@ -110,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
             >
               {navLinks.map((link) => {
                 const active = isCurrent(link.href);
-                const isContact = link.href === '#/contact';
+                const isContact = link.href === '/contact';
 
                 if (isContact) {
                   return (
@@ -275,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
 
             <div className="pt-6 border-t border-ink/10 space-y-3">
               <a
-                href="#/track"
+                href="/track"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="w-full py-3 px-6 rounded-full border border-ink-40 text-ink font-heading font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-sand"
               >
@@ -283,7 +281,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute }) => {
               </a>
 
               <a
-                href="#/products/coldeasy-box"
+                href="/products/coldeasy-box"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="w-full py-3.5 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-sm uppercase tracking-wider flex items-center justify-center gap-2"
               >

@@ -18,12 +18,11 @@
     <link rel="icon" type="image/png" href="/assets/aistudio/coldeasy-symbol-color_b8d6e0a0.png" />
     <script>
       (function () {
-        var hash = location.hash || '';
-        var path = hash.split('?')[0];
+        var path = location.pathname.replace(/\/$/, '') || '/';
         var href =
-          path === '#/about' || path === '#about'
+          path === '/about' || path.startsWith('/about/')
             ? '/images/about/about-hero-1600.webp'
-            : path === '#/impact' || path === '#impact'
+            : path === '/impact' || path.startsWith('/impact/')
               ? '/images/impact/impact-hero-1600.webp'
               : '';
         if (!href) return;

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { TESTIMONIAL_STORIES, TestimonialStory } from '../data/mock';
 import { ChevronRight, ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
+import { navigate } from '../lib/router';
 
 interface CustomerStoryDetailPageProps {
   storyId: string;
@@ -11,9 +12,9 @@ export const CustomerStoryDetailPage: React.FC<CustomerStoryDetailPageProps> = (
     const id = storyId === 'sobha-devi' ? 'shobha-devi' : storyId;
     const match = TESTIMONIAL_STORIES.find((item) => item.id === id);
     if (!match?.deploymentStorySlug) return;
-    const next = `#/deployment-story/${match.deploymentStorySlug}`;
-    if (window.location.hash.split('?')[0].replace(/\/$/, '') !== next) {
-      window.location.replace(next);
+    const next = `/deployment-story/${match.deploymentStorySlug}`;
+    if (window.location.pathname.replace(/\/$/, '') !== next) {
+      navigate(next, { replace: true });
     }
   }, [storyId]);
 
@@ -43,11 +44,11 @@ export const CustomerStoryDetailPage: React.FC<CustomerStoryDetailPageProps> = (
           aria-label="Breadcrumb"
           className="flex items-center gap-2 text-xs font-heading font-medium text-ink-60 mb-6"
         >
-          <a href="#/" className="hover:text-leaf transition-colors">
+          <a href="/" className="hover:text-leaf transition-colors">
             Home
           </a>
           <ChevronRight className="w-3.5 h-3.5 text-ink-40" />
-          <a href="#/impact" className="hover:text-leaf transition-colors">
+          <a href="/impact" className="hover:text-leaf transition-colors">
             Impact
           </a>
           <ChevronRight className="w-3.5 h-3.5 text-ink-40" />
@@ -103,14 +104,14 @@ export const CustomerStoryDetailPage: React.FC<CustomerStoryDetailPageProps> = (
           {/* Prev / Next Story Links */}
           <div className="pt-6 border-t border-ink/10 flex items-center justify-between gap-4">
             <a
-              href={`#/impact/stories/${prevStory.id}`}
+              href={`/impact/stories/${prevStory.id}`}
               className="inline-flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-wider text-ink hover:text-leaf transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               Previous Story
             </a>
             <a
-              href={`#/impact/stories/${nextStory.id}`}
+              href={`/impact/stories/${nextStory.id}`}
               className="inline-flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-wider text-ink hover:text-leaf transition-colors"
             >
               Next Story

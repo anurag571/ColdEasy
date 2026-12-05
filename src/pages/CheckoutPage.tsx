@@ -12,6 +12,7 @@ import {
 import { track } from '../lib/track';
 import { waLink, handleWaClick } from '../lib/wa';
 import { useLanguage } from '../context/LanguageContext';
+import { navigate } from '../lib/router';
 import {
   Lock,
   ArrowLeft,
@@ -32,7 +33,7 @@ export const CheckoutPage: React.FC = () => {
   // Empty-cart guard
   useEffect(() => {
     if (items.length === 0) {
-      window.location.hash = '#/cart';
+      navigate('/cart');
     } else {
       track('begin_checkout', {
         items: items.map((i) => ({
@@ -224,7 +225,7 @@ export const CheckoutPage: React.FC = () => {
 
     // Clear cart and route to order confirmation
     clearCart();
-    window.location.hash = `#/order/${orderId}`;
+    navigate(`/order/${orderId}`);
   };
 
   const handleSimulateFailure = () => {
@@ -247,7 +248,7 @@ export const CheckoutPage: React.FC = () => {
       {/* 1. Minimal Checkout Header */}
       <header className="w-full bg-white border-b border-ink/10 py-3.5 px-4 sm:px-8 sticky top-0 z-40">
         <div className="max-w-[1200px] mx-auto flex items-center justify-between">
-          <a href="#/" aria-label="ColdEasy Home">
+          <a href="/" aria-label="ColdEasy Home">
             <Logo variant="horizontal-color" height={34} />
           </a>
 
@@ -257,7 +258,7 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           <a
-            href="#/cart"
+            href="/cart"
             className="inline-flex items-center gap-1.5 text-xs font-heading font-semibold text-ink-60 hover:text-ink transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -799,11 +800,11 @@ export const CheckoutPage: React.FC = () => {
                         </div>
                         <p className="text-[11px] text-ink-40 font-body">
                           By paying you agree to our{' '}
-                          <a href="#/terms" className="text-leaf underline">
+                          <a href="/terms" className="text-leaf underline">
                             Terms
                           </a>{' '}
                           and{' '}
-                          <a href="#/refund-policy" className="text-leaf underline">
+                          <a href="/refund-policy" className="text-leaf underline">
                             Refund Policy
                           </a>
                         </p>
@@ -893,19 +894,19 @@ export const CheckoutPage: React.FC = () => {
       {/* Minimal Footer with Legal Links Only */}
       <footer className="w-full py-8 text-center text-xs text-ink-40 border-t border-ink/10 mt-12 bg-white">
         <div className="flex items-center justify-center gap-4 flex-wrap">
-          <a href="#/terms" className="hover:text-ink">
+          <a href="/terms" className="hover:text-ink">
             {t('footer.terms')}
           </a>
           <span>•</span>
-          <a href="#/privacy" className="hover:text-ink">
+          <a href="/privacy" className="hover:text-ink">
             {t('footer.privacy')}
           </a>
           <span>•</span>
-          <a href="#/refund-policy" className="hover:text-ink">
+          <a href="/refund-policy" className="hover:text-ink">
             {t('footer.refund')}
           </a>
           <span>•</span>
-          <a href="#/shipping-policy" className="hover:text-ink">
+          <a href="/shipping-policy" className="hover:text-ink">
             {t('footer.shipping')}
           </a>
         </div>

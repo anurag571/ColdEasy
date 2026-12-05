@@ -3,6 +3,7 @@ import { X, Trash2, Plus, Minus, ArrowRight, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { ImagePlaceholder } from './ImagePlaceholder';
 import { useLanguage } from '../context/LanguageContext';
+import { navigate } from '../lib/router';
 
 export const CartDrawer: React.FC = () => {
   const { items, isCartOpen, setIsCartOpen, updateQuantity, removeFromCart, subtotal, totalItems } =
@@ -69,7 +70,7 @@ export const CartDrawer: React.FC = () => {
                   <p className="mt-1 text-sm text-ink-60">{t('cart.empty_desc')}</p>
                 </div>
                 <a
-                  href="#/products/coldeasy-box"
+                  href="/products/coldeasy-box"
                   onClick={() => setIsCartOpen(false)}
                   className="mt-4 px-6 py-3 rounded-full bg-leaf text-white font-heading font-semibold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all cursor-pointer"
                 >
@@ -175,7 +176,7 @@ export const CartDrawer: React.FC = () => {
               <button
                 onClick={() => {
                   setIsCartOpen(false);
-                  window.location.hash = '#/checkout';
+                  navigate('/checkout');
                 }}
                 className="w-full py-3.5 px-6 rounded-full bg-leaf text-white font-heading font-bold text-xs sm:text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
               >
@@ -185,7 +186,7 @@ export const CartDrawer: React.FC = () => {
 
               <div className="flex items-center justify-between text-xs font-heading font-semibold uppercase tracking-wider pt-2">
                 <a
-                  href="#cart"
+                  href="/cart"
                   onClick={() => setIsCartOpen(false)}
                   className="text-ink hover:text-leaf underline underline-offset-4"
                 >

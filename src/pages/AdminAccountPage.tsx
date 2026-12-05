@@ -382,7 +382,7 @@ export const AdminAccountPage: React.FC = () => {
                 </dd>
               </div>
             </dl>
-            <a href="#/admin/leads" className={`${primary} flex items-center justify-center`}>
+            <a href="/#/admin/leads" className={`${primary} flex items-center justify-center`}>
               Leads
             </a>
             <button

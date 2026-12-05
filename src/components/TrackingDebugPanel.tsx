@@ -16,8 +16,12 @@ export const TrackingDebugPanel: React.FC = () => {
     };
 
     checkDebugParam();
-    window.addEventListener('hashchange', checkDebugParam);
-    return () => window.removeEventListener('hashchange', checkDebugParam);
+    window.addEventListener('popstate', checkDebugParam);
+    window.addEventListener('ce:navigate', checkDebugParam);
+    return () => {
+      window.removeEventListener('popstate', checkDebugParam);
+      window.removeEventListener('ce:navigate', checkDebugParam);
+    };
   }, []);
 
   useEffect(() => {

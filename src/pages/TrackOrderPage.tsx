@@ -18,9 +18,7 @@ export const TrackOrderPage: React.FC = () => {
   const [foundOrder, setFoundOrder] = useState<StoredOrder | null>(null);
 
   useEffect(() => {
-    const rawHash = window.location.hash || '';
-    const [, queryPart] = rawHash.split('?');
-    const params = new URLSearchParams(queryPart || '');
+    const params = new URLSearchParams(window.location.search);
     const prefillId = params.get('orderId');
 
     if (prefillId) {

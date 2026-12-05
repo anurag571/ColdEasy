@@ -256,14 +256,19 @@ export const ImpactPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
-    const targetId = section || (window.location.hash.includes('resources') ? 'resources' : '');
-    if (targetId) {
-      const el = document.getElementById(targetId);
-      if (el) {
-        setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 100);
-      }
-    }
+    const scroll = () => {
+      const section = new URLSearchParams(window.location.search).get('section');
+      if (!section) return;
+      const el = document.getElementById(section);
+      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 100);
+    };
+    scroll();
+    window.addEventListener('popstate', scroll);
+    window.addEventListener('ce:navigate', scroll);
+    return () => {
+      window.removeEventListener('popstate', scroll);
+      window.removeEventListener('ce:navigate', scroll);
+    };
   }, []);
 
   return (
@@ -550,7 +555,7 @@ export const ImpactPage: React.FC = () => {
               return (
                 <a
                   key={story.slug}
-                  href={`#/deployment-story/${story.slug}`}
+                  href={`/deployment-story/${story.slug}`}
                   className={`${liftCard} block ${focusRing}`}
                 >
                   <MarigoldBar />
@@ -700,7 +705,7 @@ export const ImpactPage: React.FC = () => {
                     <span className="font-heading font-bold text-base text-ink block">{state.name}</span>
                     {DEPLOYMENT_STORIES.some((story) => story.stateId === state.id) && (
                       <a
-                        href={`#/deployment-story/${
+                        href={`/deployment-story/${
                           DEPLOYMENT_STORIES.find((story) => story.stateId === state.id)?.slug
                         }`}
                         className={`mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-leaf px-4 text-[11px] font-heading font-bold uppercase tracking-wider text-white transition-transform duration-200 hover:-translate-y-0.5 ${focusRing}`}
@@ -756,14 +761,14 @@ export const ImpactPage: React.FC = () => {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <a href="#/products" className={`${buttonLeaf} w-full sm:w-auto`}>
+              <a href="/products" className={`${buttonLeaf} w-full sm:w-auto`}>
                 {t('impact.deploy')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
-              <a href="#/partner/partner" className={`${buttonQuiet} w-full sm:w-auto`}>
+              <a href="/partner/partner" className={`${buttonQuiet} w-full sm:w-auto`}>
                 {t('impact.partner')}
               </a>
-              <a href="#/contact" className={`${buttonQuiet} w-full sm:w-auto`}>
+              <a href="/contact" className={`${buttonQuiet} w-full sm:w-auto`}>
                 {t('impact.contact')}
               </a>
             </div>

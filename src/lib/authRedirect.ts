@@ -95,6 +95,7 @@ export function captureAuthRedirect(): void {
   STRIP_KEYS.forEach((key) => clean.searchParams.delete(key));
   clean.hash = ADMIN_ROUTE;
   window.history.replaceState(null, '', clean.toString());
+  window.dispatchEvent(new CustomEvent('ce:navigate', { detail: { scroll: false } }));
 
   outcome = complete(captured);
 }

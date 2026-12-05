@@ -337,7 +337,7 @@ export const AboutPage: React.FC = () => {
             </div>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <a href="#/products" className={`${buttonLeaf} w-full sm:w-auto`}>
+              <a href="/products" className={`${buttonLeaf} w-full sm:w-auto`}>
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 View Products
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

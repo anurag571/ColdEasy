@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Product } from '../data/mock';
 import { OptimizedImage } from './OptimizedImage';
 import { ImagePlaceholder } from './ImagePlaceholder';
+import { navigate } from '../lib/router';
 import { useCart } from '../context/CartContext';
 import { ArrowRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,7 +28,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [touchSwiped, setTouchSwiped] = useState(false);
 
   const handleCardClick = () => {
-    window.location.hash = `#/products/${product.slug}`;
+    navigate(`/products/${product.slug}`);
   };
 
   const handleBuyNow = (e: React.MouseEvent) => {
@@ -127,7 +128,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </button>
         ) : (
           <a
-            href={`#/products/${product.slug}`}
+            href={`/products/${product.slug}`}
             onClick={(e) => e.stopPropagation()}
             className="inline-block rounded-full border border-ink/20 px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider text-ink"
           >
@@ -137,7 +138,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       <a
-        href={`#/products/${product.slug}`}
+        href={`/products/${product.slug}`}
         onClick={(e) => e.stopPropagation()}
         className="mt-3 inline-flex items-center gap-1 font-body text-sm text-ink-60"
       >

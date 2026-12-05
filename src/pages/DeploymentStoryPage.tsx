@@ -170,15 +170,19 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
 
   useEffect(() => {
     const scrollToProfile = () => {
-      const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
+      const section = new URLSearchParams(window.location.search).get('section');
       if (!section || !story.profiles.some((profile) => profile.id === section)) return;
       const el = document.getElementById(section);
       if (!el) return;
       window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
     };
     scrollToProfile();
-    window.addEventListener('hashchange', scrollToProfile);
-    return () => window.removeEventListener('hashchange', scrollToProfile);
+    window.addEventListener('popstate', scrollToProfile);
+    window.addEventListener('ce:navigate', scrollToProfile);
+    return () => {
+      window.removeEventListener('popstate', scrollToProfile);
+      window.removeEventListener('ce:navigate', scrollToProfile);
+    };
   }, [story]);
 
   const jump = (id: string) => {
@@ -192,15 +196,15 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
           aria-label="Breadcrumb"
           className="flex flex-wrap items-center gap-2 py-6 text-xs font-heading font-medium text-ink-60"
         >
-          <a href="#/" className={`hover:text-leaf ${focusRing}`}>
+          <a href="/" className={`hover:text-leaf ${focusRing}`}>
             {t('deployment_story.breadcrumb_home')}
           </a>
           <ChevronRight className="h-3.5 w-3.5 text-ink-40" aria-hidden="true" />
-          <a href="#/impact" className={`hover:text-leaf ${focusRing}`}>
+          <a href="/impact" className={`hover:text-leaf ${focusRing}`}>
             {t('deployment_story.breadcrumb_impact')}
           </a>
           <ChevronRight className="h-3.5 w-3.5 text-ink-40" aria-hidden="true" />
-          <a href="#/impact?section=deployment-stories" className={`hover:text-leaf ${focusRing}`}>
+          <a href="/impact?section=deployment-stories" className={`hover:text-leaf ${focusRing}`}>
             {t('deployment_story.breadcrumb_stories')}
           </a>
           <ChevronRight className="h-3.5 w-3.5 text-ink-40" aria-hidden="true" />
@@ -439,7 +443,7 @@ const DeploymentStory: React.FC<{ story: DeploymentStory }> = ({ story }) => {
               </h2>
             </div>
             <a
-              href="#/contact"
+              href="/contact"
               className={`inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-leaf px-7 text-sm font-heading font-bold uppercase tracking-wider text-white shadow-sm transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(72,117,55,0.28)] ${focusRing}`}
             >
               {t('nav.contact')}

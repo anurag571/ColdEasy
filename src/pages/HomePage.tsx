@@ -74,7 +74,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
                 </button>
 
                 <a
-                  href="#/science?section=science-how"
+                  href="/science?section=science-how"
                   className="hero-secondary py-4 px-6 rounded-full border border-ink/20 text-ink font-heading font-bold text-xs uppercase tracking-wider hover:bg-sand transition-all text-center"
                 >
                   {t('hero.cta_works')}
@@ -108,7 +108,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onShowToast }) => {
               {t('bestsellers.title')}
             </h2>
             <a
-              href="#/products"
+              href="/products"
               className="inline-flex items-center gap-1.5 font-heading font-bold text-xs uppercase tracking-wider text-leaf hover:underline"
             >
               <span>{t('bestsellers.view_all')}</span>

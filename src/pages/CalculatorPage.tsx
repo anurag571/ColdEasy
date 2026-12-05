@@ -18,7 +18,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({ onShowToast }) =
             className="flex items-center gap-2 text-xs font-heading font-medium text-ink-60"
             aria-label="Breadcrumb"
           >
-            <a href="#/" className="hover:text-ink">
+            <a href="/" className="hover:text-ink">
               {t('nav.home')}
             </a>
             <ChevronRight className="w-3.5 h-3.5 text-ink-40" />

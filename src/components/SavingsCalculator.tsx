@@ -68,6 +68,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { useCart } from '../context/CartContext';
 import { waLink } from '../lib/wa';
 import { track } from '../lib/track';
+import { navigate } from '../lib/router';
 import {
   Minus,
   Plus,
@@ -203,9 +204,7 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
   // Parse initial state from URL if present (useful for shared links)
   const initialParams = useMemo(() => {
     if (typeof window === 'undefined') return new URLSearchParams();
-    const rawHash = window.location.hash || '';
-    const [, queryPart] = rawHash.split('?');
-    return new URLSearchParams(queryPart || window.location.search || '');
+    return new URLSearchParams(window.location.search);
   }, []);
 
   const [persona, setPersona] = useState<UserPersona>(() => {
@@ -542,7 +541,7 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
       crop: activeCrop.name,
       quantity: `${t('calc.per_day', { kg: kgPerDay })} (${units} units)`,
     });
-    window.location.hash = `#/enquiry/bulk?${params.toString()}`;
+    navigate(`/enquiry/bulk?${params.toString()}`);
   };
 
   const handleShare = async () => {
@@ -558,7 +557,7 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
       units: units.toString(),
     });
 
-    const shareUrl = `${window.location.origin}${window.location.pathname}#/calculator?${params.toString()}`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -777,7 +776,7 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({
 
           <div className="mt-3.5 flex items-center justify-between pt-2.5 border-t border-ink/10">
             <a
-              href={`#/calculator?crop=${encodeURIComponent(activeCrop.id)}&kg=${kgPerDay}&price=${pricePerKg}&spoilage=${spoilagePct}&product=${selectedProductId}`}
+              href={`/?crop=${encodeURIComponent(activeCrop.id)}&kg=${kgPerDay}&price=${pricePerKg}&spoilage=${spoilagePct}&product=${selectedProductId}`}
               className="inline-flex items-center gap-1.5 text-xs font-heading font-bold text-leaf hover:underline cursor-pointer group"
             >
               <span>{t('calc.breakdown')}</span>

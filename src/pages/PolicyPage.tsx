@@ -17,7 +17,7 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
 
   useEffect(() => {
     const openSection = () => {
-      const section = new URLSearchParams(window.location.hash.split('?')[1] || '').get('section');
+      const section = new URLSearchParams(window.location.search).get('section');
       if (!section) return;
       setActiveSection(section);
       setOpenMobileAccordion(section);
@@ -32,8 +32,12 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
       }, 0);
     };
     openSection();
-    window.addEventListener('hashchange', openSection);
-    return () => window.removeEventListener('hashchange', openSection);
+    window.addEventListener('popstate', openSection);
+    window.addEventListener('ce:navigate', openSection);
+    return () => {
+      window.removeEventListener('popstate', openSection);
+      window.removeEventListener('ce:navigate', openSection);
+    };
   }, [type]);
 
   const policyMeta: Record<
@@ -250,8 +254,8 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
           content: (
             <p>
               {t('policy.ship.4.p')}{' '}
-              <a href="#/track" className="text-leaf font-bold underline">
-                #/track
+              <a href="/track" className="text-leaf font-bold underline">
+                /track
               </a>
               .
             </p>

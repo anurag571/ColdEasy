@@ -12,28 +12,28 @@ export const Footer: React.FC = () => {
   const { t } = useLanguage();
 
   const navLinks = [
-    { label: t('nav.home'), href: '#/' },
-    { label: t('nav.products'), href: '#/products' },
-    { label: t('nav.science'), href: '#/science' },
-    { label: t('nav.impact'), href: '#/impact' },
-    { label: t('nav.resources'), href: '#/impact#resources' },
-    { label: t('nav.track'), href: '#/track' },
-    { label: t('nav.about'), href: '#/about' },
-    { label: t('nav.contact'), href: '#/contact' },
+    { label: t('nav.home'), href: '/' },
+    { label: t('nav.products'), href: '/products' },
+    { label: t('nav.science'), href: '/science' },
+    { label: t('nav.impact'), href: '/impact' },
+    { label: t('nav.resources'), href: '/impact?section=resources' },
+    { label: t('nav.track'), href: '/track' },
+    { label: t('nav.about'), href: '/about' },
+    { label: t('nav.contact'), href: '/contact' },
   ];
 
   const partnerLinks = [
-    { label: t('footer.distributor'), href: '#/partner/distributor' },
-    { label: t('footer.partner'), href: '#/partner/partner' },
-    { label: t('footer.affiliate'), href: '#/partner/affiliate' },
+    { label: t('footer.distributor'), href: '/partner/distributor' },
+    { label: t('footer.partner'), href: '/partner/partner' },
+    { label: t('footer.affiliate'), href: '/partner/affiliate' },
   ];
 
   const legalLinks = [
-    { label: t('footer.terms'), href: '#/terms' },
-    { label: t('footer.privacy'), href: '#/privacy' },
-    { label: t('footer.shipping'), href: '#/shipping-policy' },
-    { label: t('footer.refund'), href: '#/refund-policy' },
-    { label: t('footer.grievance'), href: '#/terms?section=grievance' },
+    { label: t('footer.terms'), href: '/terms' },
+    { label: t('footer.privacy'), href: '/privacy' },
+    { label: t('footer.shipping'), href: '/shipping-policy' },
+    { label: t('footer.refund'), href: '/refund-policy' },
+    { label: t('footer.grievance'), href: '/terms?section=grievance' },
   ];
 
   const socialIcons = [

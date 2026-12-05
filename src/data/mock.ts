@@ -167,7 +167,7 @@ export const PRODUCTS: Product[] = [
     seecSection: {
       headline: 'Powered by Structurally Enhanced Evaporative Cooling Technology',
       copy: 'ColdEasy Box uses passive cooling technology to create a controlled storage environment for fresh produce. The system uses water evaporation and airflow to maintain lower storage temperatures and improved humidity levels. This helps slow down the deterioration of fruits and vegetables while preserving their freshness. Because the system does not rely on conventional refrigeration, it can operate efficiently in rural environments with minimal infrastructure.',
-      learnMoreHref: '#/science',
+      learnMoreHref: '/science',
     },
     faqs: [
       {
@@ -832,7 +832,7 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
     quote:
       'Earlier I lost around ₹100–200 daily. With ColdEasy Box my daily income losses have stopped. I am now able to safely store extra vegetables and fruits for sale on the following day.',
     description: 'Cutting daily spoilage losses for a vegetable vendor in Patna with Mahila Housing Trust.',
-    storyUrl: '#/deployment-story/improving-livelihood-resilience',
+    storyUrl: '/deployment-story/improving-livelihood-resilience',
     deploymentStorySlug: 'improving-livelihood-resilience',
     image: '/stories/gunja-devi.webp',
     photoStatus: 'pending',
@@ -846,7 +846,7 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
     fpoRole: 'Vegetable Vendor',
     crop: 'Vegetables & Fruits',
     description: 'Saving about ₹1,500 a month on spoilage at a vegetable shop in Gaya.',
-    storyUrl: '#/deployment-story/improving-livelihood-resilience',
+    storyUrl: '/deployment-story/improving-livelihood-resilience',
     deploymentStorySlug: 'improving-livelihood-resilience',
     image: '/stories/shobha-devi.webp',
     photoStatus: 'pending',
@@ -886,9 +886,9 @@ export const TESTIMONIAL_STORIES: TestimonialStory[] = [
 ];
 
 export function testimonialHref(story: TestimonialStory) {
-  if (!story.deploymentStorySlug) return `#/story/${story.id}`;
+  if (!story.deploymentStorySlug) return `/impact/stories/${story.id}`;
   const profile = story.id === 'gunja-devi' || story.id === 'shobha-devi' ? `?section=${story.id}` : '';
-  return `#/deployment-story/${story.deploymentStorySlug}${profile}`;
+  return `/deployment-story/${story.deploymentStorySlug}${profile}`;
 }
 
 export const TESTIMONIAL_VIDEOS: TestimonialVideo[] = [

@@ -59,8 +59,11 @@ function readUtm(): Record<string, string> {
 }
 
 function sourcePage(): string {
-  const hash = (window.location.hash.split('?')[0] || '#/').slice(0, 200);
-  return hash;
+  return (window.location.pathname || '/').slice(0, 200);
+}
+
+export function rememberUtm(): void {
+  readUtm();
 }
 
 export async function submitLead(
