@@ -27,11 +27,11 @@ export function AdminAuditPage() {
   async function search() {
     if (!supabase) return;
     const { data, error: rpcError } = await supabase.rpc('admin_audit_search', {
-      p_table: table || undefined,
-      p_actor: undefined,
-      p_from: undefined,
-      p_to: undefined,
-      p_row_id: rowId || undefined,
+      p_table: table || null,
+      p_actor: null,
+      p_from: null,
+      p_to: null,
+      p_row_id: rowId || null,
       p_limit: 50,
       p_offset: 0,
     });

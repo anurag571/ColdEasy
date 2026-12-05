@@ -220,6 +220,10 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
     for (const table of tables) {
       const { data, error: rpcError } = await supabase.rpc('admin_audit_search', {
         p_table: table,
+        p_actor: null,
+        p_from: null,
+        p_to: null,
+        p_row_id: null,
         p_limit: 20,
         p_offset: 0,
       });

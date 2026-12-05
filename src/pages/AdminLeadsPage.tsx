@@ -395,6 +395,7 @@ export function AdminLeadsPage() {
                 const when = new Date(event.target.value);
                 const { error: rpcError } = await supabase.rpc('admin_set_follow_up', { p_lead_id: selected.id, p_at: when.toISOString() });
                 setStatusError(rpcError ? guardMessage(rpcError.message) : '');
+                if (!rpcError) setSelected({ ...selected, next_follow_up_at: when.toISOString() });
               }}
             />
           </div>
@@ -445,7 +446,11 @@ export function AdminLeadsPage() {
               className="rounded-full border px-3 py-1 text-xs"
               onClick={async () => {
                 if (!supabase) return;
-                const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {});
+                const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {
+                  p_from: null,
+                  p_to: null,
+                  p_type: null,
+                });
                 if (rpcError || !Array.isArray(data)) {
                   setStatusError(rpcError ? guardMessage(rpcError.message) : 'Export failed');
                   return;
