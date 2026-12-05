@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AdminLayout } from '../components/admin/AdminLayout';
+import { AdminPage } from '../components/admin/AdminBits';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn } from '../lib/adminReturn';
@@ -86,23 +88,22 @@ export function AdminAlertSettingsPage() {
     );
   }
 
-  if (session.role !== 'owner') {
+  if (session.role !== 'owner' && session.role !== 'developer') {
     return (
-      <main className="mx-auto max-w-lg px-4 py-16 text-center">
-        <p className="text-sm text-ink">Only the owner can change alert recipients.</p>
-        <a href="/#/admin/leads" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
-          Back to leads
-        </a>
-      </main>
+      <AdminLayout>
+        <AdminPage title="Alert recipients">
+          <p className="text-sm text-ink">Only the owner can change alert recipients.</p>
+          <a href="/#/admin/leads" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
+            Back to leads
+          </a>
+        </AdminPage>
+      </AdminLayout>
     );
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="font-heading text-2xl font-bold uppercase text-ink">Alert recipients</h1>
-      <p className="mt-2 text-sm text-ink-60">
-        On staging, alerts only go to the staging test address set by the developer.
-      </p>
+    <AdminLayout>
+    <AdminPage title="Alert recipients" help="On staging, alerts only go to the staging test address set by the developer.">
       {error && <p className="mt-4 text-sm text-chilli">{error}</p>}
       <div className="mt-6 space-y-6">
         {ROUTES.map((section) => (
@@ -116,7 +117,8 @@ export function AdminAlertSettingsPage() {
           />
         ))}
       </div>
-    </main>
+    </AdminPage>
+    </AdminLayout>
   );
 }
 

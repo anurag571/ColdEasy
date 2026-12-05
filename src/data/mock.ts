@@ -19,9 +19,23 @@ export interface FaqItem {
   answer: string;
 }
 
+export interface SkuOffer {
+  sku: string;
+  key: string;
+  label: string | null;
+  price: number | null;
+  pricePaise: number | null;
+  inStock: boolean;
+  /** False when price, GST, or HSN is missing, or the variant cannot be bought. */
+  sellable: boolean;
+}
+
 export interface Product {
   id: string;
   slug: string;
+  sku?: string;
+  variantSkus?: { solar?: string; grid?: string };
+  offers?: SkuOffer[];
   name: string;
   group: 'main' | 'other';
   mrp: number | null;

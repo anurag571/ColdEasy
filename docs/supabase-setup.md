@@ -178,11 +178,29 @@ select cron.unschedule('lead-alerts-digest');
 
 Before the Cloudflare nameserver cutover, recreate the Resend records. See `docs/dns-cutover.md`.
 
+## Payments
+
+Checkout stays closed until `public.shop_settings.checkout_enabled` is set to true. That is the launch switch. The seeded shipping is flat ₹250, free above ₹5,000 (`TODO(client)`).
+
+Use Razorpay test keys on staging and live keys only on production. Set these function secrets (never a `VITE_` name): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `PAYMENTS_CRON_SECRET`. Checkout returns the key id to the browser because Razorpay Checkout needs it. The key secret, webhook secret, and service role key stay on the server.
+
+Webhook URL: `https://<ref>.supabase.co/functions/v1/razorpay-webhook`. Tick `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`, and `refund.failed`.
+
+Run `supabase/sql/schedule-payments-sweep.sql` by hand (once per project, not a migration) after saving Vault secrets `payments_sweep_url` and `payments_cron_secret`. It asks Razorpay about orders stuck in verifying or pending payment, then expires unpaid orders past their window. To stop it: `select cron.unschedule('payments-sweep');`
+
+To open checkout:
+
+```sql
+update public.shop_settings set checkout_enabled = true where id = 1;
+```
+
+A variant also needs `price_paise`, `gst_rate_bps`, and `hsn_code` before it can be sold. The function returns `not_sellable` rather than guessing tax.
+
 ## Not in this slice
 
 | Next | Why it matters |
 |---|---|
-| `payments`, `webhook_events`, `serviceable_pincodes`, checkout + Razorpay webhook functions | Taking money |
+| `serviceable_pincodes` | Checkout accepts every Indian pincode for now (`TODO(pincodes)`) |
 | `product_media` + storage buckets with provenance; `product_ratings` with evidence | Images still come from `/public`; ratings are unsourced so they are not seeded |
 | Pages reading the catalogue from Supabase instead of mock.ts | Until then the DB and mock.ts can drift; edit both or neither |
 | `zoho_item_map`, `accounting_sync` | Invoices in Zoho Books |

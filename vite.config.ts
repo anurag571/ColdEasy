@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
+import { assertNoSecretsInClientEnv } from './src/lib/clientEnv.ts';
 
 // Vite inlines every VITE_ variable into the public JavaScript. Stop the build
 // if one of them holds a Supabase secret / service_role key.
@@ -29,27 +30,6 @@ function isHttpsUrl(value: string): boolean {
     return new URL(value).protocol === 'https:';
   } catch {
     return false;
-  }
-}
-
-function assertNoSecretsInClientEnv(env: Record<string, string>) {
-  for (const [name, value] of Object.entries(env)) {
-    if (!name.startsWith('VITE_') || !value) continue;
-    let isServiceRoleJwt = false;
-    const parts = value.split('.');
-    if (parts.length === 3) {
-      try {
-        isServiceRoleJwt =
-          JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))?.role === 'service_role';
-      } catch {
-        // not a JWT
-      }
-    }
-    if (value.startsWith('sb_secret_') || isServiceRoleJwt) {
-      throw new Error(
-        `${name} holds a Supabase secret key. It would ship to every visitor. Remove it and rotate the key.`,
-      );
-    }
   }
 }
 

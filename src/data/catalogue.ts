@@ -1,11 +1,15 @@
-import type { Product, ProductSpec } from './mock';
+import type { Product, ProductSpec, SkuOffer } from './mock';
 import { PRODUCTS } from './mock';
 import { supabase } from '../lib/supabase';
 
 interface VariantRow {
+  sku: string;
   variant_key: string;
+  variant_label: string | null;
   mrp_paise: number | null;
   price_paise: number | null;
+  gst_rate_bps: number | null;
+  hsn_code: string | null;
   status: 'in_stock' | 'low_stock' | 'sold_out' | 'coming_soon' | 'enquire_only';
   emi_eligible: boolean;
   is_default: boolean;
@@ -77,14 +81,37 @@ const highlightsFor = (row: ProductRow): string[] => {
     .map((item) => item.text);
 };
 
+const offerFor = (variant: VariantRow): SkuOffer => {
+  const buyable = variant.status === 'in_stock' || variant.status === 'low_stock';
+  const sellable =
+    buyable && variant.price_paise != null && variant.gst_rate_bps != null && variant.hsn_code != null;
+  return {
+    sku: variant.sku,
+    key: variant.variant_key,
+    label: variant.variant_label,
+    price: rupees(variant.price_paise),
+    pricePaise: variant.price_paise,
+    inStock: buyable,
+    sellable,
+  };
+};
+
 const overlay = (base: Product, row: ProductRow): Product => {
-  const variant = row.product_variants.find((item) => item.is_default) ?? row.product_variants[0];
+  const variants = [...row.product_variants].sort((a, b) => a.sort_order - b.sort_order);
+  const variant = variants.find((item) => item.is_default) ?? variants[0];
+  const offers = variants.map(offerFor);
   const inStock = variant
     ? variant.status !== 'sold_out' && variant.status !== 'coming_soon'
     : base.inStock;
 
   return {
     ...base,
+    sku: variant?.sku ?? base.sku,
+    variantSkus: {
+      solar: variants.find((item) => item.variant_key === 'solar')?.sku,
+      grid: variants.find((item) => item.variant_key === 'ac-grid')?.sku,
+    },
+    offers,
     name: row.name,
     group: row.range_group === 'other' ? 'other' : 'main',
     shortDescription: row.short_description ?? base.shortDescription,
@@ -122,9 +149,13 @@ export async function loadCatalogue(): Promise<Product[] | null> {
       not_for,
       sort_order,
       product_variants (
+        sku,
         variant_key,
+        variant_label,
         mrp_paise,
         price_paise,
+        gst_rate_bps,
+        hsn_code,
         status,
         emi_eligible,
         is_default,
