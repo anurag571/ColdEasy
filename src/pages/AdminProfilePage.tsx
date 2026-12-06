@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { PasswordField, UsernameField } from '../components/admin/PasswordField';
 import { AdminLayout, signOutStaff } from '../components/admin/AdminLayout';
@@ -22,14 +22,67 @@ export function AdminProfilePage() {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const nonceRef = useRef<HTMLInputElement>(null);
+  const lastNonce = useRef<string | null>(null);
+  const [refocusNonce, setRefocusNonce] = useState(false);
 
-  function closePassword() {
+  const closePassword = useCallback(() => {
+    lastNonce.current = null;
     setOpen(false);
     setPassword('');
     setPassword2('');
     setNonce('');
     setNeedNonce(false);
-  }
+  }, []);
+
+  const sendPassword = useCallback(async (code = nonce) => {
+    const rule = passwordRuleError(password, password2);
+    if (rule) {
+      setNotice({ tone: 'error', text: rule });
+      return;
+    }
+    if (!supabase || busy) return;
+    if (needNonce && code.length === 6 && code === lastNonce.current) return;
+    if (needNonce && code.length === 6) lastNonce.current = code;
+    setBusy(true);
+    setNotice(null);
+    const { error } = await supabase.auth.updateUser({
+      password,
+      ...(needNonce && code ? { nonce: code } : {}),
+    });
+    if (error && needsReauthentication(error.message) && !needNonce) {
+      await supabase.auth.reauthenticate();
+      setNeedNonce(true);
+      setNotice({ tone: 'info', text: 'We emailed you a code. Enter it to confirm this password change.' });
+      setBusy(false);
+      return;
+    }
+    if (error) {
+      if (needNonce) {
+        lastNonce.current = null;
+        setNonce('');
+        setRefocusNonce(true);
+      }
+      setNotice({ tone: 'error', text: passwordServerError(error.message) });
+      setBusy(false);
+      return;
+    }
+    closePassword();
+    setNotice({ tone: 'info', text: CHANGED });
+    setBusy(false);
+  }, [busy, closePassword, needNonce, nonce, password, password2]);
+
+  useEffect(() => {
+    if (!needNonce || busy || nonce.length !== 6 || nonce === lastNonce.current) return;
+    if (passwordRuleError(password, password2)) return;
+    void sendPassword(nonce);
+  }, [needNonce, busy, nonce, password, password2, sendPassword]);
+
+  useEffect(() => {
+    if (!refocusNonce || busy) return;
+    setRefocusNonce(false);
+    nonceRef.current?.focus();
+  }, [refocusNonce, busy]);
 
   useRememberAdminReturn(session.status);
 
@@ -103,31 +156,7 @@ export function AdminProfilePage() {
               className="space-y-3 border-t border-ink/10 pt-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                const rule = passwordRuleError(password, password2);
-                if (rule) {
-                  setNotice({ tone: 'error', text: rule });
-                  return;
-                }
-                if (!supabase) return;
-                setBusy(true);
-                setNotice(null);
-                void supabase.auth.updateUser({ password, ...(needNonce && nonce ? { nonce } : {}) }).then(async ({ error }) => {
-                  if (error && needsReauthentication(error.message) && !needNonce) {
-                    await supabase.auth.reauthenticate();
-                    setNeedNonce(true);
-                    setNotice({ tone: 'info', text: 'We emailed you a code. Enter it to confirm this password change.' });
-                    setBusy(false);
-                    return;
-                  }
-                  if (error) {
-                    setNotice({ tone: 'error', text: passwordServerError(error.message) });
-                    setBusy(false);
-                    return;
-                  }
-                  closePassword();
-                  setNotice({ tone: 'info', text: CHANGED });
-                  setBusy(false);
-                });
+                void sendPassword();
               }}
             >
               <h2 className="font-heading text-sm font-bold uppercase">Change password</h2>
@@ -136,13 +165,16 @@ export function AdminProfilePage() {
               <PasswordField name="confirm-password" autoComplete="new-password" placeholder="Repeat password" value={password2} onChange={setPassword2} />
               {needNonce && (
                 <input
+                  ref={nonceRef}
                   className="w-full rounded-xl border border-ink/15 bg-cream px-4 py-3 text-sm"
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  autoFocus
+                  disabled={busy}
                   placeholder="Code from the email"
                   aria-label="Code from the email"
                   value={nonce}
-                  onChange={(event) => setNonce(event.target.value.trim())}
+                  onChange={(event) => setNonce(event.target.value.replace(/\D/g, '').slice(0, 6))}
                 />
               )}
               {notice && (
@@ -152,7 +184,7 @@ export function AdminProfilePage() {
               )}
               <div className="flex gap-2">
                 <button type="submit" className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
-                  Save
+                  {busy && needNonce ? 'Checking...' : 'Save'}
                 </button>
                 <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold text-ink" onClick={closePassword}>
                   Cancel

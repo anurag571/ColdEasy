@@ -105,7 +105,6 @@ describe('admin return', () => {
     fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'not-a-real-password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     fireEvent.change(await screen.findByLabelText('6-digit code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(window.location.hash).toBe('#/admin/inventory'));
     expect(sessionStorage.getItem('ce_admin_return')).toBeNull();
   });

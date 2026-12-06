@@ -67,6 +67,9 @@ export const AdminAccountPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [code, setCode] = useState('');
+  const codeRef = useRef<HTMLInputElement>(null);
+  const submittedCode = useRef<string | null>(null);
+  const [refocusCode, setRefocusCode] = useState(false);
 
   const resolveStep = useCallback(async () => {
     if (!supabase) return setStep({ kind: 'not_configured' });
@@ -200,20 +203,36 @@ export const AdminAccountPage: React.FC = () => {
     });
   };
 
-  const verifyCode = (factorId: string) => (e: React.FormEvent) => {
-    e.preventDefault();
-    run(async () => {
-      const { error } = await supabase!.auth.mfa.challengeAndVerify({
-        factorId,
-        code: code.trim(),
-      });
-      if (error)
+  const submitCode = useCallback((digits: string) => {
+    if (step.kind !== 'mfa_verify' && step.kind !== 'mfa_enroll') return;
+    if (busy || digits.length !== 6 || digits === submittedCode.current) return;
+    const factorId = step.factorId;
+    submittedCode.current = digits;
+    void run(async () => {
+      const { error } = await supabase!.auth.mfa.challengeAndVerify({ factorId, code: digits });
+      if (error) {
+        submittedCode.current = null;
+        setCode('');
+        setRefocusCode(true);
         return 'That code did not work. Check the time on your phone and try the newest code.';
+      }
+      submittedCode.current = null;
       setCode('');
       await resolveStep();
       return null;
     });
-  };
+  }, [step, busy, resolveStep]);
+
+  useEffect(() => {
+    if (step.kind !== 'mfa_verify' && step.kind !== 'mfa_enroll') return;
+    if (code.length === 6) submitCode(code);
+  }, [code, step, submitCode]);
+
+  useEffect(() => {
+    if (!refocusCode || busy) return;
+    setRefocusCode(false);
+    codeRef.current?.focus();
+  }, [refocusCode, busy]);
 
   const signOut = () =>
     run(async () => {
@@ -225,14 +244,16 @@ export const AdminAccountPage: React.FC = () => {
 
   const codeInput = (
     <input
+      ref={codeRef}
       className={`${field} text-center tracking-[0.4em] text-lg`}
       inputMode="numeric"
       autoComplete="one-time-code"
+      autoFocus
       pattern="[0-9]{6}"
-      maxLength={6}
+      disabled={busy}
       required
       value={code}
-      onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
       aria-label="6-digit code"
     />
   );
@@ -356,7 +377,13 @@ export const AdminAccountPage: React.FC = () => {
         )}
 
         {step.kind === 'mfa_enroll' && (
-          <form onSubmit={verifyCode(step.factorId)} className="space-y-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitCode(code);
+            }}
+            className="space-y-4"
+          >
             <p className="flex items-center gap-2 text-sm text-ink">
               <Smartphone className="w-4 h-4" /> Set up an authenticator app
             </p>
@@ -374,13 +401,19 @@ export const AdminAccountPage: React.FC = () => {
             </p>
             {codeInput}
             <button className={primary} disabled={busy} type="submit">
-              Turn on
+              {busy ? 'Checking...' : 'Turn on'}
             </button>
           </form>
         )}
 
         {step.kind === 'mfa_verify' && (
-          <form onSubmit={verifyCode(step.factorId)} className="space-y-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitCode(code);
+            }}
+            className="space-y-4"
+          >
             <p className="flex items-center gap-2 text-sm text-ink">
               <Smartphone className="w-4 h-4" /> Enter the code from your authenticator app
             </p>
@@ -389,7 +422,7 @@ export const AdminAccountPage: React.FC = () => {
             )}
             {codeInput}
             <button className={primary} disabled={busy} type="submit">
-              Verify
+              {busy ? 'Checking...' : 'Verify'}
             </button>
             <button type="button" className={linkBtn} onClick={signOut}>
               Sign out
