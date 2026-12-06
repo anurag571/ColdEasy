@@ -41,6 +41,7 @@ vi.mock('../lib/supabase', () => ({
         auth.phase = 'out';
         return { error: null };
       },
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({
           data: { currentLevel: auth.phase === 'ready' ? 'aal2' : 'aal1' },
