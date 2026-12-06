@@ -49,7 +49,7 @@ export function AdminQuotesPage() {
     if (!supabase || session.status !== 'ready') return;
     supabase
       .from('quotes')
-      .select('id, quote_no, version, status, total_paise, valid_until, owner_id, organisations(name, type, state, gstin), admin_users(full_name)')
+      .select('id, quote_no, version, status, total_paise, valid_until, owner_id, organisations(name, type, state, gstin), admin_users!quotes_owner_id_fkey(full_name)')
       .order('created_at', { ascending: false })
       .then(({ data, error: readError }) => {
         if (readError) setError(readError.message);

@@ -8,7 +8,7 @@ function client() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-function productionDeps(): QuotePublicDeps {
+export function productionDeps(): QuotePublicDeps {
   const db = client();
   return {
     salt: Deno.env.get('RATE_LIMIT_SALT') ?? '',

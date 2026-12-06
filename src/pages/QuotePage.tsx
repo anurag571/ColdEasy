@@ -96,7 +96,10 @@ export function QuotePage({ token }: { token: string }) {
         <form className="no-print mt-6 space-y-2" onSubmit={(event) => {
           event.preventDefault();
           void postQuote({ action: 'accept', token: quote.public_token ?? token, name, designation, authorised: true, turnstile_token: 'local' }).then((result) => {
-            setMessage(result.status === 200 ? 'Accepted. The pay panel is ready.' : 'The quotation could not be accepted.');
+            const error = result.data?.error;
+            if (result.status === 200 && !error) setMessage('Accepted. The pay panel is ready.');
+            else if (error === 'address_missing') setMessage('This quotation needs a delivery address before it can be accepted.');
+            else setMessage('The quotation could not be accepted.');
             void postQuote({ action: 'view', token }).then((next) => setQuote(next.data));
           });
         }}>

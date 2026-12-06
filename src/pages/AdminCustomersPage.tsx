@@ -50,7 +50,7 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
             </div>
           </>
         )}
-        {detail && ['contact', 'leads', 'quotes', 'orders', 'payments', 'organisations'].map((key) => (
+        {detail && ['contact', 'organisations', 'organisation', 'sites', 'contacts', 'leads', 'quotes', 'orders', 'payments'].filter((key) => key in detail).map((key) => (
           <section key={key} className="mb-4">
             <h2 className="font-heading text-sm font-bold uppercase">{key}</h2>
             <pre className="overflow-auto rounded-2xl bg-white p-4 text-xs">{JSON.stringify(detail[key], null, 2)}</pre>

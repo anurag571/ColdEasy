@@ -143,6 +143,10 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
 
   async function save() {
     setMessage('');
+    if (!siteLine.trim() || !siteCity.trim() || !siteState.trim() || !sitePin.trim()) {
+      setMessage('Add the ship-to address before saving.');
+      return;
+    }
     const organisation = await callQuoteDesk({
       action: 'upsert_organisation',
       organisation: { id: orgId || undefined, name: orgName, type: orgType, state, gstin },
@@ -150,6 +154,15 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     if (!organisation.ok) return setMessage(organisation.error ?? 'That could not be saved.');
     const nextOrg = String(organisation.result ?? orgId);
     setOrgId(nextOrg);
+    if (contactId) {
+      const linked = await callQuoteDesk({
+        action: 'link_contact',
+        organisation_id: nextOrg,
+        contact_id: contactId,
+        primary: true,
+      });
+      if (!linked.ok) return setMessage(linked.error ?? 'The contact could not be linked.');
+    }
     let nextSite = siteId;
     if (siteState && siteLine && siteCity && sitePin) {
       const site = await callQuoteDesk({

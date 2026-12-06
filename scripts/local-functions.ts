@@ -1,0 +1,16 @@
+import { handleQuotes } from '../supabase/functions/admin-quotes/quotes.ts';
+import { productionDeps as quoteDeps } from '../supabase/functions/admin-quotes/index.ts';
+import { handleQuotePublic } from '../supabase/functions/quote-public/quotePublic.ts';
+import { productionDeps as publicDeps } from '../supabase/functions/quote-public/index.ts';
+
+const port = 8787;
+
+Deno.serve({ port, hostname: '127.0.0.1' }, (req) => {
+  const path = new URL(req.url).pathname.replace(/^\/functions\/v1/, '');
+  if (path === '/admin-quotes') return handleQuotes(req, quoteDeps(req));
+  if (path === '/quote-public') return handleQuotePublic(req, publicDeps());
+  return new Response(JSON.stringify({ error: 'not_found' }), {
+    status: 404,
+    headers: { 'content-type': 'application/json' },
+  });
+});
