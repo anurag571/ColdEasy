@@ -80,7 +80,6 @@ describe('staff password', () => {
     expect(await screen.findByText('Enter your authenticator code, then choose a new password.')).toBeTruthy();
     expect(screen.queryByPlaceholderText('New password (12+ characters)')).toBeNull();
     fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
     expect(await screen.findByPlaceholderText('New password (12+ characters)')).toBeTruthy();
   });
 
