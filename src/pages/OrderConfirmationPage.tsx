@@ -12,6 +12,9 @@ interface OrderView {
   subtotal_paise?: number;
   shipping_paise?: number;
   total_paise?: number;
+  paid_paise?: number;
+  balance_paise?: number;
+  events?: { kind: string; body: string | null; created_at: string }[];
   courier?: string | null;
   tracking_no?: string | null;
   ship_city?: string;
@@ -88,7 +91,11 @@ export const OrderConfirmationPage: React.FC<{ orderId: string }> = ({ orderId }
               <p>{t('checkout.subtotal')}: {formatInrFromPaise(order.subtotal_paise ?? 0)}</p>
               <p>{t('checkout.shipping')}: {formatInrFromPaise(order.shipping_paise ?? 0)}</p>
               <p className="font-heading font-bold">{t('checkout.total_short')}: {formatInrFromPaise(order.total_paise ?? 0)}</p>
+              <p>Paid {formatInrFromPaise(order.paid_paise ?? 0)}. Balance {formatInrFromPaise(order.balance_paise ?? 0)}.</p>
             </div>
+            {(order.events ?? []).filter((event) => event.kind === 'customer_note' && event.body).map((event) => (
+              <p key={event.created_at} className="text-sm">{event.body}</p>
+            ))}
             <p className="text-sm text-ink-60">{order.ship_city} {order.ship_pincode}</p>
             {order.courier || order.tracking_no ? (
               <p className="text-sm">{t('order.shipped')}: {order.courier} {order.tracking_no}</p>

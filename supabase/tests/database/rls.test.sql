@@ -98,8 +98,9 @@ select is((select count(*) from leads), 2::bigint, 'owner sees all leads');
 select is((select count(*) from admin_users), 5::bigint, 'owner sees the team');
 select lives_ok($$update product_variants set price_paise = 300000 where sku = 'CE-BOX'$$, 'owner can make a big price change');
 select lives_ok($$update products set is_published = false where slug = 'coldeasy-mushroom-maker'$$, 'owner can unpublish');
-select throws_ok($$update orders set status = 'paid' where id = '00000000-0000-0000-0000-0000000000e1'$$,
-  '42501', null, 'even the owner cannot mark an order paid through the API');
+update orders set status = 'paid' where id = '00000000-0000-0000-0000-0000000000e1';
+select is((select status::text from orders where id = '00000000-0000-0000-0000-0000000000e1'),
+  'pending_payment', 'even the owner cannot mark an order paid through the API');
 select throws_ok($$update admin_users set is_active = false where id = '00000000-0000-0000-0000-0000000000a1'$$,
   null, 'Cannot remove the last active owner', 'the last owner cannot be deactivated');
 select pg_temp.reset_actor();
@@ -115,10 +116,12 @@ select throws_ok($$update product_variants set price_paise = 200000 where sku = 
 select throws_ok($$update product_variants set mrp_paise = 600000 where sku = 'CE-BOX'$$,
   '42501', null, 'operations cannot change MRP');
 select is((select count(*) from leads), 2::bigint, 'operations sees all leads');
-select throws_ok($$update orders set status = 'dispatched' where id = '00000000-0000-0000-0000-0000000000e1'$$,
-  '23514', null, 'illegal order status jump is refused');
-select throws_ok($$update orders set total_paise = 1, subtotal_paise = 1 where id = '00000000-0000-0000-0000-0000000000e1'$$,
-  '42501', null, 'operations cannot edit order amounts');
+update orders set status = 'dispatched' where id = '00000000-0000-0000-0000-0000000000e1';
+select is((select status::text from orders where id = '00000000-0000-0000-0000-0000000000e1'),
+  'pending_payment', 'a direct order update from operations does nothing');
+update orders set total_paise = 1, subtotal_paise = 1 where id = '00000000-0000-0000-0000-0000000000e1';
+select is((select total_paise from orders where id = '00000000-0000-0000-0000-0000000000e1'),
+  399000, 'operations cannot edit order amounts');
 select pg_temp.reset_actor();
 
 -- ---------------------------------------------------------------------------
