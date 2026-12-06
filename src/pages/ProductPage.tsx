@@ -638,6 +638,9 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                   Enquire on WhatsApp
                 </a>
               )}
+              <a className="mt-4 block text-sm font-semibold text-leaf underline" href={`/enquiry/bulk?product=${baseProduct.slug}`}>
+                Buying 5 or more, or for an organisation? Get a quotation
+              </a>
             </div>
           </div>
         </div>

@@ -17,6 +17,9 @@ type Counts = {
   data_requests_open?: number;
   data_requests_due_7d?: number;
   data_requests_overdue?: number;
+  quotes_pending_approval?: number;
+  payments_to_verify?: number;
+  quotes_expiring_7d?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -79,6 +82,24 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Data requests overdue',
     help: 'The due date has passed.',
     href: '/#/admin/privacy',
+  },
+  {
+    key: 'quotes_pending_approval',
+    title: 'Quotations awaiting approval',
+    help: 'An owner needs to approve these before they can be sent.',
+    href: '/#/admin/quotes?tab=pending_approval',
+  },
+  {
+    key: 'payments_to_verify',
+    title: 'Payments to verify',
+    help: 'Reported and recorded payments that are not confirmed yet.',
+    href: '/#/admin/payments',
+  },
+  {
+    key: 'quotes_expiring_7d',
+    title: 'Quotations expiring in 7 days',
+    help: 'Sent quotations whose validity is almost over.',
+    href: '/#/admin/quotes?tab=sent',
   },
   {
     key: 'alerts_failed_24h',

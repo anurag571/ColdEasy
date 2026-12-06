@@ -408,6 +408,19 @@ export function matchRoute(
       }),
     };
   }
+  const quoteMatch = path.match(/^\/quote\/([^/]+)$/);
+  if (quoteMatch) {
+    return {
+      key: 'quote',
+      params: { token: quoteMatch[1] },
+      meta: meta({
+        title: pageTitle('Quotation'),
+        description: 'A ColdEasy quotation. This is not a tax invoice.',
+        canonicalPath: path,
+        noindex: true,
+      }),
+    };
+  }
   const copy = STATIC_COPY[path];
   if (!copy) return notFound(path);
   const noindex = path === '/cart' || path === '/checkout' || path === '/track' || path === '/calculator';

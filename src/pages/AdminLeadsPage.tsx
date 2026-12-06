@@ -437,7 +437,11 @@ export function AdminLeadsPage() {
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>Create quote (coming next)</button>
+            {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(selected.type) ? (
+              <a className="rounded-full border px-3 py-1 text-xs" href={`/#/admin/quotes/new?lead=${selected.id}`}>Create quote</a>
+            ) : (
+              <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>Create quote</button>
+            )}
             <button
               type="button"
               className="rounded-full border px-3 py-1 text-xs"

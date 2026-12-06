@@ -26,6 +26,7 @@ const ACTIONS: Record<string, Action> = {
   cancel: { rpc: 'admin_cancel_quote', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_id: body.id }) },
   upsert_organisation: { rpc: 'admin_upsert_organisation', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.organisation }) },
   record_payment: { rpc: 'admin_record_payment', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.payment }) },
+  upsert_site: { rpc: 'admin_upsert_site', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.site }) },
   verify_payment: { rpc: 'admin_verify_payment', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_payment: body.payment_id }) },
   reject_payment: { rpc: 'admin_reject_payment', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_payment: body.payment_id, p_reason: body.reason }) },
   customer: { rpc: 'admin_customer_360', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_contact: body.contact_id }) },
