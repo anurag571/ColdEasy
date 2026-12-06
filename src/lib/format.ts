@@ -49,6 +49,51 @@ export function orderWaitingLabel(createdAt: string, now = new Date()): string {
   return `Created ${clock}, ${day}`;
 }
 
+/** One map for the codes staff see on an order: payment source, payment status, and order status. */
+export const ORDER_LABELS: Record<string, string> = {
+  bank_transfer: 'Bank transfer',
+  upi_direct: 'UPI',
+  cheque: 'Cheque',
+  demand_draft: 'Demand draft',
+  cash: 'Cash',
+  razorpay: 'Razorpay',
+  pending_verification: 'Pending verification',
+  reported: 'Reported',
+  verified: 'Verified',
+  rejected: 'Rejected',
+  authorized: 'Authorized',
+  captured: 'Captured',
+  failed: 'Failed',
+  partially_refunded: 'Partially refunded',
+  pending_payment: 'Pending payment',
+  verifying: 'Verifying',
+  payment_failed: 'Payment failed',
+  part_paid: 'Part paid',
+  paid: 'Paid',
+  packed: 'Packed',
+  dispatched: 'Dispatched',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+  expired: 'Expired',
+  requested: 'Requested',
+  processing: 'Processing',
+  recorded: 'Recorded',
+};
+
+export function orderLabel(code: string): string {
+  if (!code) return '';
+  return ORDER_LABELS[code] ?? code;
+}
+
+/** Timeline status change, for example "Pending payment -> Paid". */
+export function statusChangeLabel(from: string, to: string): string {
+  const left = orderLabel(from);
+  const right = orderLabel(to);
+  if (left && right) return `${left} -> ${right}`;
+  return left || right;
+}
+
 /** Paise to rupees with Indian grouping, for example ₹1,00,000. */
 export function formatInrFromPaise(paise: number): string {
   const rupees = paise / 100;

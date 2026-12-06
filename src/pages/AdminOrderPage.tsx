@@ -4,7 +4,7 @@ import { AdminPage } from '../components/admin/AdminBits';
 import { PackingSlip } from '../components/admin/PackingSlip';
 import { RecordPaymentFields, RecordPaymentProvider, RecordPaymentSubmit } from '../components/admin/RecordPaymentPanel';
 import { useRememberAdminReturn } from '../lib/adminReturn';
-import { formatInrFromPaise, formatIst, orderWaitingLabel } from '../lib/format';
+import { formatInrFromPaise, formatIst, orderLabel, orderWaitingLabel, statusChangeLabel } from '../lib/format';
 import { callOrderDesk, nextOrderActions } from '../lib/orderDesk';
 import { callQuoteDesk } from '../lib/quoteDesk';
 import { waLink } from '../lib/wa';
@@ -58,6 +58,9 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
   const contact = (order.contact as Detail | null) ?? {};
   const reasons = (order.cancel_reasons as { id: number; label: string }[]) ?? [];
   const address = `${order.ship_name}, ${order.ship_line1}, ${order.ship_city} ${order.ship_pincode}`;
+  const showRecordPayment = actions.includes('record_payment') && Number(order.balance_paise) > 0;
+  const offlineRefunds = refunds.filter((refund) => refund.status === 'requested' && refund.source !== 'razorpay');
+  const paymentKey = payments.map((payment) => `${String(payment.id)}:${String(payment.status)}`).join('|');
 
   async function run(action: string, extra: Record<string, unknown> = {}) {
     const result = await callOrderDesk({ action, order_no: orderNo, ...extra });
@@ -83,7 +86,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           <a className="ml-3 underline" href={waLink({ type: 'custom', message: `Order ${order.order_no}` })}>WhatsApp</a>
           <RecordPaymentFields />
           <ul>{payments.map((payment) => (
-            <li key={String(payment.id)}>{String(payment.source)} · {String(payment.status)} · {formatInrFromPaise(Number(payment.amount_paise))} · refunded {formatInrFromPaise(Number(payment.refunded_paise ?? 0))} · {String(payment.reference ?? '')}
+            <li key={String(payment.id)}>{orderLabel(String(payment.source))} · {orderLabel(String(payment.status))} · {formatInrFromPaise(Number(payment.amount_paise))} · refunded {formatInrFromPaise(Number(payment.refunded_paise ?? 0))} · {String(payment.reference ?? '')}
               {role === 'owner' && ['reported', 'pending_verification'].includes(String(payment.status)) && (
                 <button type="button" className="ml-2 underline" onClick={() => {
                   if (window.confirm(`Verify ${formatInrFromPaise(Number(payment.amount_paise))}?`)) {
@@ -96,7 +99,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           <ul>{refunds.map((refund) => <li key={String(refund.id)}>{String(refund.status)} · {formatInrFromPaise(Number(refund.amount_paise))} · {String(refund.source)}</li>)}</ul>
           <ul>{events.map((event, index) => (
             <li key={index} className={event.kind === 'system' ? 'text-ink-60' : event.visible_to_customer ? 'font-bold' : ''}>
-              {formatIst(String(event.created_at))} · {String(event.kind)} · {String(event.from_status ?? '')} {String(event.to_status ?? '')} {String(event.body ?? '')} {String(event.actor ?? '')}
+              {formatIst(String(event.created_at))} · {String(event.kind)} · {statusChangeLabel(String(event.from_status ?? ''), String(event.to_status ?? ''))} {String(event.body ?? '')} {String(event.actor ?? '')}
             </li>
           ))}</ul>
           {actions.includes('dispatch') && (
@@ -107,7 +110,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             </div>
           )}
           <label>Note<input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} /></label>
-          {actions.includes('record_refund') && (
+          {offlineRefunds.length > 0 && (
             <div className="grid gap-2">
               <label>Refund method
                 <select className="mt-1 w-full rounded-xl border px-3 py-2" value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
@@ -153,7 +156,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           {actions.includes('pack') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('pack')}>Mark packed</button>}
           {actions.includes('dispatch') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('dispatch', { courier, tracking_no: tracking, eway_bill_no: eway })}>Dispatch</button>}
           {actions.includes('deliver') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('deliver')}>Mark delivered</button>}
-          {actions.includes('record_refund') && refunds.filter((refund) => refund.status === 'requested' && refund.source !== 'razorpay').map((refund) => (
+          {actions.includes('record_refund') && offlineRefunds.map((refund) => (
             <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm" type="button" onClick={() => {
               if (window.confirm(`Record a refund of ${formatInrFromPaise(Number(refund.amount_paise))} by ${refundMethod.replace('_', ' ')}?`)) {
                 void run('record_refund', { refund_id: refund.id, refund: { method: refundMethod, reference: refundRef, refunded_on: new Date().toISOString().slice(0, 10) } });
@@ -193,8 +196,8 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
 
   return (
     <AdminLayout>
-      {actions.includes('record_payment') ? (
-        <RecordPaymentProvider orderNo={orderNo} balancePaise={Number(order.balance_paise)} onSaved={load}>
+      {showRecordPayment ? (
+        <RecordPaymentProvider orderNo={orderNo} balancePaise={Number(order.balance_paise)} paymentKey={paymentKey} onSaved={load}>
           {page}
         </RecordPaymentProvider>
       ) : page}
