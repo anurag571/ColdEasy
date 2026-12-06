@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatInrFromPaise, formatIst, orderWaitingLabel } from './format';
+import { formatInrFromPaise, formatIst, orderLabel, orderWaitingLabel, statusChangeLabel } from './format';
 
 describe('formatInrFromPaise', () => {
   it('formats zero, paise, and Indian grouping', () => {
@@ -17,6 +17,14 @@ describe('formatIst', () => {
     expect(label).toContain('Jun');
     expect(label.toLowerCase()).toContain('12:00');
     expect(label).not.toContain('18:30');
+  });
+});
+
+describe('order labels', () => {
+  it('names a payment source and a status change in words', () => {
+    expect(orderLabel('bank_transfer')).toBe('Bank transfer');
+    expect(orderLabel('pending_verification')).toBe('Pending verification');
+    expect(statusChangeLabel('pending_payment', 'paid')).toBe('Pending payment -> Paid');
   });
 });
 

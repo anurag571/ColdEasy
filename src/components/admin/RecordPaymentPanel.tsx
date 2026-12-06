@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { PaymentProofInput } from '../PaymentProofInput';
 import { callQuoteDesk } from '../../lib/quoteDesk';
 import { supabase } from '../../lib/supabase';
@@ -44,14 +44,18 @@ type PanelState = {
 
 const PanelContext = createContext<PanelState | null>(null);
 
+const RECORDED = 'Recorded. An owner still has to verify it.';
+
 export function RecordPaymentProvider({
   orderNo,
   balancePaise,
+  paymentKey,
   onSaved,
   children,
 }: {
   orderNo: string;
   balancePaise: number;
+  paymentKey: string;
   onSaved: () => void;
   children: ReactNode;
 }) {
@@ -72,9 +76,27 @@ export function RecordPaymentProvider({
     && received <= today
     && (!needsReference || reference.trim() !== '');
 
+  const seenPayments = useRef<string | null>(null);
+
   useEffect(() => {
     setAmount(rupeesInput(balancePaise));
   }, [balancePaise]);
+
+  useEffect(() => {
+    if (!message.startsWith('Recorded.')) return;
+    const timer = window.setTimeout(() => setMessage(''), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => {
+    if (seenPayments.current === null) {
+      seenPayments.current = paymentKey;
+      return;
+    }
+    if (seenPayments.current === paymentKey) return;
+    seenPayments.current = paymentKey;
+    setMessage((current) => (current.startsWith('Recorded.') ? '' : current));
+  }, [paymentKey]);
 
   async function uploadProof(file: File) {
     if (!supabase) {
@@ -123,7 +145,7 @@ export function RecordPaymentProvider({
       setMessage(result.error ?? 'That payment could not be recorded.');
       return;
     }
-    setMessage('Recorded. An owner still has to verify it.');
+    setMessage(RECORDED);
     setReference('');
     setProofPath('');
     setProofNote('');
@@ -162,7 +184,8 @@ export function RecordPaymentFields() {
       <label>Date received
         <input className="mt-1 w-full rounded-xl border px-3 py-2" type="date" max={panel.today} value={panel.received} onChange={(event) => panel.setReceived(event.target.value)} />
       </label>
-      <label>Proof
+      <label className="grid gap-1">
+        <span>Proof</span>
         <PaymentProofInput onFile={(file) => void panel.uploadProof(file)} onReject={panel.reject} />
         {panel.proofNote ? <span className="text-ink-60">{panel.proofNote}</span> : null}
       </label>
