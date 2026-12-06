@@ -9,36 +9,54 @@ export function useAdminSession(): AdminSession {
   const [session, setSession] = useState<AdminSession>({ status: 'loading', role: null });
 
   useEffect(() => {
+    if (!supabase) {
+      setSession({ status: 'no_supabase', role: null });
+      return;
+    }
     let cancelled = false;
-    (async () => {
-      if (!supabase) {
-        if (!cancelled) setSession({ status: 'no_supabase', role: null });
-        return;
-      }
+    let generation = 0;
+
+    const resolve = async () => {
+      const ticket = ++generation;
+      const current = () => !cancelled && ticket === generation;
       const { data } = await supabase.auth.getSession();
       const user = data.session?.user;
+      if (!current()) return;
       if (!user) {
-        if (!cancelled) setSession({ status: 'signed_out', role: null });
+        setSession({ status: 'signed_out', role: null });
         return;
       }
       const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!current()) return;
       if (assurance.data?.currentLevel !== 'aal2') {
-        if (!cancelled) setSession({ status: 'needs_mfa', role: null });
+        setSession({ status: 'needs_mfa', role: null });
         return;
       }
-      const { data: row } = await supabase
-        .from('admin_users')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle();
+      const { data: row } = await supabase.from('admin_users').select('role').eq('id', user.id).maybeSingle();
+      if (!current()) return;
       if (!row?.role) {
-        if (!cancelled) setSession({ status: 'no_role', role: null });
+        setSession({ status: 'no_role', role: null });
         return;
       }
-      if (!cancelled) setSession({ status: 'ready', role: row.role, userId: user.id });
-    })();
+      setSession({ status: 'ready', role: row.role, userId: user.id });
+    };
+
+    void resolve();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (cancelled) return;
+      if (event === 'SIGNED_OUT') {
+        generation += 1;
+        setSession({ status: 'signed_out', role: null });
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') {
+        void resolve();
+      }
+    });
+
     return () => {
       cancelled = true;
+      data.subscription.unsubscribe();
     };
   }, []);
 

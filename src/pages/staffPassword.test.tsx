@@ -29,6 +29,7 @@ vi.mock('../lib/supabase', () => ({
       getSession: async () => ({ data: { session: auth.user ? { user: { id: 'u1', email: 'ada@coldeasy.test' } } : null } }),
       getUser: async () => ({ data: { user: auth.user ? { id: 'u1', email: 'ada@coldeasy.test' } : null } }),
       signOut: async () => ({ error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       updateUser: async (attrs: { password?: string; nonce?: string }) => {
         auth.updates.push(attrs);
         if (auth.updateError) return { error: { message: auth.updateError } };
@@ -114,23 +115,39 @@ describe('staff password', () => {
   it('changes the password once from the account page, and blocks a mismatch or a short password', async () => {
     auth.aal = 'aal2';
     render(<AdminProfilePage />);
+    expect(screen.queryByPlaceholderText('New password (12+ characters)')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change password' }));
     fireEvent.change(await screen.findByPlaceholderText('New password (12+ characters)'), { target: { value: STRONG } });
     fireEvent.change(screen.getByPlaceholderText('Repeat password'), { target: { value: 'different-Pass1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('The two passwords do not match.')).toBeTruthy();
     expect(auth.updates).toEqual([]);
 
     fireEvent.change(screen.getByPlaceholderText('New password (12+ characters)'), { target: { value: 'short' } });
     fireEvent.change(screen.getByPlaceholderText('Repeat password'), { target: { value: 'short' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Use at least 12 characters.')).toBeTruthy();
     expect(auth.updates).toEqual([]);
 
     fireEvent.change(screen.getByPlaceholderText('New password (12+ characters)'), { target: { value: STRONG } });
     fireEvent.change(screen.getByPlaceholderText('Repeat password'), { target: { value: STRONG } });
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(auth.updates).toEqual([{ password: STRONG }]));
-    expect(await screen.findByText('Password saved. Use it next time you sign in.')).toBeTruthy();
+    expect(await screen.findByText('Password changed.')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('New password (12+ characters)')).toBeNull();
+  });
+
+  it('clears a cancelled password change', async () => {
+    auth.aal = 'aal2';
+    render(<AdminProfilePage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change password' }));
+    fireEvent.change(await screen.findByPlaceholderText('New password (12+ characters)'), { target: { value: STRONG } });
+    fireEvent.change(screen.getByPlaceholderText('Repeat password'), { target: { value: STRONG } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByPlaceholderText('New password (12+ characters)')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect((screen.getByPlaceholderText('New password (12+ characters)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByPlaceholderText('Repeat password') as HTMLInputElement).value).toBe('');
   });
 
   it('sends the reset link back to the staff sign-in', async () => {

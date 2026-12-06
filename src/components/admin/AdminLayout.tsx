@@ -1,14 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { clearAdminReturn, rememberAdminReturn } from '../../lib/adminReturn';
+import { suppressAdminReturn } from '../../lib/adminReturn';
 import { supabase } from '../../lib/supabase';
 import { useAdminSession } from '../../lib/useAdminSession';
 import { isNavActive, navForRole, type NavItem } from './adminNav';
 
-async function signOutStaff() {
-  clearAdminReturn();
-  rememberAdminReturn();
-  await supabase?.auth.signOut();
-  window.location.assign('/#/admin');
+export async function signOutStaff(): Promise<void> {
+  suppressAdminReturn();
+  try {
+    await supabase?.auth.signOut({ scope: 'local' });
+  } catch {
+    // A network failure must still leave this browser signed out.
+  } finally {
+    suppressAdminReturn();
+    window.location.replace('/#/admin');
+    window.location.reload();
+  }
 }
 
 function NavLinks({ items, hash, onNavigate }: { items: NavItem[]; hash: string; onNavigate?: () => void }) {
@@ -68,6 +74,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  function beginSignOut() {
+    setMenuOpen(false);
+    setMoreOpen(false);
+    setSigningOut(true);
+    void signOutStaff();
+  }
 
   useEffect(() => {
     const sync = () => setHash(window.location.hash || '#/admin');
@@ -106,6 +120,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     };
   }, [session.status]);
 
+  if (session.status === 'signed_out') {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p className="text-sm text-ink">Sign in on the staff page to continue.</p>
+        <a href="/#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
+          Go to staff sign-in
+        </a>
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-sand text-ink md:grid md:grid-cols-[14rem_1fr]">
       <aside className="hidden border-r border-ink/10 bg-cream px-3 py-6 md:block">
@@ -119,20 +144,23 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <div className="relative">
             <button
               type="button"
-              className="rounded-full border border-ink/15 px-3 py-2 text-left text-xs"
+              className="rounded-full border border-ink/15 px-3 py-2 text-left text-xs disabled:opacity-60"
               aria-expanded={menuOpen}
+              disabled={signingOut}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              <span className="block font-semibold text-ink">{name ?? 'Staff'}</span>
-              <span className="block text-ink-60">{role || 'Account'}</span>
+              <span className="block font-semibold text-ink">{signingOut ? 'Signing out...' : name ?? 'Staff'}</span>
+              <span className="block text-ink-60">{signingOut ? 'Please wait' : role || 'Account'}</span>
             </button>
-            {menuOpen && (
+            {(menuOpen || signingOut) && (
               <div className="absolute right-0 z-20 mt-2 w-44 rounded-2xl border border-ink/10 bg-cream p-2 shadow-lg">
-                <a href="/#/admin/account" className="block rounded-xl px-3 py-2 text-sm" onClick={() => setMenuOpen(false)}>
-                  Account
-                </a>
-                <button type="button" className="block w-full rounded-xl px-3 py-2 text-left text-sm" onClick={signOutStaff}>
-                  Sign out
+                {!signingOut && (
+                  <a href="/#/admin/account" className="block rounded-xl px-3 py-2 text-sm" onClick={() => setMenuOpen(false)}>
+                    Account
+                  </a>
+                )}
+                <button type="button" className="block w-full rounded-xl px-3 py-2 text-left text-sm disabled:opacity-60" onClick={beginSignOut} disabled={signingOut}>
+                  {signingOut ? 'Signing out...' : 'Sign out'}
                 </button>
               </div>
             )}

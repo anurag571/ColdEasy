@@ -34,6 +34,7 @@ vi.mock('../lib/supabase', () => ({
     auth: {
       getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }),
       getUser: async () => ({ data: { user: { id: 'u1' } } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: 'aal2' } }) },
     },
     from: () => builder(),
