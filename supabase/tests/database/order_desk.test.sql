@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(41);
+select plan(42);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000b01', 'owner-od@test.local', 'authenticated', 'authenticated'),
@@ -43,6 +43,24 @@ select is(
   (select status::text from orders where id = '00000000-0000-0000-0000-000000000b21'),
   'paid',
   'a direct status update from authenticated fails'
+);
+reset role;
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+
+insert into orders (
+  id, contact_id, status, channel, ship_name, ship_line1, ship_city, ship_state, ship_pincode,
+  subtotal_paise, shipping_paise, total_paise
+) values (
+  '00000000-0000-0000-0000-000000000b22',
+  '00000000-0000-0000-0000-000000000b11',
+  'pending_payment', 'manual', 'Desk Buyer', '1 Lane', 'Patna', 'Bihar', '800001',
+  399000, 0, 399000
+);
+set local role service_role;
+select throws_ok(
+  $$update orders set status = 'dispatched' where id = '00000000-0000-0000-0000-000000000b22'$$,
+  '23514', null,
+  'pending_payment cannot jump to dispatched'
 );
 reset role;
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
