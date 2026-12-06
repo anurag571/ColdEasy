@@ -33,7 +33,9 @@ import { AdminInventoryPage } from './pages/AdminInventoryPage';
 import { AdminQuotesPage } from './pages/AdminQuotesPage';
 import { AdminQuoteEditorPage } from './pages/AdminQuoteEditorPage';
 import { AdminPaymentsPage } from './pages/AdminPaymentsPage';
+import { AdminManualOrderPage } from './pages/AdminManualOrderPage';
 import { AdminOrderPage } from './pages/AdminOrderPage';
+import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminCustomersPage } from './pages/AdminCustomersPage';
 import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
@@ -149,6 +151,8 @@ function AppContent() {
         return <AdminQuoteEditorPage quoteNo={no} />;
       }
       if (adminPath === '#/admin/payments' || adminPath === '#admin/payments') return <AdminPaymentsPage />;
+      if (adminPath === '#/admin/orders' || adminPath === '#admin/orders') return <AdminOrdersPage />;
+      if (adminPath === '#/admin/orders/new') return <AdminManualOrderPage />;
       if (adminPath.startsWith('#/admin/orders/')) return <AdminOrderPage orderNo={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
       if (adminPath === '#/admin/customers' || adminPath === '#admin/customers') return <AdminCustomersPage />;
       if (adminPath.startsWith('#/admin/customers/contact/')) return <AdminCustomersPage contactId={adminPath.split('/').pop()} />;

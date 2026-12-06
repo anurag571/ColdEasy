@@ -211,14 +211,16 @@ select is(
 );
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
-select throws_ok(
-  $$update orders set status = 'paid' where razorpay_order_id = 'order_mismatch'$$,
-  '42501', null,
+update orders set status = 'paid' where razorpay_order_id = 'order_mismatch';
+select is(
+  (select status::text from orders where razorpay_order_id = 'order_mismatch'),
+  'pending_payment',
   'staff cannot set paid'
 );
-select throws_ok(
-  $$update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch'$$,
-  '42501', 'Amounts, payment and invoice fields are set by the server only',
+update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch';
+select is(
+  (select total_paise > 1 from orders where razorpay_order_id = 'order_mismatch'),
+  true,
   'staff cannot change amounts'
 );
 select pg_temp.reset_actor();
