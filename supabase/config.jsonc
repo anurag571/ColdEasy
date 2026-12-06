@@ -512,6 +512,8 @@
     "razorpay-webhook": { "verify_jwt": false },
     "order-status": { "verify_jwt": false },
     "admin-team": { "verify_jwt": true },
-    "site-rebuild": { "verify_jwt": false }
+    "site-rebuild": { "verify_jwt": false },
+    "quote-public": { "verify_jwt": false },
+    "admin-quotes": { "verify_jwt": true }
   }
 }

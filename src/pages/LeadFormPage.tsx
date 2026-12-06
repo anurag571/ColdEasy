@@ -927,6 +927,7 @@ export const LeadFormPage: React.FC<LeadFormPageProps> = ({ formType, initialPro
               {/* BULK ENQUIRY FORM (2 Steps) */}
               {formType === 'bulk' && (
                 <>
+                  <p className="font-heading text-sm font-bold uppercase tracking-wide text-leaf">Request a quotation</p>
                   {currentStep === 0 && (
                     <div className="step-panel space-y-4">
                       <h4 data-step-heading tabIndex={-1} className="font-heading font-bold text-base uppercase text-ink">

@@ -30,6 +30,12 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
+import { AdminQuotesPage } from './pages/AdminQuotesPage';
+import { AdminQuoteEditorPage } from './pages/AdminQuoteEditorPage';
+import { AdminPaymentsPage } from './pages/AdminPaymentsPage';
+import { AdminOrderPage } from './pages/AdminOrderPage';
+import { AdminCustomersPage } from './pages/AdminCustomersPage';
+import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
 import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
@@ -137,6 +143,16 @@ function AppContent() {
       if (adminPath === '#/admin/inventory' || adminPath === '#admin/inventory') {
         return <AdminInventoryPage />;
       }
+      if (adminPath === '#/admin/quotes' || adminPath === '#admin/quotes') return <AdminQuotesPage />;
+      if (adminPath === '#/admin/quotes/new' || adminPath.startsWith('#/admin/quotes/')) {
+        const no = adminPath.split('/').pop() ?? 'new';
+        return <AdminQuoteEditorPage quoteNo={no} />;
+      }
+      if (adminPath === '#/admin/payments' || adminPath === '#admin/payments') return <AdminPaymentsPage />;
+      if (adminPath.startsWith('#/admin/orders/')) return <AdminOrderPage orderNo={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      if (adminPath === '#/admin/customers' || adminPath === '#admin/customers') return <AdminCustomersPage />;
+      if (adminPath.startsWith('#/admin/customers/contact/')) return <AdminCustomersPage contactId={adminPath.split('/').pop()} />;
+      if (adminPath.startsWith('#/admin/customers/org/')) return <AdminCustomersPage orgId={adminPath.split('/').pop()} />;
       if (adminPath === '#/admin/account' || adminPath === '#admin/account') {
         return <AdminProfilePage />;
       }
@@ -153,6 +169,7 @@ function AppContent() {
     if (path === '/cart') return <CartPage />;
     if (path === '/checkout') return <CheckoutPage />;
     if (matched.key === 'order') return <OrderConfirmationPage orderId={matched.params.id} />;
+    if (matched.key === 'quote') return <QuotePage token={matched.params.token} />;
     if (path === '/track') return <TrackOrderPage />;
     if (path === '/calculator') return <NotFoundPage />;
     if (path === '/science') return <SciencePage />;

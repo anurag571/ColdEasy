@@ -93,6 +93,7 @@ const offerFor = (variant: VariantRow): SkuOffer => {
     pricePaise: variant.price_paise,
     inStock: buyable,
     sellable,
+    status: variant.status,
   };
 };
 

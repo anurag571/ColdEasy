@@ -23,6 +23,7 @@ const rows: Array<[string, string]> = [
   ['/cart', 'cart'],
   ['/checkout', 'checkout'],
   ['/order/CE-1', 'order'],
+  ['/quote/sample-token', 'quote'],
   ['/track', 'track'],
   ['/calculator', 'calculator'],
 ];
@@ -44,7 +45,7 @@ describe('matchRoute', () => {
   });
 
   it('keeps commerce and the calculator out of the index', () => {
-    for (const pathname of ['/cart', '/checkout', '/track', '/calculator', '/order/CE-1']) {
+    for (const pathname of ['/cart', '/checkout', '/track', '/calculator', '/order/CE-1', '/quote/sample-token']) {
       expect(matchRoute(pathname).meta.noindex).toBe(true);
     }
   });

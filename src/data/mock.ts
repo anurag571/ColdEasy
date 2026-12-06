@@ -28,6 +28,7 @@ export interface SkuOffer {
   inStock: boolean;
   /** False when price, GST, or HSN is missing, or the variant cannot be bought. */
   sellable: boolean;
+  status?: string;
 }
 
 export interface Product {

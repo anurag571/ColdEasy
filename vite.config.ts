@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
         ? {
             '/auth': 'http://127.0.0.1:54321',
             '/rest': 'http://127.0.0.1:54321',
+            '/storage': 'http://127.0.0.1:54321',
             '/functions': 'http://127.0.0.1:8787',
           }
         : undefined,

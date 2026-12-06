@@ -20,6 +20,7 @@
     "db:lint": "supabase db lint --level warning",
     "db:types": "supabase gen types --lang typescript --local > src/lib/database.types.ts && prettier --write src/lib/database.types.ts",
     "db:seed:generate": "tsx scripts/gen-catalogue-seed.ts",
+    "dev:seed": "tsx scripts/dev-seed-local.ts",
     "fn:serve": "supabase functions serve --env-file supabase/functions/.env.local",
     "fn:test": "deno test supabase/functions"
   },
