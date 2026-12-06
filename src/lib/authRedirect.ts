@@ -111,23 +111,77 @@ async function complete(c: Captured): Promise<AuthRedirectOutcome> {
     return { type: c.type, error: 'Sign-in is not configured on this site yet.' };
   }
 
+  const exchanged = c.code ? await exchangeCode(c.code) : null;
   const { error } =
     c.accessToken && c.refreshToken
       ? await supabase.auth.setSession({
           access_token: c.accessToken,
           refresh_token: c.refreshToken,
         })
-      : c.code
-        ? await supabase.auth.exchangeCodeForSession(c.code)
+      : exchanged
+        ? exchanged
         : { error: new Error('Incomplete sign-in link') };
 
   if (error) {
+    if (c.code && missingCodeVerifier(error)) {
+      return {
+        type: c.type,
+        error: 'Open the reset link in the same browser where you asked for it, or request a new link.',
+      };
+    }
     return { type: c.type, error: friendlyError(null, error.message) };
   }
-  if (c.type === 'invite' || c.type === 'recovery') {
-    setNeedsPassword(true);
+  // resetPasswordForEmail stores the PKCE verifier as "<verifier>/recovery".
+  // exchangeCodeForSession returns that as data.redirectType ('recovery').
+  // AuthTokenResponse does not declare the field. The auth event is PASSWORD_RECOVERY.
+  const redirectType = exchanged?.redirectType ?? null;
+  const recovery =
+    c.type === 'recovery' ||
+    redirectType === 'recovery' ||
+    redirectType === 'PASSWORD_RECOVERY' ||
+    exchanged?.recoveryEvent === true;
+  if (c.type === 'invite' || recovery) setNeedsPassword(true);
+  return { type: recovery ? 'recovery' : c.type, error: null };
+}
+
+/**
+ * Read redirectType off the exchange result, and listen for PASSWORD_RECOVERY
+ * in case this auth-js build only emits the event.
+ */
+async function exchangeCode(code: string): Promise<{
+  error: { message: string; name?: string; code?: string } | null;
+  redirectType: string | null;
+  recoveryEvent: boolean;
+}> {
+  let recoveryEvent = false;
+  let unsubscribe = () => {};
+  if (supabase && typeof supabase.auth.onAuthStateChange === 'function') {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') recoveryEvent = true;
+    });
+    unsubscribe = () => data.subscription.unsubscribe();
   }
-  return { type: c.type, error: null };
+  try {
+    const result = await supabase!.auth.exchangeCodeForSession(code);
+    return {
+      error: result.error,
+      redirectType: readRedirectType(result.data),
+      recoveryEvent,
+    };
+  } finally {
+    unsubscribe();
+  }
+}
+
+function readRedirectType(data: unknown): string | null {
+  if (!data || typeof data !== 'object' || !('redirectType' in data)) return null;
+  const value = (data as { redirectType?: unknown }).redirectType;
+  return typeof value === 'string' && value ? value : null;
+}
+
+function missingCodeVerifier(error: { message?: string; name?: string; code?: string }): boolean {
+  const blob = `${error.name ?? ''} ${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+  return blob.includes('code verifier') || blob.includes('pkce_code_verifier_not_found');
 }
 
 /** Resolves once the redirect (if any) has been turned into a session. */
