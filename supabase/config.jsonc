@@ -514,6 +514,7 @@
     "admin-team": { "verify_jwt": true },
     "site-rebuild": { "verify_jwt": false },
     "quote-public": { "verify_jwt": false },
-    "admin-quotes": { "verify_jwt": true }
+    "admin-quotes": { "verify_jwt": true },
+    "admin-orders": { "verify_jwt": true }
   }
 }

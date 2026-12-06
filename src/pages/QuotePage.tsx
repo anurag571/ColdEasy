@@ -109,6 +109,9 @@ export function QuotePage({ token }: { token: string }) {
           <button className="rounded-full bg-leaf px-4 py-2 text-sm text-white" type="submit">Accept</button>
         </form>
       )}
+      {quote.order_token && (
+        <p className="no-print mt-4 text-sm"><a className="underline" href={`/order/${quote.order_token}`}>Open the order</a></p>
+      )}
       {(quote.status === 'accepted' || quote.status === 'ordered') && (
         <section className="no-print mt-6 space-y-2">
           <h2 className="font-heading font-bold">Pay</h2>

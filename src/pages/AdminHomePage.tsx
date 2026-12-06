@@ -20,6 +20,12 @@ type Counts = {
   quotes_pending_approval?: number;
   payments_to_verify?: number;
   quotes_expiring_7d?: number;
+  to_pack?: number;
+  pack_overdue?: number;
+  to_ship?: number;
+  ship_overdue?: number;
+  refunds_requested?: number;
+  oversold?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -100,6 +106,42 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Quotations expiring in 7 days',
     help: 'Sent quotations whose validity is almost over.',
     href: '/#/admin/quotes?tab=sent',
+  },
+  {
+    key: 'to_pack',
+    title: 'Orders to pack',
+    help: 'Paid orders, and advance orders that can ship before the balance.',
+    href: '/#/admin/orders?tab=to_pack',
+  },
+  {
+    key: 'pack_overdue',
+    title: 'Packing overdue',
+    help: 'These have waited longer than the pack time.',
+    href: '/#/admin/orders?tab=to_pack',
+  },
+  {
+    key: 'to_ship',
+    title: 'Orders to ship',
+    help: 'Packed orders waiting for a courier and tracking number.',
+    href: '/#/admin/orders?tab=to_ship',
+  },
+  {
+    key: 'ship_overdue',
+    title: 'Shipping overdue',
+    help: 'Packed orders that have waited longer than the ship time.',
+    href: '/#/admin/orders?tab=to_ship',
+  },
+  {
+    key: 'refunds_requested',
+    title: 'Refunds to record',
+    help: 'Requested refunds that only the owner can record.',
+    href: '/#/admin/orders?tab=done',
+  },
+  {
+    key: 'oversold',
+    title: 'Oversold orders',
+    help: 'A sale could not take the full quantity. Add a note once it is handled.',
+    href: '/#/admin/orders?tab=all',
   },
   {
     key: 'alerts_failed_24h',

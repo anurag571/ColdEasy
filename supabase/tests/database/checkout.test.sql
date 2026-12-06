@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(29);
+select plan(32);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000c1', 'owner-pay@test.local', 'authenticated', 'authenticated');
@@ -150,6 +150,16 @@ select is(
   1000,
   'the same refund id is counted once'
 );
+select is(
+  (select status from payments where razorpay_payment_id = 'pay_refund_once'),
+  'captured',
+  'a partial Razorpay refund leaves the payment captured'
+);
+select is(
+  app.order_paid_paise((select id from orders where razorpay_order_id = 'order_refund_once')),
+  (select total_paise - 1000 from orders where razorpay_order_id = 'order_refund_once'),
+  'a partial Razorpay refund still counts the money that remains'
+);
 
 create temporary table pg_temp.created_refund_full on commit drop as
 select public.create_checkout_order(jsonb_build_object(
@@ -181,6 +191,11 @@ select is(
   'refunded',
   'a fully refunded payment refunds the order'
 );
+select is(
+  app.order_paid_paise((select id from orders where razorpay_order_id = 'order_refund_full')),
+  0,
+  'a full Razorpay refund leaves nothing paid'
+);
 
 create temporary table pg_temp.created_cancel on commit drop as
 select public.create_checkout_order(jsonb_build_object(
@@ -211,14 +226,16 @@ select is(
 );
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
-select throws_ok(
-  $$update orders set status = 'paid' where razorpay_order_id = 'order_mismatch'$$,
-  '42501', null,
+update orders set status = 'paid' where razorpay_order_id = 'order_mismatch';
+select is(
+  (select status::text from orders where razorpay_order_id = 'order_mismatch'),
+  'pending_payment',
   'staff cannot set paid'
 );
-select throws_ok(
-  $$update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch'$$,
-  '42501', 'Amounts, payment and invoice fields are set by the server only',
+update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch';
+select is(
+  (select total_paise > 1 from orders where razorpay_order_id = 'order_mismatch'),
+  true,
   'staff cannot change amounts'
 );
 select pg_temp.reset_actor();

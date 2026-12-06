@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(49);
+select plan(51);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a3', 'owner-q@test.local', 'authenticated', 'authenticated'),
@@ -239,11 +239,24 @@ select is(
   'payment-proofs/' || (select public_token from quotes where status = 'accepted' limit 1) || '/slip.pdf',
   'a proof stored under this quotation token is kept'
 );
-select throws_ok(
-  $$update orders set status = 'cancelled' where channel = 'quote' and status = 'part_paid'$$,
-  '42501', 'Record the refund first',
-  'a part-paid order with money received cannot be cancelled'
+savepoint part_paid_cancel;
+update orders set status = 'cancelled' where channel = 'quote' and status = 'part_paid';
+select is(
+  (select status::text from orders where channel = 'quote'),
+  'cancelled',
+  'a part-paid order with money can be cancelled; the desk opens the refund'
 );
+select is(
+  (select amount_paise from refunds where order_id = (select id from orders where channel = 'quote') and status = 'requested'),
+  (select amount_paid_paise from orders where channel = 'quote'),
+  'the cancel opens a refund request for the paid total'
+);
+select is(
+  (select status from refunds where order_id = (select id from orders where channel = 'quote')),
+  'requested',
+  'the opened refund is requested'
+);
+rollback to savepoint part_paid_cancel;
 select throws_ok(
   $$update orders set status = 'packed' where channel = 'quote'$$,
   '23514', null,
@@ -257,15 +270,17 @@ begin
 end $$;
 grant execute on function pg_temp.act(uuid) to authenticated;
 select pg_temp.act('00000000-0000-0000-0000-0000000000a4');
-select throws_ok(
-  $$update orders set status = 'paid' where channel = 'quote'$$,
-  '42501', null,
+update orders set status = 'paid' where channel = 'quote';
+select is(
+  (select status::text from orders where channel = 'quote'),
+  'part_paid',
   'operations cannot set a money status from the browser'
 );
 select set_config('app.money_change', 'on', true);
-select throws_ok(
-  $$update orders set status = 'paid' where channel = 'quote'$$,
-  '42501', null,
+update orders set status = 'paid' where channel = 'quote';
+select is(
+  (select status::text from orders where channel = 'quote'),
+  'part_paid',
   'operations cannot set a money status even with the money flag'
 );
 select pg_temp.act('00000000-0000-0000-0000-0000000000a5');
