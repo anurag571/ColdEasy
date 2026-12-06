@@ -20,6 +20,10 @@ type QuoteView = {
   valid_until?: string;
   place_of_supply_state_code?: string;
   place_of_supply_rule?: string;
+  requested_status?: string;
+  requested_version?: number;
+  terms?: string | null;
+  delivery_terms?: string | null;
   organisation_name?: string;
   total_paise?: number;
   advance_bps?: number;
@@ -54,6 +58,7 @@ export function QuotePage({ token }: { token: string }) {
   const [designation, setDesignation] = useState('');
   const [reference, setReference] = useState('');
   const [amount, setAmount] = useState('');
+  const [proofPath, setProofPath] = useState('');
 
   useEffect(() => {
     void postQuote({ action: 'view', token }).then((result) => setQuote(result.data));
@@ -70,11 +75,12 @@ export function QuotePage({ token }: { token: string }) {
 
   return (
     <main className="mx-auto max-w-3xl bg-white px-4 py-10 print:max-w-none">
-      <style>{`@media print { @page { size: A4; margin: 12mm; } header, nav, footer, .no-print { display: none !important; } }`}</style>
-      <p className="font-heading text-sm font-bold tracking-wide">QUOTATION - NOT A TAX INVOICE</p>
+      <style>{`@media print { @page { size: A4; margin: 12mm; } header, nav, footer, .no-print { display: none !important; } main { font-size: 11px; } table { font-size: 10px; } }`}</style>
+      <p className="font-heading text-sm font-bold tracking-wide">Quotation, not a tax invoice</p>
+      {quote.requested_status === 'superseded' && <p className="mt-2 text-sm">Version {quote.requested_version} was superseded. This page shows version {quote.version}.</p>}
       <h1 className="mt-2 font-heading text-2xl font-bold">{quote.quote_no} · version {quote.version}</h1>
       <p className="mt-1 text-sm">{quote.seller?.name} · GSTIN {quote.seller?.gstin}</p>
-      <p className="text-sm">For {quote.organisation_name}. Valid until {quote.valid_until}.</p>
+      <p className="text-sm">For {quote.organisation_name}. Place of supply {quote.place_of_supply_state_code} ({quote.place_of_supply_rule === 'bill_to' ? 'bill-to' : 'ship-to'}). Valid until {quote.valid_until}.</p>
       <table className="mt-6 w-full text-left text-sm">
         <thead><tr><th>Description</th><th>HSN</th><th>Qty</th><th>Amount</th></tr></thead>
         <tbody>
@@ -115,12 +121,41 @@ export function QuotePage({ token }: { token: string }) {
               source: 'upi_direct',
               amount_paise: Number(amount),
               reference,
+              proof_path: proofPath || undefined,
               received_on: new Date().toISOString().slice(0, 10),
               turnstile_token: 'local',
             }).then((result) => setMessage(result.status === 200 ? 'Payment reported. It is not confirmed until we verify it.' : 'That payment could not be reported.'));
           }}>
             <input className="w-full rounded-xl border px-3 py-2" placeholder="Amount in paise" value={amount} onChange={(event) => setAmount(event.target.value)} />
             <input className="w-full rounded-xl border px-3 py-2" placeholder="UTR or reference" value={reference} onChange={(event) => setReference(event.target.value)} />
+            <input className="text-sm" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file || file.size > 5_242_880) {
+                setMessage('The proof must be a PDF, JPG, or PNG under 5 MB.');
+                return;
+              }
+              void postQuote({
+                action: 'proof_upload',
+                token: quote.public_token ?? token,
+                filename: file.name,
+                content_type: file.type,
+                turnstile_token: 'local',
+              }).then(async (signed) => {
+                const url = String((signed.data as { url?: string }).url ?? '');
+                const path = String((signed.data as { path?: string }).path ?? '');
+                if (!url || !path) {
+                  setMessage('The proof could not be uploaded.');
+                  return;
+                }
+                const upload = await fetch(url, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
+                if (!upload.ok) {
+                  setMessage('The proof could not be uploaded.');
+                  return;
+                }
+                setProofPath(path);
+                setMessage('Proof attached.');
+              });
+            }} />
             <button className="rounded-full bg-ink px-4 py-2 text-sm text-cream" type="submit">I've paid</button>
           </form>
         </section>

@@ -13,7 +13,9 @@ type QuoteRow = {
   status: string;
   total_paise: number;
   valid_until: string;
+  owner_id: string | null;
   organisations: { name: string; type: string; state: string; gstin: string | null } | null;
+  admin_users: { full_name: string } | null;
 };
 
 const TABS = [
@@ -35,7 +37,10 @@ function soon(date: string): boolean {
 export function AdminQuotesPage() {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
-  const tab = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') ?? 'draft';
+  const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const tab = params.get('tab') ?? 'draft';
+  const mine = params.get('mine') === '1';
+  const expiring = params.get('expiring') === '1';
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -44,7 +49,7 @@ export function AdminQuotesPage() {
     if (!supabase || session.status !== 'ready') return;
     supabase
       .from('quotes')
-      .select('id, quote_no, version, status, total_paise, valid_until, organisations(name, type, state, gstin)')
+      .select('id, quote_no, version, status, total_paise, valid_until, owner_id, organisations(name, type, state, gstin), admin_users(full_name)')
       .order('created_at', { ascending: false })
       .then(({ data, error: readError }) => {
         if (readError) setError(readError.message);
@@ -53,6 +58,8 @@ export function AdminQuotesPage() {
   }, [session.status]);
 
   const filtered = rows.filter((row) => {
+    if (mine && session.status === 'ready' && row.owner_id !== session.userId) return false;
+    if (expiring && (!soon(row.valid_until) || row.status !== 'sent')) return false;
     if (tab !== 'all' && tab !== 'accepted' && row.status !== tab) return false;
     if (tab === 'accepted' && row.status !== 'accepted' && row.status !== 'ordered') return false;
     const hay = `${row.quote_no} ${row.organisations?.name ?? ''} ${row.organisations?.gstin ?? ''}`.toLowerCase();
@@ -71,12 +78,17 @@ export function AdminQuotesPage() {
             <a key={id} href={`/#/admin/quotes?tab=${id}`} className={`rounded-full px-3 py-1 text-sm ${tab === id ? 'bg-ink text-cream' : 'bg-white'}`}>{label}</a>
           ))}
         </div>
+        <div className="mb-4 flex flex-wrap gap-2 text-sm">
+          <a className={`rounded-full px-3 py-1 ${mine ? 'bg-ink text-cream' : 'bg-white'}`} href={`/#/admin/quotes?tab=${tab}&mine=1`}>Mine</a>
+          <a className="rounded-full bg-white px-3 py-1" href="/#/admin/quotes?tab=pending_approval">Awaiting approval</a>
+          <a className={`rounded-full px-3 py-1 ${expiring ? 'bg-ink text-cream' : 'bg-white'}`} href={`/#/admin/quotes?tab=sent&expiring=1`}>Expiring in 3 days</a>
+        </div>
         <input className="mb-4 w-full rounded-xl border bg-white px-3 py-2 text-sm" placeholder="Search quote number, organisation or GSTIN" value={query} onChange={(event) => setQuery(event.target.value)} />
         {error && <p className="mb-3 text-sm text-chilli">{error}</p>}
         {filtered.length === 0 ? <EmptyState>No quotations in this list.</EmptyState> : (
           <div className="overflow-x-auto rounded-2xl border bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="text-ink-60"><tr><th className="p-3">Quotation</th><th>Organisation</th><th>Type</th><th>State</th><th>Total</th><th>Valid until</th><th>Status</th></tr></thead>
+              <thead className="text-ink-60"><tr><th className="p-3">Quotation</th><th>Organisation</th><th>Type</th><th>State</th><th>Total</th><th>Valid until</th><th>Owner</th><th>Status</th></tr></thead>
               <tbody>
                 {filtered.map((row) => (
                   <tr key={row.id} className="border-t">
@@ -86,6 +98,7 @@ export function AdminQuotesPage() {
                     <td>{row.organisations?.state}</td>
                     <td>{formatInrFromPaise(row.total_paise)}</td>
                     <td className={soon(row.valid_until) ? 'text-chilli' : ''}>{row.valid_until}</td>
+                    <td>{row.admin_users?.full_name}</td>
                     <td>{row.status}</td>
                   </tr>
                 ))}

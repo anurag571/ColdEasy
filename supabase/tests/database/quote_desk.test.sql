@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(43);
+select plan(49);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a3', 'owner-q@test.local', 'authenticated', 'authenticated'),
@@ -200,6 +200,51 @@ select throws_ok(
   'the same UTR cannot be used twice'
 );
 select throws_ok(
+  $$select public.report_payment(
+      (select public_token from quotes where status = 'accepted' limit 1),
+      jsonb_build_object('source', 'bank_transfer', 'amount_paise', 1, 'reference', 'utr-quote-1', 'received_on', '2026-12-06')
+    )$$,
+  '23505', null,
+  'the same UTR cannot be recorded as a bank transfer'
+);
+select throws_ok(
+  $$select public.report_payment(
+      (select public_token from quotes where status = 'accepted' limit 1),
+      jsonb_build_object('source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR QUOTE-1', 'received_on', '2026-12-06')
+    )$$,
+  '23505', null,
+  'spaces and dashes do not make a new UTR'
+);
+select throws_ok(
+  $$select public.report_payment(
+      (select public_token from quotes where status = 'accepted' limit 1),
+      jsonb_build_object(
+        'source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR-PROOF-BAD',
+        'received_on', '2026-12-06', 'proof_path', 'payment-proofs/someone-else/slip.pdf'
+      )
+    )$$,
+  '42501', null,
+  'a customer cannot attach another quotation proof'
+);
+select public.report_payment(
+  (select public_token from quotes where status = 'accepted' limit 1),
+  jsonb_build_object(
+    'source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR-PROOF-OK',
+    'received_on', '2026-12-06',
+    'proof_path', 'payment-proofs/' || (select public_token from quotes where status = 'accepted' limit 1) || '/slip.pdf'
+  )
+);
+select is(
+  (select proof_path from payments where reference = 'UTR-PROOF-OK'),
+  'payment-proofs/' || (select public_token from quotes where status = 'accepted' limit 1) || '/slip.pdf',
+  'a proof stored under this quotation token is kept'
+);
+select throws_ok(
+  $$update orders set status = 'cancelled' where channel = 'quote' and status = 'part_paid'$$,
+  '42501', 'Record the refund first',
+  'a part-paid order with money received cannot be cancelled'
+);
+select throws_ok(
   $$update orders set status = 'packed' where channel = 'quote'$$,
   '23514', null,
   'part paid cannot be packed until dispatch is allowed on an advance'
@@ -233,15 +278,25 @@ select is(
 reset role;
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
 
-select public.admin_record_payment(
-  '00000000-0000-0000-0000-0000000000a4',
+select public.report_payment(
+  (select public_token from quotes where status = 'accepted' limit 1),
   jsonb_build_object(
-    'order_id', (select id from orders where channel = 'quote'),
-    'source', 'bank_transfer',
-    'amount_paise', 199000,
-    'reference', 'NEFT-QUOTE-1',
+    'source', 'upi_direct', 'amount_paise', 199000, 'reference', 'FAKE-FULL',
     'received_on', '2026-12-06'
   )
+);
+select lives_ok(
+  $$select public.admin_record_payment(
+      '00000000-0000-0000-0000-0000000000a4',
+      jsonb_build_object(
+        'order_id', (select id from orders where channel = 'quote' and status = 'part_paid'),
+        'source', 'bank_transfer',
+        'amount_paise', 199000,
+        'reference', 'NEFT-QUOTE-1',
+        'received_on', '2026-12-06'
+      )
+    )$$,
+  'a reported full amount does not stop staff recording a payment'
 );
 select public.admin_verify_payment(
   '00000000-0000-0000-0000-0000000000a3',

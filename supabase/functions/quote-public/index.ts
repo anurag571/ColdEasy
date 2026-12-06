@@ -47,6 +47,13 @@ function productionDeps(): QuotePublicDeps {
       if (error) throw error;
       return String(data);
     },
+    signUpload: async (token, filename) => {
+      const safe = filename.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
+      const objectPath = `${token}/${safe}`;
+      const { data, error } = await db.storage.from('payment-proofs').createSignedUploadUrl(objectPath);
+      if (error || !data) throw error ?? new Error('upload');
+      return { url: data.signedUrl, path: `payment-proofs/${objectPath}` };
+    },
   };
 }
 

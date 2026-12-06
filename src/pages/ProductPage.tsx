@@ -162,7 +162,9 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
 
   const currentItem = galleryItems[selectedImageIndex] || galleryItems[0];
   const hasPrice = displayPrice !== null;
-  const isAvailableForPurchase = baseProduct.inStock && hasPrice;
+  const catalogueStatus = baseProduct.offers?.find((offer) => offer.sku === baseProduct.sku)?.status ?? baseProduct.offers?.[0]?.status;
+  const enquireOnly = catalogueStatus === 'enquire_only';
+  const isAvailableForPurchase = baseProduct.inStock && hasPrice && !enquireOnly;
   const description = t(`product.desc.${baseProduct.id}`);
   const heroLead = description.split(/(?<=\.)\s/)[0] || description;
   const seecHeadline =
@@ -524,7 +526,11 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                 {baseProduct.inStock ? t('product.in_stock') : t('product.quiet_stock')}
               </p>
 
-              {isAvailableForPurchase ? (
+              {enquireOnly ? (
+                <a className="mt-5 inline-block w-full rounded-full bg-leaf px-8 py-4 text-center font-heading text-sm font-bold uppercase tracking-wider text-white" href={`/enquiry/bulk?product=${baseProduct.slug}`}>
+                  Request a quotation
+                </a>
+              ) : isAvailableForPurchase ? (
                 <div className="mt-5 space-y-3">
                   <div className="flex h-12 w-fit items-center justify-between rounded-full border border-ink/15 bg-sand px-2">
                     <button
@@ -638,9 +644,11 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                   Enquire on WhatsApp
                 </a>
               )}
-              <a className="mt-4 block text-sm font-semibold text-leaf underline" href={`/enquiry/bulk?product=${baseProduct.slug}`}>
-                Buying 5 or more, or for an organisation? Get a quotation
-              </a>
+              {isAvailableForPurchase && (
+                <a className="mt-2 block text-xs text-ink-60 underline" href={`/enquiry/bulk?product=${baseProduct.slug}`}>
+                  Request a quotation
+                </a>
+              )}
             </div>
           </div>
         </div>

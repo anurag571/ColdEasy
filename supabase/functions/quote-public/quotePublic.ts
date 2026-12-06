@@ -22,14 +22,26 @@ const reportSchema = z.object({
   reference: z.string().trim().min(1).max(40).optional(),
   received_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   payer_name: z.string().trim().min(2).max(80).optional(),
+  proof_path: z.string().trim().max(200).optional(),
   turnstile_token: z.string().min(1),
 }).strict().superRefine((value, ctx) => {
   if (value.source !== 'cash' && !value.reference) {
     ctx.addIssue({ code: 'custom', path: ['reference'], message: 'Enter the reference' });
   }
+  const prefix = `payment-proofs/${value.token}/`;
+  if (value.proof_path && (value.proof_path.includes('..') || !value.proof_path.startsWith(prefix))) {
+    ctx.addIssue({ code: 'custom', path: ['proof_path'], message: 'That proof is not for this quotation' });
+  }
 });
+const proofSchema = z.object({
+  action: z.literal('proof_upload'),
+  token,
+  filename: z.string().trim().min(1).max(80),
+  content_type: z.enum(['image/jpeg', 'image/png', 'application/pdf']),
+  turnstile_token: z.string().min(1),
+}).strict();
 
-export const quotePublicSchema = z.union([viewSchema, acceptSchema, reportSchema]);
+export const quotePublicSchema = z.union([viewSchema, acceptSchema, reportSchema, proofSchema]);
 
 export type QuotePublicDeps = {
   salt: string;
@@ -38,6 +50,7 @@ export type QuotePublicDeps = {
   view: (token: string) => Promise<Record<string, unknown>>;
   accept: (token: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>;
   report: (token: string, body: Record<string, unknown>) => Promise<string>;
+  signUpload?: (token: string, filename: string, contentType: string) => Promise<{ url: string; path: string }>;
 };
 
 export async function handleQuotePublic(req: Request, deps: QuotePublicDeps): Promise<Response> {
@@ -71,6 +84,14 @@ export async function handleQuotePublic(req: Request, deps: QuotePublicDeps): Pr
   const human = await deps.turnstile(body.turnstile_token, clientIp(req));
   if (!human) return json(400, { error: 'turnstile' }, origin);
 
+  if (body.action === 'proof_upload') {
+    const tokenOk = await deps.limit(`quote-proof:${body.token}`, 5, 86400);
+    if (!tokenOk) return json(429, { error: 'rate_limited' }, origin);
+    if (!deps.signUpload) return json(503, { error: 'not_configured' }, origin);
+    const signed = await deps.signUpload(body.token, body.filename, body.content_type);
+    return json(200, signed, origin);
+  }
+
   if (body.action === 'accept') {
     const ipOk = await deps.limit(`quote-accept-ip:${ipHash}`, 5, 600);
     const tokenOk = await deps.limit(`quote-accept:${body.token}`, 5, 3600);
@@ -94,6 +115,7 @@ export async function handleQuotePublic(req: Request, deps: QuotePublicDeps): Pr
     reference: body.reference ?? '',
     received_on: body.received_on,
     payer_name: body.payer_name ?? '',
+    proof_path: body.proof_path ?? '',
   });
   return json(200, { payment_id: id }, origin);
 }

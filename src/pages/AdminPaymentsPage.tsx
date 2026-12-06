@@ -13,6 +13,7 @@ type PaymentRow = {
   status: string;
   amount_paise: number;
   reference: string | null;
+  proof_path: string | null;
   received_on: string | null;
   order_id: string;
   orders: { order_no: string; total_paise: number; amount_paid_paise: number } | null;
@@ -30,7 +31,7 @@ export function AdminPaymentsPage() {
 
   async function load() {
     if (!supabase) return;
-    const { data } = await supabase.from('payments').select('id, source, status, amount_paise, reference, received_on, order_id, orders(order_no, total_paise, amount_paid_paise)').order('created_at', { ascending: false });
+    const { data } = await supabase.from('payments').select('id, source, status, amount_paise, reference, proof_path, received_on, order_id, orders(order_no, total_paise, amount_paid_paise)').order('created_at', { ascending: false });
     setRows((data ?? []) as unknown as PaymentRow[]);
   }
 
@@ -49,6 +50,12 @@ export function AdminPaymentsPage() {
           <div key={row.id} className="mb-3 rounded-2xl border bg-white p-4 text-sm">
             <p>{row.orders?.order_no} · {row.source} · {formatInrFromPaise(row.amount_paise)} · {row.reference}</p>
             <p className="text-ink-60">Order {formatInrFromPaise(row.orders?.total_paise ?? 0)} · already verified {formatInrFromPaise(row.orders?.amount_paid_paise ?? 0)}</p>
+            {row.proof_path && <button type="button" className="mt-2 mr-2 rounded-full border px-3 py-1" onClick={() => {
+              void callQuoteDesk({ action: 'proof_url', payment_id: row.id }).then((result) => {
+                if (result.ok && typeof result.result === 'string') window.open(result.result, '_blank', 'noopener');
+                else setMessage(result.error ?? 'That proof is not available.');
+              });
+            }}>View proof</button>}
             {session.status === 'ready' && session.role === 'owner' && (
               <button type="button" className="mt-2 rounded-full bg-leaf px-3 py-1 text-white" onClick={() => {
                 const seen = window.confirm('Did you see this amount in the bank statement?');

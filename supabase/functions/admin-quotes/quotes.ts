@@ -37,6 +37,8 @@ export type QuoteDeps = {
   caller: () => Promise<StaffCaller | null>;
   call: (rpc: string, args: Record<string, unknown>) => Promise<unknown>;
   now?: Date;
+  sendEmail?: (quoteId: string) => Promise<{ ok: boolean; error?: string }>;
+  signRead?: (paymentId: string) => Promise<string>;
 };
 
 function reply(body: unknown, status: number, origin: string | null): Response {
@@ -67,6 +69,19 @@ export async function handleQuotes(req: Request, deps: QuoteDeps): Promise<Respo
     body = await req.json() as Record<string, unknown>;
   } catch {
     return reply({ error: 'That request could not be read.' }, 400, origin);
+  }
+  if (body.action === 'send_email') {
+    if (!['owner', 'operations'].includes(caller.role)) return reply({ error: 'You cannot do that.' }, 403, origin);
+    if (!deps.sendEmail) return reply({ error: 'Email not configured' }, 400, origin);
+    const sent = await deps.sendEmail(String(body.id ?? ''));
+    if (!sent.ok) return reply({ error: sent.error ?? 'Email not configured' }, 400, origin);
+    return reply({ ok: true, result: true }, 200, origin);
+  }
+  if (body.action === 'proof_url') {
+    if (!['owner', 'operations'].includes(caller.role)) return reply({ error: 'You cannot do that.' }, 403, origin);
+    if (!deps.signRead) return reply({ error: 'That proof is not available.' }, 400, origin);
+    const url = await deps.signRead(String(body.payment_id ?? ''));
+    return reply({ ok: true, result: url }, 200, origin);
   }
   const action = ACTIONS[String(body.action ?? '')];
   if (!action) return reply({ error: 'That action is not available.' }, 400, origin);
