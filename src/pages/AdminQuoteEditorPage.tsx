@@ -3,8 +3,9 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
+import { GSTIN_STATE, INDIAN_STATES } from '../lib/indianStates';
 import { gstSplit, inclFromExclPaise, taxablePaise, amountInWords } from '../lib/quoteMoney';
-import { callQuoteDesk } from '../lib/quoteDesk';
+import { callQuoteDesk, deskFailure, SIGN_IN_CHECK_FAILED } from '../lib/quoteDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -21,15 +22,37 @@ type Line = {
 };
 
 type Variant = { id: string; sku: string; price_paise: number | null; stock_qty: number; gst_rate_bps: number | null; hsn_code: string | null };
-
-const GSTIN_STATE: Record<string, string> = {
-  '10': 'Bihar', '36': 'Telangana', '27': 'Maharashtra', '29': 'Karnataka', '33': 'Tamil Nadu',
-  '07': 'Delhi', '09': 'Uttar Pradesh', '19': 'West Bengal', '24': 'Gujarat', '08': 'Rajasthan',
-};
+type FieldErrors = Partial<Record<'orgName' | 'state' | 'siteLine' | 'siteCity' | 'siteState' | 'sitePin' | 'lines', string>>;
+type Tone = 'error' | 'success';
 
 const emptyLine = (): Line => ({
   kind: 'catalogue', variant_id: '', description: '', hsn_sac_code: '', gst_rate_bps: 1800, qty: 1, unit_price_incl_paise: 0, list_unit_price_incl_paise: null, price_excl: false,
 });
+
+function lineReady(line: Line): boolean {
+  if (line.qty < 1) return false;
+  if (line.kind === 'catalogue') return Boolean(line.variant_id);
+  return Boolean(line.description.trim());
+}
+
+function focusField(id: string) {
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ block: 'center' });
+  if (el instanceof HTMLElement) el.focus();
+}
+
+function Status({ message, tone, className = '' }: { message: string; tone: Tone; className?: string }) {
+  if (!message) return null;
+  return (
+    <p role="status" aria-live="polite" className={`text-sm ${tone === 'error' ? 'text-chilli' : 'text-leaf'} ${className}`}>
+      {message}
+    </p>
+  );
+}
+
+function fieldClass(invalid: boolean): string {
+  return `mt-1 w-full rounded-xl border px-3 py-2 ${invalid ? 'border-chilli' : ''}`;
+}
 
 export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const session = useAdminSession();
@@ -66,8 +89,21 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [token, setToken] = useState('');
   const [reasons, setReasons] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [tone, setTone] = useState<Tone>('error');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [busy, setBusy] = useState<string | null>(null);
   const [place, setPlace] = useState('');
   const role = session.status === 'ready' ? session.role : '';
+
+  function notice(text: string, next: Tone) {
+    setMessage(text);
+    setTone(next);
+  }
+
+  function chooseOrgState(next: string) {
+    setState(next);
+    setSiteState((current) => current || next);
+  }
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
@@ -86,7 +122,10 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         if (!data) return;
         setContactId(data.contact_id);
         setOrgName(data.organisation ?? '');
-        setState(data.state ?? '');
+        if (data.state) {
+          setState(data.state);
+          setSiteState((current) => current || data.state);
+        }
         setLines((current) => current.map((line, index) => index === 0 ? { ...line, qty: data.quantity ?? 1 } : line));
       });
     }
@@ -141,17 +180,27 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     return { total, ...gstSplit(gst, place || '36') };
   }, [lines, place]);
 
-  async function save() {
-    setMessage('');
-    if (!siteLine.trim() || !siteCity.trim() || !siteState.trim() || !sitePin.trim()) {
-      setMessage('Add the ship-to address before saving.');
-      return;
+  async function run(id: string, work: () => Promise<void>) {
+    if (busy) return;
+    setBusy(id);
+    try {
+      await work();
+    } catch {
+      notice(SIGN_IN_CHECK_FAILED, 'error');
+    } finally {
+      setBusy(null);
     }
+  }
+
+  async function persistOrganisation(): Promise<string | null> {
     const organisation = await callQuoteDesk({
       action: 'upsert_organisation',
       organisation: { id: orgId || undefined, name: orgName, type: orgType, state, gstin },
     });
-    if (!organisation.ok) return setMessage(organisation.error ?? 'That could not be saved.');
+    if (!organisation.ok) {
+      notice(deskFailure(organisation.error), 'error');
+      return null;
+    }
     const nextOrg = String(organisation.result ?? orgId);
     setOrgId(nextOrg);
     if (contactId) {
@@ -161,26 +210,70 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         contact_id: contactId,
         primary: true,
       });
-      if (!linked.ok) return setMessage(linked.error ?? 'The contact could not be linked.');
+      if (!linked.ok) {
+        notice(deskFailure(linked.error), 'error');
+        return null;
+      }
     }
-    let nextSite = siteId;
-    if (siteState && siteLine && siteCity && sitePin) {
-      const site = await callQuoteDesk({
-        action: 'upsert_site',
-        site: {
-          id: siteId || undefined,
-          organisation_id: nextOrg,
-          label: 'Delivery',
-          ship_line1: siteLine,
-          city: siteCity,
-          state: siteState,
-          pincode: sitePin,
-        },
-      });
-      if (!site.ok) return setMessage(site.error ?? 'That site could not be saved.');
-      nextSite = String(site.result ?? siteId);
-      setSiteId(nextSite);
+    return nextOrg;
+  }
+
+  async function saveOrganisation() {
+    const errors: FieldErrors = {};
+    if (!orgName.trim()) errors.orgName = 'Add the organisation name.';
+    if (!state) errors.state = 'Choose a state.';
+    setFieldErrors(errors);
+    if (errors.orgName || errors.state) {
+      notice(errors.orgName || errors.state || '', 'error');
+      focusField(errors.orgName ? 'quote-org-name' : 'quote-org-state');
+      return;
     }
+    const saved = await persistOrganisation();
+    if (saved) notice('Organisation saved.', 'success');
+  }
+
+  async function save() {
+    const errors: FieldErrors = {};
+    if (!orgName.trim()) errors.orgName = 'Add the organisation name.';
+    if (!state) errors.state = 'Choose a state.';
+    if (!siteLine.trim()) errors.siteLine = 'Add the street.';
+    if (!siteCity.trim()) errors.siteCity = 'Add the city.';
+    if (!siteState) errors.siteState = 'Choose a state.';
+    if (!sitePin.trim()) errors.sitePin = 'Add the PIN.';
+    if (!lines.some(lineReady)) errors.lines = 'Add at least one line.';
+    setFieldErrors(errors);
+    if (errors.siteLine || errors.siteCity || errors.siteState || errors.sitePin) {
+      notice('Add a delivery address before saving the quotation.', 'error');
+      focusField(errors.siteLine ? 'quote-site-line' : errors.siteCity ? 'quote-site-city' : errors.siteState ? 'quote-site-state' : 'quote-site-pin');
+      return;
+    }
+    if (errors.lines) {
+      notice('Add at least one line.', 'error');
+      focusField('quote-lines');
+      return;
+    }
+    if (errors.orgName || errors.state) {
+      notice(errors.orgName || errors.state || '', 'error');
+      focusField(errors.orgName ? 'quote-org-name' : 'quote-org-state');
+      return;
+    }
+    const nextOrg = orgId || await persistOrganisation();
+    if (!nextOrg) return;
+    const site = await callQuoteDesk({
+      action: 'upsert_site',
+      site: {
+        id: siteId || undefined,
+        organisation_id: nextOrg,
+        label: 'Delivery',
+        ship_line1: siteLine,
+        city: siteCity,
+        state: siteState,
+        pincode: sitePin,
+      },
+    });
+    if (!site.ok) return notice(deskFailure(site.error), 'error');
+    const nextSite = String(site.result ?? siteId);
+    setSiteId(nextSite);
     const saved = await callQuoteDesk({
       action: 'save',
       quote: {
@@ -198,7 +291,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         delivery_terms: deliveryTerms,
         terms,
         internal_notes: notes,
-        lines: lines.map((line) => ({
+        lines: lines.filter(lineReady).map((line) => ({
           kind: line.kind,
           variant_id: line.variant_id || undefined,
           description: line.description,
@@ -209,44 +302,80 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         })),
       },
     });
-    if (!saved.ok) return setMessage(saved.error ?? 'That quotation could not be saved.');
+    if (!saved.ok) return notice(deskFailure(saved.error), 'error');
     setQuoteId(String(saved.result ?? quoteId));
-    setMessage('Saved.');
+    notice('Saved.', 'success');
     if (!quoteNo || quoteNo === 'new') window.location.hash = '#/admin/quotes';
   }
 
   async function act(action: string, extra: Record<string, unknown> = {}) {
     const result = await callQuoteDesk({ action, id: quoteId, ...extra });
     if (!result.ok) {
-      setMessage(result.error ?? 'That could not be saved.');
+      notice(deskFailure(result.error), 'error');
       return;
     }
-    setMessage('Done.');
-    if (result.ok) window.location.reload();
+    notice('Done.', 'success');
+    window.location.reload();
+  }
+
+  function busyLabel(id: string, idle: string, sending = false): string {
+    if (busy !== id) return idle;
+    return sending ? 'Sending...' : 'Saving...';
   }
 
   return (
     <AdminLayout>
       <AdminPage title={quoteNo && quoteNo !== 'new' ? quoteNo : 'New quotation'} help="Prices are GST-inclusive paise. Goods and services stay on separate quotations.">
-        {message && <p className="mb-3 text-sm">{message}</p>}
+        <Status message={message} tone={tone} className="mb-3" />
         {reasons.length > 0 && <p className="mb-3 rounded-xl bg-marigold/20 p-3 text-sm">Needs owner approval: {reasons.join(', ')}</p>}
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Organisation<input className="mt-1 w-full rounded-xl border px-3 py-2" value={orgName} onChange={(event) => setOrgName(event.target.value)} /></label>
-          <label className="text-sm">Type<select className="mt-1 w-full rounded-xl border px-3 py-2" value={orgType} onChange={(event) => setOrgType(event.target.value)}>{['fpo','ngo','csr','company','government','distributor','dealer','institution','other'].map((item) => <option key={item}>{item}</option>)}</select></label>
-          <label className="text-sm">State<input className="mt-1 w-full rounded-xl border px-3 py-2" value={state} onChange={(event) => setState(event.target.value)} /></label>
-          <label className="text-sm">GSTIN<input className="mt-1 w-full rounded-xl border px-3 py-2" value={gstin} onChange={(event) => {
-            const next = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
-            setGstin(next);
-            const named = GSTIN_STATE[next.slice(0, 2)];
-            if (named) setState(named);
-            if (next.length >= 12) setPan(next.slice(2, 12));
-          }} /></label>
+          <label className="text-sm">Organisation
+            <input id="quote-org-name" aria-invalid={Boolean(fieldErrors.orgName)} className={fieldClass(Boolean(fieldErrors.orgName))} value={orgName} onChange={(event) => setOrgName(event.target.value)} />
+            {fieldErrors.orgName && <span className="mt-1 block text-xs text-chilli">{fieldErrors.orgName}</span>}
+          </label>
+          <label className="text-sm">Type
+            <select className="mt-1 w-full rounded-xl border px-3 py-2" value={orgType} onChange={(event) => setOrgType(event.target.value)}>{['fpo','ngo','csr','company','government','distributor','dealer','institution','other'].map((item) => <option key={item}>{item}</option>)}</select>
+          </label>
+          <label className="text-sm">State
+            <select id="quote-org-state" aria-invalid={Boolean(fieldErrors.state)} className={fieldClass(Boolean(fieldErrors.state))} value={state} onChange={(event) => chooseOrgState(event.target.value)}>
+              <option value="">Choose a state</option>
+              {INDIAN_STATES.map((item) => <option key={item.code} value={item.name}>{item.name} ({item.code})</option>)}
+            </select>
+            {fieldErrors.state && <span className="mt-1 block text-xs text-chilli">{fieldErrors.state}</span>}
+          </label>
+          <label className="text-sm">GSTIN
+            <input className="mt-1 w-full rounded-xl border px-3 py-2" value={gstin} onChange={(event) => {
+              const next = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
+              setGstin(next);
+              const named = GSTIN_STATE[next.slice(0, 2)];
+              if (named) chooseOrgState(named);
+              if (next.length >= 12) setPan(next.slice(2, 12));
+            }} />
+          </label>
           {pan && <p className="text-sm">PAN {pan}</p>}
           <label className="text-sm">Contact<input className="mt-1 w-full rounded-xl border px-3 py-2" value={contactId} onChange={(event) => setContactId(event.target.value)} /></label>
-          <label className="text-sm">Ship-to state<input className="mt-1 w-full rounded-xl border px-3 py-2" value={siteState} onChange={(event) => setSiteState(event.target.value)} /></label>
-          <label className="text-sm">Ship-to address<input className="mt-1 w-full rounded-xl border px-3 py-2" value={siteLine} onChange={(event) => setSiteLine(event.target.value)} /></label>
-          <label className="text-sm">Ship-to city<input className="mt-1 w-full rounded-xl border px-3 py-2" value={siteCity} onChange={(event) => setSiteCity(event.target.value)} /></label>
-          <label className="text-sm">Ship-to PIN<input className="mt-1 w-full rounded-xl border px-3 py-2" value={sitePin} onChange={(event) => setSitePin(event.target.value)} /></label>
+        </div>
+        <button type="button" className="mt-3 rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('save-org', saveOrganisation)}>{busyLabel('save-org', 'Save organisation')}</button>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <label className="text-sm">Ship-to state
+            <select id="quote-site-state" aria-invalid={Boolean(fieldErrors.siteState)} className={fieldClass(Boolean(fieldErrors.siteState))} value={siteState} onChange={(event) => setSiteState(event.target.value)}>
+              <option value="">Choose a state</option>
+              {INDIAN_STATES.map((item) => <option key={item.code} value={item.name}>{item.name} ({item.code})</option>)}
+            </select>
+            {fieldErrors.siteState && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteState}</span>}
+          </label>
+          <label className="text-sm">Ship-to address
+            <input id="quote-site-line" aria-invalid={Boolean(fieldErrors.siteLine)} className={fieldClass(Boolean(fieldErrors.siteLine))} value={siteLine} onChange={(event) => setSiteLine(event.target.value)} />
+            {fieldErrors.siteLine && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteLine}</span>}
+          </label>
+          <label className="text-sm">Ship-to city
+            <input id="quote-site-city" aria-invalid={Boolean(fieldErrors.siteCity)} className={fieldClass(Boolean(fieldErrors.siteCity))} value={siteCity} onChange={(event) => setSiteCity(event.target.value)} />
+            {fieldErrors.siteCity && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteCity}</span>}
+          </label>
+          <label className="text-sm">Ship-to PIN
+            <input id="quote-site-pin" aria-invalid={Boolean(fieldErrors.sitePin)} className={fieldClass(Boolean(fieldErrors.sitePin))} value={sitePin} onChange={(event) => setSitePin(event.target.value)} />
+            {fieldErrors.sitePin && <span className="mt-1 block text-xs text-chilli">{fieldErrors.sitePin}</span>}
+          </label>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <label className="text-sm">Payment terms<select className="mt-1 w-full rounded-xl border px-3 py-2" value={paymentTerms} onChange={(event) => setPaymentTerms(event.target.value)}><option value="advance_balance">Advance and balance</option><option value="full_advance">Full advance</option><option value="net">Net</option></select></label>
@@ -263,7 +392,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           <input type="checkbox" checked={useBillTo} onChange={(event) => setUseBillTo(event.target.checked)} />
           Bill-to / ship-to: use the organisation state when it differs from the delivery site
         </label>
-        <div className="mt-4 space-y-3">
+        <div id="quote-lines" className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}>
           {lines.map((line, index) => (
             <div key={index} className="grid gap-2 rounded-2xl border bg-white p-3 md:grid-cols-6">
               <select value={line.kind} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, kind: event.target.value as Line['kind'] } : item))}>
@@ -307,20 +436,25 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
             </div>
           ))}
           <button type="button" className="text-sm underline" onClick={() => setLines([...lines, emptyLine()])}>Add line</button>
+          {fieldErrors.lines && <p className="text-xs text-chilli">{fieldErrors.lines}</p>}
         </div>
         <p className="mt-4 text-sm">Total {formatInrFromPaise(totals.total)}. {place === '36' || !place ? `CGST ${formatInrFromPaise(totals.cgst)} · SGST ${formatInrFromPaise(totals.sgst)}` : `IGST ${formatInrFromPaise(totals.igst)}`}. {amountInWords(totals.total)}</p>
-        <div className="sticky bottom-0 mt-6 flex flex-wrap gap-2 bg-cream py-3">
-          <button type="button" className="rounded-full bg-ink px-4 py-2 text-sm text-cream" onClick={() => void save()}>Save</button>
-          {quoteId && status === 'draft' && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void act('submit')}>Submit</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm text-white" onClick={() => void act('approve')}>Approve</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => { const reason = window.prompt('Why is this quotation rejected?'); if (reason) void act('reject_quote', { reason }); }}>Reject</button>}
-          {quoteId && (status === 'draft' || status === 'approved') && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void act('send')}>Mark sent</button>}
-          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void callQuoteDesk({ action: 'send_email', id: quoteId }).then((result) => setMessage(result.ok ? 'Email sent.' : (result.error ?? 'Email not configured')))}>Send email</button>}
-          {token && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void navigator.clipboard.writeText(`Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`).then(() => setMessage('WhatsApp message copied.'))}>Copy WhatsApp</button>}
+        <div data-testid="quote-actions" className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 bg-cream py-3">
+          <button type="button" className="rounded-full bg-ink px-4 py-2 text-sm text-cream" disabled={Boolean(busy)} onClick={() => void run('save', save)}>{busyLabel('save', 'Save')}</button>
+          {quoteId && status === 'draft' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('submit', () => act('submit'))}>{busyLabel('submit', 'Submit', true)}</button>}
+          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm text-white" disabled={Boolean(busy)} onClick={() => void run('approve', () => act('approve'))}>{busyLabel('approve', 'Approve')}</button>}
+          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why is this quotation rejected?'); if (reason) void run('reject', () => act('reject_quote', { reason })); }}>Reject</button>}
+          {quoteId && (status === 'draft' || status === 'approved') && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('send', () => act('send'))}>{busyLabel('send', 'Mark sent', true)}</button>}
+          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('send_email', async () => {
+            const result = await callQuoteDesk({ action: 'send_email', id: quoteId });
+            notice(result.ok ? 'Email sent.' : deskFailure(result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
+          })}>{busyLabel('send_email', 'Send email', true)}</button>}
+          {token && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void navigator.clipboard.writeText(`Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`).then(() => notice('WhatsApp message copied.', 'success'))}>Copy WhatsApp</button>}
           {token && <a className="rounded-full border px-4 py-2 text-sm" href={`/quote/${token}`}>Open customer page</a>}
-          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void act('revise')}>Revise</button>}
-          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => { const reason = window.prompt('Why was this quotation lost?'); if (reason) void act('lost', { reason }); }}>Mark lost</button>}
-          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => void act('cancel')}>Cancel</button>}
+          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('revise', () => act('revise'))}>Revise</button>}
+          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why was this quotation lost?'); if (reason) void run('lost', () => act('lost', { reason })); }}>Mark lost</button>}
+          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('cancel', () => act('cancel'))}>Cancel</button>}
+          <Status message={message} tone={tone} />
         </div>
       </AdminPage>
     </AdminLayout>
