@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { AdminHomePage } from './AdminHomePage';
 import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
-import { takeAdminReturn } from '../lib/adminReturn';
+import { clearAdminReturn, takeAdminReturn } from '../lib/adminReturn';
 import { navigate } from '../lib/router';
 
 /**
@@ -30,11 +30,19 @@ const primary =
   'w-full py-3 px-6 rounded-full bg-leaf text-white font-heading font-semibold text-xs uppercase tracking-wider hover:bg-leaf/90 transition-all disabled:opacity-50';
 const linkBtn = 'text-xs text-ink-60 underline underline-offset-2 hover:text-ink';
 
+const SIGN_IN_STEPS = new Set<Step['kind']>(['signed_out', 'set_password', 'mfa_enroll', 'mfa_verify']);
+
 export const AdminAccountPage: React.FC = () => {
   const [step, setStep] = useState<Step>({ kind: 'loading' });
+  const passedSignIn = useRef(false);
 
   useEffect(() => {
+    if (SIGN_IN_STEPS.has(step.kind)) passedSignIn.current = true;
     if (step.kind !== 'ready') return;
+    if (!passedSignIn.current) {
+      clearAdminReturn();
+      return;
+    }
     const next = takeAdminReturn();
     if (next) navigate(next);
   }, [step]);

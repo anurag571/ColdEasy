@@ -1,9 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { clearAdminReturn, rememberAdminReturn } from '../../lib/adminReturn';
 import { supabase } from '../../lib/supabase';
 import { useAdminSession } from '../../lib/useAdminSession';
 import { isNavActive, navForRole, type NavItem } from './adminNav';
 
 async function signOutStaff() {
+  clearAdminReturn();
+  rememberAdminReturn();
   await supabase?.auth.signOut();
   window.location.assign('/#/admin');
 }

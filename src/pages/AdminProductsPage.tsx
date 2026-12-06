@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, plainStaffError } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -23,6 +24,7 @@ function chip(row: ProductRow): string {
 
 export function AdminProductsPage() {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const [rows, setRows] = useState<ProductRow[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState('');

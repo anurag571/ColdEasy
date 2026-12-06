@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
-import { rememberAdminReturn } from '../lib/adminReturn';
+import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -21,10 +21,7 @@ export function AdminShopSettingsPage() {
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (session.status === 'ready') return;
-    rememberAdminReturn();
-  }, [session.status]);
+  useRememberAdminReturn(session.status);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;

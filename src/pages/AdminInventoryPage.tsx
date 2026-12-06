@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog, EmptyState, IstTime, plainStaffError } from '../components/admin/AdminBits';
-import { rememberAdminReturn } from '../lib/adminReturn';
+import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -62,10 +62,7 @@ export function AdminInventoryPage() {
   const [levelFor, setLevelFor] = useState<InventoryRow | null>(null);
   const [historyFor, setHistoryFor] = useState<InventoryRow | null>(null);
 
-  useEffect(() => {
-    if (session.status === 'ready') return;
-    rememberAdminReturn();
-  }, [session.status]);
+  useRememberAdminReturn(session.status);
 
   const load = useCallback(async () => {
     if (!supabase || session.status !== 'ready') return;

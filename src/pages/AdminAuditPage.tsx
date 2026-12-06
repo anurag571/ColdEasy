@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -19,6 +20,7 @@ type Row = {
 
 export function AdminAuditPage() {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const [table, setTable] = useState('product_variants');
   const [rowId, setRowId] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
