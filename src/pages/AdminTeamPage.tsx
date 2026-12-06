@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -16,6 +17,7 @@ type Member = {
 
 export function AdminTeamPage() {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');

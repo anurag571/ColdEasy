@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, StatCard, plainStaffError } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -89,6 +90,7 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
 
 export function AdminHomePage() {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const [counts, setCounts] = useState<Counts>({});
   const [error, setError] = useState('');
 

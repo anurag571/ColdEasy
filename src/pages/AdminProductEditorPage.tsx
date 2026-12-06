@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { highlightError, moveSpec, specSavePayload, type SpecDraft } from '../lib/adminDesk';
 import { guardMessage, seoCounter, shouldBlockLeave } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
@@ -43,6 +44,7 @@ type Product = {
 
 export function AdminProductEditorPage({ slug }: { slug: string }) {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const owner = session.status === 'ready' && (session.role === 'owner' || session.role === 'developer');
   const [tab, setTab] = useState<Tab>('details');
   const [product, setProduct] = useState<Product | null>(null);

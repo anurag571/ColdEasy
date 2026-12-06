@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
-import { rememberAdminReturn } from '../lib/adminReturn';
+import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -11,10 +11,7 @@ export function AdminProfilePage() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (session.status === 'ready') return;
-    rememberAdminReturn();
-  }, [session.status]);
+  useRememberAdminReturn(session.status);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;

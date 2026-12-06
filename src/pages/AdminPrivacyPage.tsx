@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
+import { useRememberAdminReturn } from '../lib/adminReturn';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -26,6 +27,7 @@ function dueClass(due: string, status: string): string {
 
 export function AdminPrivacyPage() {
   const session = useAdminSession();
+  useRememberAdminReturn(session.status);
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [selected, setSelected] = useState<RequestRow | null>(null);
   const [note, setNote] = useState('');

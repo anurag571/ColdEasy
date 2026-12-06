@@ -3,7 +3,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
-import { rememberAdminReturn } from '../lib/adminReturn';
+import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 
 const ROUTES = [
   { route: 'sales', title: 'Sales' },
@@ -31,10 +31,7 @@ export function AdminAlertSettingsPage() {
   const [rows, setRows] = useState<Recipient[]>([]);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (session.status === 'ready') return;
-    rememberAdminReturn();
-  }, [session.status]);
+  useRememberAdminReturn(session.status);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;

@@ -3,7 +3,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
-import { rememberAdminReturn } from '../lib/adminReturn';
+import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { followUpQuickPicks, lostReasonError, relativeTime } from '../lib/adminDesk';
 import { formatIst } from '../lib/format';
 import { guardMessage } from '../lib/staffCopy';
@@ -155,10 +155,7 @@ export function AdminLeadsPage() {
     load();
   }, [load]);
 
-  useEffect(() => {
-    if (session.status === 'ready') return;
-    rememberAdminReturn();
-  }, [session.status]);
+  useRememberAdminReturn(session.status);
 
   useEffect(() => {
     const contactId = selected?.contact?.id;
