@@ -134,6 +134,11 @@ export const AdminAccountPage: React.FC = () => {
       if (outcome?.error) setNotice({ tone: 'error', text: outcome.error });
       else if (outcome?.type === 'invite')
         setNotice({ tone: 'info', text: 'Invite accepted. Set a password to finish.' });
+      else if (outcome?.type === 'recovery')
+        setNotice({
+          tone: 'info',
+          text: 'Enter your authenticator code, then choose a new password.',
+        });
       resolveStep();
     });
     return () => {
