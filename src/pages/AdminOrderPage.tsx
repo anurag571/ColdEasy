@@ -163,6 +163,13 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           ))}
           {actions.includes('note') && <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => void run('note', { body: note, visible_to_customer: false })}>Add note</button>}
           <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => window.print()}>Print</button>
+          {String(order.status) === 'dispatched' && (
+            <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => {
+              void callOrderDesk({ action: 'send_dispatch_email', order_no: orderNo }).then((result) => {
+                setMessage(result.ok ? 'Dispatch email sent.' : (result.error ?? 'Email not configured'));
+              });
+            }}>Send dispatch email</button>
+          )}
           <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => {
             void callOrderDesk({ action: 'whatsapp_text', order_no: orderNo }).then((result) => {
               if (result.ok) window.open(waLink({ type: 'custom', message: String(result.result) }), '_blank');
