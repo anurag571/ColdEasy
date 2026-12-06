@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { PasswordField, UsernameField } from '../components/admin/PasswordField';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
+import { needsReauthentication, passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
+
+const SAVED = 'Password saved. Use it next time you sign in.';
 
 export function AdminProfilePage() {
   const session = useAdminSession();
   const [email, setEmail] = useState('');
   const [name, setName] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [nonce, setNonce] = useState('');
+  const [needNonce, setNeedNonce] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useRememberAdminReturn(session.status);
 
@@ -68,6 +78,68 @@ export function AdminProfilePage() {
               <dd className="inline">On</dd>
             </div>
           </dl>
+          <form
+            method="post"
+            className="space-y-3 border-t border-ink/10 pt-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const rule = passwordRuleError(password, password2);
+              if (rule) {
+                setNotice({ tone: 'error', text: rule });
+                return;
+              }
+              if (!supabase) return;
+              setBusy(true);
+              setNotice(null);
+              void supabase.auth.updateUser({ password, ...(needNonce && nonce ? { nonce } : {}) }).then(async ({ error }) => {
+                if (error && needsReauthentication(error.message) && !needNonce) {
+                  await supabase.auth.reauthenticate();
+                  setNeedNonce(true);
+                  setNotice({ tone: 'info', text: 'We emailed you a code. Enter it to confirm this password change.' });
+                  setBusy(false);
+                  return;
+                }
+                if (error) {
+                  setNotice({ tone: 'error', text: passwordServerError(error.message) });
+                  setBusy(false);
+                  return;
+                }
+                setPassword('');
+                setPassword2('');
+                setNonce('');
+                setNeedNonce(false);
+                setNotice({ tone: 'info', text: SAVED });
+                setBusy(false);
+              });
+            }}
+          >
+            <h2 className="font-heading text-sm font-bold uppercase">Change password</h2>
+            <label className="block text-sm text-ink-60">Email
+              <input className="mt-1 w-full rounded-xl border border-ink/15 bg-sand px-4 py-3 text-sm text-ink" value={email} readOnly />
+            </label>
+            <UsernameField email={email} />
+            <PasswordField name="new-password" autoComplete="new-password" placeholder="New password (12+ characters)" value={password} onChange={setPassword} />
+            <PasswordField name="confirm-password" autoComplete="new-password" placeholder="Repeat password" value={password2} onChange={setPassword2} />
+            {needNonce && (
+              <input
+                className="w-full rounded-xl border border-ink/15 bg-cream px-4 py-3 text-sm"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="Code from the email"
+                aria-label="Code from the email"
+                value={nonce}
+                onChange={(event) => setNonce(event.target.value.trim())}
+              />
+            )}
+            {notice && (
+              <p role={notice.tone === 'error' ? 'alert' : 'status'} className={`text-sm ${notice.tone === 'error' ? 'text-chilli' : 'text-leaf'}`}>
+                {notice.text}
+              </p>
+            )}
+            <button type="submit" className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
+              Change password
+            </button>
+          </form>
         </div>
       </AdminPage>
     </AdminLayout>

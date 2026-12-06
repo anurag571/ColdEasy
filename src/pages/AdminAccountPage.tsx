@@ -4,6 +4,8 @@ import { AdminHomePage } from './AdminHomePage';
 import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
 import { clearAdminReturn, takeAdminReturn } from '../lib/adminReturn';
+import { PasswordField, UsernameField } from '../components/admin/PasswordField';
+import { passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { navigate } from '../lib/router';
 
 /**
@@ -21,7 +23,7 @@ type Step =
   | { kind: 'forgot' }
   | { kind: 'set_password'; email: string }
   | { kind: 'mfa_enroll'; email: string; factorId: string; qr: string; secret: string }
-  | { kind: 'mfa_verify'; email: string; factorId: string }
+  | { kind: 'mfa_verify'; email: string; factorId: string; thenPassword?: boolean }
   | { kind: 'ready'; email: string; name: string | null; role: string | null };
 
 const field =
@@ -73,13 +75,17 @@ export const AdminAccountPage: React.FC = () => {
     const user = userData.user;
     if (!user) return setStep({ kind: 'signed_out' });
     const userEmail = user.email ?? '';
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const verified = factors?.totp?.find((f) => f.status === 'verified');
+    const level = aal?.currentLevel ?? 'aal1';
 
+    if (needsPassword() && verified && level !== 'aal2') {
+      return setStep({ kind: 'mfa_verify', email: userEmail, factorId: verified.id, thenPassword: true });
+    }
     if (needsPassword()) return setStep({ kind: 'set_password', email: userEmail });
 
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel !== 'aal2') {
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-      const verified = factors?.totp.find((f) => f.status === 'verified');
+    if (level !== 'aal2') {
       if (verified) return setStep({ kind: 'mfa_verify', email: userEmail, factorId: verified.id });
 
       // Clear half-finished enrolments, or enroll() refuses a second one.
@@ -161,7 +167,7 @@ export const AdminAccountPage: React.FC = () => {
     e.preventDefault();
     run(async () => {
       const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/`,
+        redirectTo: `${window.location.origin}/#/admin`,
       });
       if (error) return error.message;
       setNotice({
@@ -175,19 +181,15 @@ export const AdminAccountPage: React.FC = () => {
 
   const savePassword = (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 12)
-      return setNotice({ tone: 'error', text: 'Use at least 12 characters.' });
-    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
-      return setNotice({ tone: 'error', text: 'Use upper case, lower case and a number.' });
-    }
-    if (password !== password2)
-      return setNotice({ tone: 'error', text: 'The two passwords do not match.' });
+    const rule = passwordRuleError(password, password2);
+    if (rule) return setNotice({ tone: 'error', text: rule });
     run(async () => {
       const { error } = await supabase!.auth.updateUser({ password });
-      if (error) return error.message;
+      if (error) return passwordServerError(error.message);
       setNeedsPassword(false);
       setPassword('');
       setPassword2('');
+      setNotice({ tone: 'info', text: 'Password saved. Use it next time you sign in.' });
       await resolveStep();
       return null;
     });
@@ -231,7 +233,16 @@ export const AdminAccountPage: React.FC = () => {
   );
 
   if (step.kind === 'ready') {
-    return <AdminHomePage />;
+    return (
+      <>
+        {notice && (
+          <p role="status" className="bg-leaf/10 px-4 py-3 text-center text-sm text-ink">
+            {notice.text}
+          </p>
+        )}
+        <AdminHomePage />
+      </>
+    );
   }
 
   return (
@@ -262,24 +273,23 @@ export const AdminAccountPage: React.FC = () => {
         )}
 
         {step.kind === 'signed_out' && (
-          <form onSubmit={signIn} className="space-y-4">
+          <form method="post" onSubmit={signIn} className="space-y-4">
             <input
               className={field}
               type="email"
-              autoComplete="email"
+              name="username"
+              autoComplete="username"
               placeholder="Email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <input
-              className={field}
-              type="password"
+            <PasswordField
+              name="password"
               autoComplete="current-password"
               placeholder="Password"
-              required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
             />
             <button className={primary} disabled={busy} type="submit">
               Sign in
@@ -315,27 +325,24 @@ export const AdminAccountPage: React.FC = () => {
         )}
 
         {step.kind === 'set_password' && (
-          <form onSubmit={savePassword} className="space-y-4">
+          <form method="post" onSubmit={savePassword} className="space-y-4">
             <p className="flex items-center gap-2 text-sm text-ink">
               <KeyRound className="w-4 h-4" /> Set a password for {step.email}
             </p>
-            <input
-              className={field}
-              type="password"
+            <UsernameField email={step.email} />
+            <PasswordField
+              name="new-password"
               autoComplete="new-password"
               placeholder="New password (12+ characters)"
-              required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
             />
-            <input
-              className={field}
-              type="password"
+            <PasswordField
+              name="confirm-password"
               autoComplete="new-password"
               placeholder="Repeat password"
-              required
               value={password2}
-              onChange={(e) => setPassword2(e.target.value)}
+              onChange={setPassword2}
             />
             <button className={primary} disabled={busy} type="submit">
               Save password
@@ -372,6 +379,9 @@ export const AdminAccountPage: React.FC = () => {
             <p className="flex items-center gap-2 text-sm text-ink">
               <Smartphone className="w-4 h-4" /> Enter the code from your authenticator app
             </p>
+            {step.thenPassword && (
+              <p className="text-sm text-ink">Enter your authenticator code, then choose a new password.</p>
+            )}
             {codeInput}
             <button className={primary} disabled={busy} type="submit">
               Verify

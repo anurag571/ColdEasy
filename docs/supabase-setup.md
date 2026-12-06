@@ -110,7 +110,7 @@ select id, 'Owner Name', 'owner' from auth.users where email = 'owner@coldeasy.i
 
 3. The owner opens the invite email. The link lands on `#/admin` (staff account page): set a password, then scan the QR code with an authenticator app and type the 6-digit code. Until MFA is on, the account has no admin rights (by design).
 
-Sign-in later: `https://<site>/#/admin` → email + password → authenticator code. "Forgot password" sends a reset link that lands on the same page.
+Sign-in later: `https://<site>/#/admin` → email + password → authenticator code. "Forgot password" sends a reset link with `redirectTo` set to `/#/admin`. Staging already allows that, because Authentication → URL Configuration includes `https://cold-easy.vercel.app/**`.
 
 ### How auth links reach the site
 
