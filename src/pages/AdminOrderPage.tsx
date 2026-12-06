@@ -140,7 +140,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             <p className="mt-4 font-heading text-xl">{String(order.order_no)}</p>
           </section>
         </div>
-        <div className="no-print sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t bg-cream px-4 py-3">
+        <div className="no-print sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t bg-cream px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           {actions.includes('pack') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('pack')}>Mark packed</button>}
           {actions.includes('dispatch') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('dispatch', { courier, tracking_no: tracking, eway_bill_no: eway })}>Dispatch</button>}
           {actions.includes('deliver') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('deliver')}>Mark delivered</button>}

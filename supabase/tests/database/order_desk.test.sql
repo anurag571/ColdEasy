@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(38);
+select plan(41);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000b01', 'owner-od@test.local', 'authenticated', 'authenticated'),
@@ -288,6 +288,11 @@ select is(
   'verified',
   'a partial offline refund leaves the payment verified'
 );
+select is(
+  app.order_paid_paise((select id from orders where ship_line1 = '5 Partial Lane')),
+  299000,
+  'a partial offline refund still counts the money that remains'
+);
 select throws_ok(
   $$select public.admin_request_refund(
       '00000000-0000-0000-0000-000000000b02',
@@ -345,6 +350,16 @@ select is(
   (select refunded_paise from payments where reference = 'UTR-OD-PAID'),
   399000,
   'the verified payment remembers how much was refunded'
+);
+select is(
+  (select status from payments where reference = 'UTR-OD-PAID'),
+  'refunded',
+  'a full offline refund marks the payment refunded'
+);
+select is(
+  app.order_paid_paise((select id from orders where ship_line1 = '4 Paid Lane')),
+  0,
+  'a full refund leaves nothing paid'
 );
 
 insert into products (slug, name, range_group, is_published) values
