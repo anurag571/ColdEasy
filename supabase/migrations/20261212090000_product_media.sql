@@ -70,7 +70,8 @@ as $$
     'shipping-policy', 'track', 'calculator', 'order', 'account'
   ]);
 $$;
-revoke all on function app.reserved_product_slug(text) from public, anon, authenticated;
+revoke all on function app.reserved_product_slug(text) from public, anon;
+grant execute on function app.reserved_product_slug(text) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- What is still missing before an unpublished product can go live.
@@ -96,22 +97,22 @@ begin
     select 1 from public.product_media m
     where m.product_id = p_id and m.role = 'main' and m.variant_id is null
   ) then
-    v_bits := v_bits || 'a main photo';
+    v_bits := array_append(v_bits, 'a main photo');
   end if;
   if exists (
     select 1 from public.product_media m
     where m.product_id = p_id and char_length(btrim(m.alt)) not between 5 and 125
   ) then
-    v_bits := v_bits || 'alt text on every photo';
+    v_bits := array_append(v_bits, 'alt text on every photo');
   end if;
   if v_product.short_description is null or length(btrim(v_product.short_description)) = 0 then
-    v_bits := v_bits || 'a short description';
+    v_bits := array_append(v_bits, 'a short description');
   end if;
   if not exists (
     select 1 from public.product_variants v
     where v.product_id = p_id and v.archived_at is null
   ) then
-    v_bits := v_bits || 'at least one variant';
+    v_bits := array_append(v_bits, 'at least one variant');
   end if;
   select string_agg(
     v.sku || ' needs ' || array_to_string(array_remove(array[
@@ -129,7 +130,7 @@ begin
     and v.status in ('in_stock', 'low_stock')
     and (v.price_paise is null or v.mrp_paise is null or v.gst_rate_bps is null or v.hsn_code is null);
   if v_tax is not null then
-    v_bits := v_bits || v_tax;
+    v_bits := array_append(v_bits, v_tax);
   end if;
   return nullif(array_to_string(v_bits, ', '), '');
 end;
@@ -169,22 +170,22 @@ begin
       select 1 from public.product_media m
       where m.product_id = new.id and m.role = 'main' and m.variant_id is null
     ) then
-      v_bits := v_bits || 'a main photo';
+      v_bits := array_append(v_bits, 'a main photo');
     end if;
     if exists (
       select 1 from public.product_media m
       where m.product_id = new.id and char_length(btrim(m.alt)) not between 5 and 125
     ) then
-      v_bits := v_bits || 'alt text on every photo';
+      v_bits := array_append(v_bits, 'alt text on every photo');
     end if;
     if new.short_description is null or length(btrim(new.short_description)) = 0 then
-      v_bits := v_bits || 'a short description';
+      v_bits := array_append(v_bits, 'a short description');
     end if;
     if not exists (
       select 1 from public.product_variants v
       where v.product_id = new.id and v.archived_at is null
     ) then
-      v_bits := v_bits || 'at least one variant';
+      v_bits := array_append(v_bits, 'at least one variant');
     end if;
     select string_agg(
       v.sku || ' needs ' || array_to_string(array_remove(array[
@@ -202,7 +203,7 @@ begin
       and v.status in ('in_stock', 'low_stock')
       and (v.price_paise is null or v.mrp_paise is null or v.gst_rate_bps is null or v.hsn_code is null);
     if v_tax is not null then
-      v_bits := v_bits || v_tax;
+      v_bits := array_append(v_bits, v_tax);
     end if;
     v_missing := nullif(array_to_string(v_bits, ', '), '');
     if v_missing is not null then
