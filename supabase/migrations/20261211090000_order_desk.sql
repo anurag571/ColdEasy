@@ -80,7 +80,15 @@ grant insert, update on public.refunds to service_role;
 create policy "refunds: staff read" on public.refunds
   for select to authenticated using ((select app.has_role('owner', 'operations', 'support')));
 
--- Offline verified money counts what has not been refunded. Razorpay already did.
+-- A fully refunded payment is status refunded and counts as nothing still paid.
+-- A partial refund keeps verified (offline) or captured (Razorpay) and subtracts refunded_paise.
+alter table public.payments drop constraint payments_status_by_source;
+alter table public.payments
+  add constraint payments_status_by_source check (
+    (source = 'razorpay' and status in ('authorized', 'captured', 'failed', 'refunded', 'partially_refunded'))
+    or (source <> 'razorpay' and status in ('reported', 'pending_verification', 'verified', 'rejected', 'refunded'))
+  );
+
 create or replace function app.order_paid_paise(p_order uuid)
 returns int
 language sql
@@ -382,8 +390,6 @@ set search_path = ''
 as $$
 declare
   v_order public.orders%rowtype;
-  v_pay record;
-  v_owed int;
   v_total int := 0;
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
 begin
@@ -403,27 +409,57 @@ begin
     raise exception 'This order can no longer be cancelled' using errcode = '42501';
   end if;
   perform app.restock_cancelled_order(v_order.id);
+  select coalesce(sum(app.payment_still_owed(p.id)), 0)::int into v_total
+  from public.payments p where p.order_id = v_order.id;
+  perform set_config('app.actor_id', p_actor::text, true);
   update public.orders
   set status = 'cancelled',
       cancel_reason_id = p_reason_id,
       cancel_note = v_note,
       cancelled_at = coalesce(cancelled_at, now())
   where id = v_order.id;
+  return jsonb_build_object('refundable_paise', v_total);
+end;
+$$;
+
+-- A direct status update and the desk RPC both land here, so a cancel cannot skip the refund request.
+create function app.open_cancel_refunds()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pay record;
+  v_owed int;
+  v_actor uuid;
+begin
+  if new.status is distinct from 'cancelled' or old.status is not distinct from 'cancelled' then
+    return new;
+  end if;
+  begin
+    v_actor := nullif(current_setting('app.actor_id', true), '')::uuid;
+  exception when others then
+    v_actor := null;
+  end;
   for v_pay in
-    select * from public.payments p where p.order_id = v_order.id for update
+    select * from public.payments p where p.order_id = new.id
   loop
     v_owed := coalesce(app.payment_still_owed(v_pay.id), 0);
     if v_owed > 0 then
       insert into public.refunds (order_id, payment_id, amount_paise, source, status, requested_by, reason_id)
-      values (v_order.id, v_pay.id, v_owed, v_pay.source, 'requested', p_actor, (
+      values (new.id, v_pay.id, v_owed, v_pay.source, 'requested', v_actor, (
         select id from public.refund_reasons where label = 'Customer cancelled before dispatch'
       ));
-      v_total := v_total + v_owed;
     end if;
   end loop;
-  return jsonb_build_object('refundable_paise', v_total);
+  return new;
 end;
 $$;
+revoke all on function app.open_cancel_refunds() from public, anon, authenticated;
+create trigger orders_open_cancel_refunds
+  after update of status on public.orders
+  for each row execute function app.open_cancel_refunds();
 
 create function public.admin_request_refund(
   p_actor uuid,
@@ -528,6 +564,9 @@ begin
   if v_sum > v_payment.amount_paise then
     raise exception 'That refund is more than the payment' using errcode = '42501';
   end if;
+  if v_sum >= v_payment.amount_paise then
+    update public.payments set status = 'refunded' where id = v_payment.id;
+  end if;
   perform set_config('app.money_change', 'on', true);
   update public.orders
   set amount_paid_paise = app.order_paid_paise(v_order.id)
@@ -628,7 +667,7 @@ begin
 
   update public.payments
   set refunded_paise = least(amount_paise, v_sum),
-      status = case when v_sum >= amount_paise then 'refunded' else 'partially_refunded' end
+      status = case when v_sum >= amount_paise then 'refunded' else status end
   where id = v_payment.id
   returning * into v_payment;
 

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(49);
+select plan(51);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a3', 'owner-q@test.local', 'authenticated', 'authenticated'),
@@ -245,6 +245,16 @@ select is(
   (select status::text from orders where channel = 'quote'),
   'cancelled',
   'a part-paid order with money can be cancelled; the desk opens the refund'
+);
+select is(
+  (select amount_paise from refunds where order_id = (select id from orders where channel = 'quote') and status = 'requested'),
+  (select amount_paid_paise from orders where channel = 'quote'),
+  'the cancel opens a refund request for the paid total'
+);
+select is(
+  (select status from refunds where order_id = (select id from orders where channel = 'quote')),
+  'requested',
+  'the opened refund is requested'
 );
 rollback to savepoint part_paid_cancel;
 select throws_ok(

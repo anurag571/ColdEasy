@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(38);
+select plan(42);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000b01', 'owner-od@test.local', 'authenticated', 'authenticated'),
@@ -43,6 +43,24 @@ select is(
   (select status::text from orders where id = '00000000-0000-0000-0000-000000000b21'),
   'paid',
   'a direct status update from authenticated fails'
+);
+reset role;
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+
+insert into orders (
+  id, contact_id, status, channel, ship_name, ship_line1, ship_city, ship_state, ship_pincode,
+  subtotal_paise, shipping_paise, total_paise
+) values (
+  '00000000-0000-0000-0000-000000000b22',
+  '00000000-0000-0000-0000-000000000b11',
+  'pending_payment', 'manual', 'Desk Buyer', '1 Lane', 'Patna', 'Bihar', '800001',
+  399000, 0, 399000
+);
+set local role service_role;
+select throws_ok(
+  $$update orders set status = 'dispatched' where id = '00000000-0000-0000-0000-000000000b22'$$,
+  '23514', null,
+  'pending_payment cannot jump to dispatched'
 );
 reset role;
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
@@ -288,6 +306,11 @@ select is(
   'verified',
   'a partial offline refund leaves the payment verified'
 );
+select is(
+  app.order_paid_paise((select id from orders where ship_line1 = '5 Partial Lane')),
+  299000,
+  'a partial offline refund still counts the money that remains'
+);
 select throws_ok(
   $$select public.admin_request_refund(
       '00000000-0000-0000-0000-000000000b02',
@@ -345,6 +368,16 @@ select is(
   (select refunded_paise from payments where reference = 'UTR-OD-PAID'),
   399000,
   'the verified payment remembers how much was refunded'
+);
+select is(
+  (select status from payments where reference = 'UTR-OD-PAID'),
+  'refunded',
+  'a full offline refund marks the payment refunded'
+);
+select is(
+  app.order_paid_paise((select id from orders where ship_line1 = '4 Paid Lane')),
+  0,
+  'a full refund leaves nothing paid'
 );
 
 insert into products (slug, name, range_group, is_published) values

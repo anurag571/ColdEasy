@@ -224,8 +224,8 @@ function AppContent() {
 
       {!isAdminView && <CartDrawer />}
       <TrackingDebugPanel />
-      <WhatsAppFloatingButton />
-      <ThemeToggleFloatingButton />
+      {!isAdminView && <WhatsAppFloatingButton />}
+      {!isAdminView && <ThemeToggleFloatingButton />}
       <CatalogueBadge />
     </div>
   );
