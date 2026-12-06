@@ -35,3 +35,36 @@ try {
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
+
+const published = await mkdtemp(path.join(tmpdir(), 'coldeasy-seo-new-'));
+try {
+  await generateStaticRoutes({
+    distDir: published,
+    indexHtml: fixture,
+    siteUrl: 'https://coldeasy.in',
+    supabaseUrl: 'http://127.0.0.1:54321',
+    supabaseKey: 'test-key',
+    fetchImpl: async () => new Response(JSON.stringify([{
+      slug: 'test-crate',
+      name: 'Test Crate',
+      short_description: 'A crate for produce.',
+      seo_title: null,
+      seo_description: null,
+      product_variants: [{ sku: 'CE-CRATE', price_paise: 100000, status: 'in_stock', is_default: true }],
+      product_media: [{ role: 'main', storage_path: 'products/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.webp', sort_order: 0, variant_id: null }],
+    }]), { status: 200, headers: { 'content-type': 'application/json' } }),
+  });
+  const page = await readFile(path.join(published, 'products/test-crate/index.html'), 'utf8');
+  const image = 'http://127.0.0.1:54321/storage/v1/object/public/product-media/products/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.webp';
+  assert.match(page, new RegExp(`property="og:image" content="${image.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+  const json = page.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(json);
+  const data = JSON.parse(json[1]);
+  const productNode = data['@graph'].find((node: { '@type'?: string }) => node['@type'] === 'Product');
+  assert.equal(productNode.image[0], image);
+  const sitemap = await readFile(path.join(published, 'sitemap.xml'), 'utf8');
+  assert.match(sitemap, /https:\/\/coldeasy\.in\/products\/test-crate/);
+  console.log('generate-static-routes new product ok');
+} finally {
+  await rm(published, { recursive: true, force: true });
+}

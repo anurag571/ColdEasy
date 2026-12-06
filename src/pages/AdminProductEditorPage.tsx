@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { ProductPhotosTab, type ProductPhoto } from '../components/admin/ProductPhotosTab';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { highlightError, moveSpec, specSavePayload, type SpecDraft } from '../lib/adminDesk';
+import { GST_RATE_OPTIONS, hsnProblem, publishGaps } from '../lib/productDraft';
 import { guardMessage, seoCounter, shouldBlockLeave } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
-type Tab = 'details' | 'variants' | 'specs' | 'highlights' | 'faqs' | 'history';
+type Tab = 'details' | 'variants' | 'photos' | 'specs' | 'highlights' | 'faqs' | 'history';
 
 type Variant = {
   id: string;
@@ -20,6 +22,9 @@ type Variant = {
   price_floor_paise: number | null;
   emi_eligible: boolean;
   weight_g: number | null;
+  length_mm: number | null;
+  width_mm: number | null;
+  height_mm: number | null;
   stock_qty: number;
   status: string;
   is_default: boolean;
@@ -29,6 +34,7 @@ type Variant = {
 type Product = {
   id: string;
   slug: string;
+  slug_locked_at: string | null;
   name: string;
   range_group: string;
   short_description: string | null;
@@ -56,12 +62,15 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
   const [faqs, setFaqs] = useState<Array<{ question: string; answer: string }>>([]);
   const [history, setHistory] = useState<Array<{ at: string; table_name?: string; actor_name: string | null; action: string; changed_columns: string[] }>>([]);
   const [rebuild, setRebuild] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<ProductPhoto[]>([]);
+  const [soldVariantIds, setSoldVariantIds] = useState<string[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
     supabase
       .from('products')
-      .select('id, slug, name, range_group, short_description, best_for, not_for, is_published, archived_at, seo_title, seo_description, spec_sheet_path, product_variants(id, sku, variant_label, mrp_paise, price_paise, gst_rate_bps, hsn_code, price_floor_paise, emi_eligible, weight_g, stock_qty, status, is_default, archived_at)')
+      .select('id, slug, slug_locked_at, name, range_group, short_description, best_for, not_for, is_published, archived_at, seo_title, seo_description, spec_sheet_path, product_variants(id, sku, variant_label, mrp_paise, price_paise, gst_rate_bps, hsn_code, price_floor_paise, emi_eligible, weight_g, length_mm, width_mm, height_mm, stock_qty, status, is_default, archived_at)')
       .eq('slug', slug)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
@@ -81,6 +90,15 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         supabase.from('faqs').select('question, answer, sort_order').eq('product_id', productId).order('sort_order').then(({ data: faqRows }) => {
           setFaqs((faqRows ?? []).map((row) => ({ question: row.question, answer: row.answer })));
         });
+        supabase.from('product_media').select('id, role, storage_path, thumb_path, alt, width, height, sort_order, variant_id').eq('product_id', productId).order('sort_order').then(({ data: mediaRows }) => {
+          setPhotos((mediaRows ?? []) as ProductPhoto[]);
+        });
+        const variantIds = ((data as Product).product_variants ?? []).map((variant) => variant.id);
+        if (variantIds.length) {
+          supabase.from('order_items').select('variant_id').in('variant_id', variantIds).then(({ data: sold }) => {
+            setSoldVariantIds(Array.from(new Set((sold ?? []).map((row) => row.variant_id).filter((id): id is string => Boolean(id)))));
+          });
+        }
       });
     supabase
       .from('site_rebuilds')
@@ -90,7 +108,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setRebuild(data?.triggered_at ?? null));
-  }, [session.status, slug]);
+  }, [session.status, slug, reloadToken]);
 
   useEffect(() => {
     const onLeave = (event: BeforeUnloadEvent) => {
@@ -110,6 +128,20 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
     () => (product?.product_variants ?? []).filter((variant) => !variant.archived_at && (variant.gst_rate_bps == null || !variant.hsn_code)),
     [product],
   );
+  const gaps = useMemo(() => publishGaps({
+    shortDescription: product?.short_description ?? '',
+    photos: photos.map((photo) => ({ role: photo.role, alt: photo.alt, variantId: photo.variant_id })),
+    variants: (product?.product_variants ?? []).map((variant) => ({
+      sku: variant.sku,
+      status: variant.status,
+      pricePaise: variant.price_paise,
+      mrpPaise: variant.mrp_paise,
+      gstRateBps: variant.gst_rate_bps,
+      hsnCode: variant.hsn_code,
+      archived: Boolean(variant.archived_at),
+    })),
+  }), [photos, product]);
+  const readyToPublish = gaps.every((item) => item.ok);
 
   function patch(next: Partial<Product>) {
     setProduct((current) => (current ? { ...current, ...next } : current));
@@ -189,6 +221,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
     } else {
       const { error: updateError } = await supabase.from('products').update({
         name: product.name,
+        ...(product.slug_locked_at ? {} : { slug: product.slug }),
         short_description: product.short_description,
         best_for: product.best_for,
         not_for: product.not_for,
@@ -250,8 +283,18 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
   return (
     <AdminLayout>
       <AdminPage title={product.name} help={product.archived_at ? 'Archived' : product.is_published ? 'Published' : 'Hidden'}>
+        {!product.is_published && !product.archived_at && (
+          <ul className="mb-4 space-y-1 rounded-2xl border border-ink/10 p-3 text-sm">
+            {gaps.map((item) => (
+              <li key={item.id}>
+                {item.ok ? 'Done' : 'Needed'} · {item.label}
+                {!item.ok && <button type="button" className="ml-2 text-leaf underline" onClick={() => setTab(item.tab)}>Fix</button>}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mb-4 flex flex-wrap gap-2">
-          {(['details', 'variants', 'specs', 'highlights', 'faqs', 'history'] as Tab[]).map((item) => (
+          {(['details', 'variants', 'photos', 'specs', 'highlights', 'faqs', 'history'] as Tab[]).map((item) => (
             <button key={item} type="button" className={`rounded-full px-3 py-1 text-sm ${tab === item ? 'bg-ink text-cream' : 'border border-ink/15'}`} onClick={() => (item === 'history' ? loadHistory() : setTab(item))}>
               {item}
             </button>
@@ -260,7 +303,11 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         {tab === 'details' && (
           <div className="space-y-3">
             <label className="block text-sm">Name<input className="mt-1 w-full rounded-xl border px-3 py-2" value={product.name} onChange={(event) => patch({ name: event.target.value })} /></label>
-            <label className="block text-sm">Slug<input className="mt-1 w-full rounded-xl border px-3 py-2" value={product.slug} readOnly /></label>
+            <label className="block text-sm">Slug
+              <input className="mt-1 w-full rounded-xl border px-3 py-2" value={product.slug} readOnly={Boolean(product.slug_locked_at)} onChange={(event) => patch({ slug: event.target.value })} />
+            </label>
+            <p className="text-sm text-ink-60">coldeasy.in/products/{product.slug}</p>
+            {!product.slug_locked_at && <p className="text-sm text-chilli">This link can't change after publishing.</p>}
             <label className="block text-sm">Short description<textarea className="mt-1 w-full rounded-xl border px-3 py-2" value={product.short_description ?? ''} onChange={(event) => patch({ short_description: event.target.value })} /></label>
             <label className="block text-sm">SEO title ({titleCount.used}/{titleCount.limit})<input className="mt-1 w-full rounded-xl border px-3 py-2" value={product.seo_title ?? ''} onChange={(event) => patch({ seo_title: event.target.value })} /></label>
             <label className="block text-sm">SEO description ({descriptionCount.used}/{descriptionCount.limit})<textarea className="mt-1 w-full rounded-xl border px-3 py-2" value={product.seo_description ?? ''} onChange={(event) => patch({ seo_description: event.target.value })} /></label>
@@ -296,12 +343,34 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
                 {(variant.gst_rate_bps == null || !variant.hsn_code) && (
                   <p className="text-chilli">Can't be sold online: GST rate / HSN missing</p>
                 )}
-                {!owner && <p className="text-ink-60">GST, HSN, MRP, SKU and the price floor are locked. Ask Vishal.</p>}
+                {owner ? (
+                  <VariantTaxFields
+                    variant={variant}
+                    skuLocked={soldVariantIds.includes(variant.id)}
+                    onSaved={(next) => {
+                      setProduct((current) => current ? { ...current, product_variants: (current.product_variants ?? []).map((item) => item.id === variant.id ? { ...item, ...next } : item) } : current);
+                      setSaved('Saved. A published product asks for a site rebuild.');
+                    }}
+                    onError={setError}
+                  />
+                ) : <p className="text-ink-60">GST, HSN, MRP, SKU and the price floor are locked. Ask the owner.</p>}
                 <a className="text-leaf underline" href={`/#/admin/inventory`}>Adjust stock</a>
               </li>
             ))}
             {missingTax.length > 0 && <p className="text-sm text-chilli">{missingTax.length} variant{missingTax.length === 1 ? '' : 's'} cannot be sold online.</p>}
           </ul>
+        )}
+        {tab === 'variants' && owner && product && (
+          <AddVariantForm productId={product.id} onAdded={() => setReloadToken((value) => value + 1)} onError={setError} />
+        )}
+        {tab === 'photos' && (
+          <ProductPhotosTab
+            productId={product.id}
+            photos={photos}
+            variants={(product.product_variants ?? []).map((variant) => ({ id: variant.id, sku: variant.sku, variant_label: variant.variant_label }))}
+            canWrite={session.status === 'ready' && ['owner', 'operations', 'marketing', 'developer'].includes(session.role)}
+            onChanged={() => setReloadToken((value) => value + 1)}
+          />
         )}
         {tab === 'specs' && (
           <div className="space-y-3">
@@ -370,12 +439,139 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         <div className="sticky bottom-16 mt-4 flex flex-wrap gap-2 bg-sand py-2">
           <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white" onClick={save}>Save</button>
           <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => window.location.reload()}>Discard</button>
-          {owner && !product.is_published && !product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ is_published: true })}>Publish</button>}
+          {owner && !product.is_published && !product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm disabled:opacity-40" disabled={!readyToPublish} onClick={() => setFlag({ is_published: true })}>Publish</button>}
           {owner && product.is_published && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ is_published: false })}>Hide</button>}
           {owner && !product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ archived_at: new Date().toISOString(), is_published: false })}>Archive</button>}
           {owner && product.archived_at && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={() => setFlag({ archived_at: null })}>Restore</button>}
         </div>
       </AdminPage>
     </AdminLayout>
+  );
+}
+
+function VariantTaxFields({
+  variant,
+  skuLocked,
+  onSaved,
+  onError,
+}: {
+  variant: Variant;
+  skuLocked: boolean;
+  onSaved: (next: Partial<Variant>) => void;
+  onError: (message: string) => void;
+}) {
+  const [sku, setSku] = useState(variant.sku);
+  const [mrp, setMrp] = useState(variant.mrp_paise == null ? '' : String(variant.mrp_paise / 100));
+  const [gst, setGst] = useState(variant.gst_rate_bps == null ? '' : String(variant.gst_rate_bps));
+  const [hsn, setHsn] = useState(variant.hsn_code ?? '');
+  const [weight, setWeight] = useState(variant.weight_g == null ? '' : String(variant.weight_g));
+
+  async function save() {
+    if (!supabase) return;
+    if (hsn.trim() && hsnProblem(hsn)) {
+      onError(hsnProblem(hsn) ?? '');
+      return;
+    }
+    const mrpPaise = mrp.trim() ? Math.round(Number(mrp) * 100) : null;
+    const { error } = await supabase.from('product_variants').update({
+      sku: skuLocked ? variant.sku : sku.trim().toUpperCase(),
+      mrp_paise: mrpPaise,
+      gst_rate_bps: gst ? Number(gst) : null,
+      hsn_code: hsn.trim() || null,
+      weight_g: weight.trim() ? Number(weight) : null,
+    }).eq('id', variant.id);
+    if (error) {
+      onError(guardMessage(error.message));
+      return;
+    }
+    onError('');
+    onSaved({
+      sku: skuLocked ? variant.sku : sku.trim().toUpperCase(),
+      mrp_paise: mrpPaise,
+      gst_rate_bps: gst ? Number(gst) : null,
+      hsn_code: hsn.trim() || null,
+      weight_g: weight.trim() ? Number(weight) : null,
+    });
+  }
+
+  return (
+    <div className="mt-2 grid gap-2">
+      <label>SKU
+        <input className="mt-1 w-full rounded-xl border px-3 py-2" value={sku} disabled={skuLocked} onChange={(event) => setSku(event.target.value)} />
+        <span className="mt-1 block text-ink-60">{skuLocked ? 'SKU is locked after the first sale.' : 'Use the same item code as Zoho Books once ColdEasy confirms it.'}</span>
+      </label>
+      <label>MRP in rupees
+        <input className="mt-1 w-full rounded-xl border px-3 py-2" inputMode="decimal" value={mrp} onChange={(event) => setMrp(event.target.value)} />
+      </label>
+      <label>GST
+        <select className="mt-1 w-full rounded-xl border px-3 py-2" value={gst} onChange={(event) => setGst(event.target.value)}>
+          <option value="">Missing</option>
+          {GST_RATE_OPTIONS.map((option) => <option key={option.bps} value={option.bps}>{option.label}</option>)}
+        </select>
+      </label>
+      <label>HSN
+        <input className="mt-1 w-full rounded-xl border px-3 py-2" value={hsn} onChange={(event) => setHsn(event.target.value)} />
+      </label>
+      <label>Weight in grams
+        <input className="mt-1 w-full rounded-xl border px-3 py-2" inputMode="numeric" value={weight} onChange={(event) => setWeight(event.target.value)} />
+      </label>
+      <button type="button" className="w-fit rounded-full border px-3 py-1 text-sm" onClick={() => void save()}>Save tax and SKU</button>
+    </div>
+  );
+}
+
+function AddVariantForm({ productId, onAdded, onError }: { productId: string; onAdded: () => void; onError: (message: string) => void }) {
+  const [label, setLabel] = useState('');
+  const [sku, setSku] = useState('');
+  const [status, setStatus] = useState('coming_soon');
+  const [mrp, setMrp] = useState('');
+  const [price, setPrice] = useState('');
+  const [gst, setGst] = useState('');
+  const [hsn, setHsn] = useState('');
+  const [weight, setWeight] = useState('');
+
+  async function add() {
+    if (!supabase) return;
+    const rupees = (value: string) => value.trim() ? Math.round(Number(value) * 100) : undefined;
+    const { error } = await supabase.rpc('admin_add_variant', {
+      p: {
+        product_id: productId,
+        label,
+        sku,
+        status,
+        mrp_paise: rupees(mrp),
+        price_paise: rupees(price),
+        gst_rate_bps: gst ? Number(gst) : undefined,
+        hsn_code: hsn.trim() || undefined,
+        weight_g: weight.trim() ? Number(weight) : undefined,
+      },
+    });
+    if (error) {
+      onError(guardMessage(error.message));
+      return;
+    }
+    onError('');
+    onAdded();
+  }
+
+  return (
+    <div className="mt-4 grid gap-2 rounded-2xl border border-ink/10 p-3 text-sm">
+      <p className="font-semibold">Add variant</p>
+      <input aria-label="New variant label" className="rounded-xl border px-3 py-2" placeholder="Label" value={label} onChange={(event) => setLabel(event.target.value)} />
+      <input aria-label="New variant SKU" className="rounded-xl border px-3 py-2" placeholder="SKU" value={sku} onChange={(event) => setSku(event.target.value)} />
+      <p className="text-ink-60">Use the same item code as Zoho Books once ColdEasy confirms it.</p>
+      <select aria-label="New variant status" className="rounded-xl border px-3 py-2" value={status} onChange={(event) => setStatus(event.target.value)}>
+        {['coming_soon', 'enquire_only', 'in_stock', 'low_stock', 'sold_out'].map((item) => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}
+      </select>
+      <input aria-label="New variant MRP" className="rounded-xl border px-3 py-2" inputMode="decimal" placeholder="MRP in rupees" value={mrp} onChange={(event) => setMrp(event.target.value)} />
+      <input aria-label="New variant price" className="rounded-xl border px-3 py-2" inputMode="decimal" placeholder="Price in rupees" value={price} onChange={(event) => setPrice(event.target.value)} />
+      <select aria-label="New variant GST" className="rounded-xl border px-3 py-2" value={gst} onChange={(event) => setGst(event.target.value)}>
+        <option value="">GST</option>
+        {GST_RATE_OPTIONS.map((option) => <option key={option.bps} value={option.bps}>{option.label}</option>)}
+      </select>
+      <input aria-label="New variant HSN" className="rounded-xl border px-3 py-2" placeholder="HSN" value={hsn} onChange={(event) => setHsn(event.target.value)} />
+      <input aria-label="New variant weight" className="rounded-xl border px-3 py-2" inputMode="numeric" placeholder="Weight in grams" value={weight} onChange={(event) => setWeight(event.target.value)} />
+      <button type="button" className="w-fit rounded-full border px-3 py-1" onClick={() => void add()}>Add variant</button>
+    </div>
   );
 }

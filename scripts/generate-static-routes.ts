@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { mediaPublicUrl } from '../src/lib/productPhoto.ts';
 import {
   indexablePaths,
   isProductionSite,
@@ -112,7 +113,7 @@ async function catalogueFromSupabase(
   const endpoint = new URL('/rest/v1/products', supabaseUrl);
   endpoint.searchParams.set('is_published', 'eq.true');
   endpoint.searchParams.set('archived_at', 'is.null');
-  endpoint.searchParams.set('select', 'slug,name,short_description,seo_title,seo_description,product_variants(sku,price_paise,status,is_default)');
+  endpoint.searchParams.set('select', 'slug,name,short_description,seo_title,seo_description,product_variants(sku,price_paise,status,is_default),product_media(role,storage_path,sort_order,variant_id)');
   endpoint.searchParams.set('order', 'sort_order.asc');
   const response = await fetchImpl(endpoint, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
@@ -125,12 +126,16 @@ async function catalogueFromSupabase(
     seo_title: string | null;
     seo_description: string | null;
     product_variants: Array<{ sku: string; price_paise: number | null; status: string; is_default: boolean }> | null;
+    product_media: Array<{ role: string; storage_path: string; sort_order: number; variant_id: string | null }> | null;
   }>;
   const images = new Map(fallback.products.map((product) => [product.slug, product.images]));
   const products: SeoProduct[] = rows.map((row) => {
     const variant = row.product_variants?.find((item) => item.is_default) ?? row.product_variants?.[0];
     const stock = variant && STOCK.includes(variant.status as StockStatus) ? (variant.status as StockStatus) : undefined;
     const priced = typeof variant?.price_paise === 'number';
+    const main = (row.product_media ?? [])
+      .filter((item) => item.role === 'main' && item.variant_id == null)
+      .sort((a, b) => a.sort_order - b.sort_order)[0];
     // TODO(copy): published products with no short_description get a neutral line.
     const description = row.seo_description?.trim() || row.short_description?.trim() || `${row.name} from ColdEasy.`;
     return {
@@ -139,7 +144,7 @@ async function catalogueFromSupabase(
       seoTitle: row.seo_title?.trim() || undefined,
       seoDescription: row.seo_description?.trim() || undefined,
       description,
-      images: images.get(row.slug) ?? [],
+      images: main ? [mediaPublicUrl(supabaseUrl, main.storage_path)] : images.get(row.slug) ?? [],
       sku: variant?.sku,
       priceRupees: priced ? variant!.price_paise! / 100 : null,
       stock,

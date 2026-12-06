@@ -40,6 +40,7 @@ import { AdminCustomersPage } from './pages/AdminCustomersPage';
 import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
+import { AdminNewProductPage } from './pages/AdminNewProductPage';
 import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
 import { AdminTeamPage } from './pages/AdminTeamPage';
 import { AdminAuditPage } from './pages/AdminAuditPage';
@@ -134,7 +135,9 @@ function AppContent() {
       }
       if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
       if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
-        return <AdminProductEditorPage slug={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+        const productSlug = decodeURIComponent(adminPath.split('/').pop() ?? '');
+        if (productSlug === 'new') return <AdminNewProductPage />;
+        return <AdminProductEditorPage slug={productSlug} />;
       }
       if (adminPath === '#/admin/team' || adminPath === '#admin/team') return <AdminTeamPage />;
       if (adminPath === '#/admin/audit' || adminPath === '#admin/audit') return <AdminAuditPage />;

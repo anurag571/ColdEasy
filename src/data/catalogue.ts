@@ -1,4 +1,4 @@
-import type { Product, ProductSpec, SkuOffer } from './mock';
+import type { Product, ProductImageItem, ProductSpec, SkuOffer } from './mock';
 import { PRODUCTS } from './mock';
 import { supabase } from '../lib/supabase';
 
@@ -37,7 +37,18 @@ interface FaqRow {
   sort_order: number;
 }
 
-interface ProductRow {
+interface MediaRow {
+  role: 'main' | 'hover' | 'gallery';
+  storage_path: string;
+  thumb_path: string;
+  alt: string;
+  width: number;
+  height: number;
+  sort_order: number;
+  product_variants: { variant_key: string } | null;
+}
+
+export interface CatalogueRow {
   slug: string;
   name: string;
   range_group: string;
@@ -49,7 +60,10 @@ interface ProductRow {
   product_specs: SpecRow[];
   product_highlights: HighlightRow[];
   faqs: FaqRow[];
+  product_media?: MediaRow[];
 }
+
+type ProductRow = CatalogueRow;
 
 const rupees = (paise: number | null | undefined): number | null =>
   paise == null ? null : paise / 100;
@@ -96,6 +110,78 @@ const offerFor = (variant: VariantRow): SkuOffer => {
     status: variant.status,
   };
 };
+
+function neutralProduct(row: ProductRow): Product {
+  const tile = { label: 'Photo coming soon', sublabel: row.name };
+  return {
+    id: row.slug,
+    slug: row.slug,
+    name: row.name,
+    group: row.range_group === 'other' ? 'other' : 'main',
+    mrp: null,
+    price: null,
+    inStock: false,
+    images: { main: tile, hover: tile },
+    shortDescription: row.short_description ?? '',
+    bestFor: row.best_for ?? [],
+    notFor: row.not_for ?? [],
+    specs: [],
+    faqs: [],
+    omitMarketing: true,
+  };
+}
+
+function photoFrom(row: MediaRow, urlFor: (path: string) => string): ProductImageItem & { id: string } {
+  return {
+    id: row.storage_path,
+    url: urlFor(row.storage_path),
+    thumbUrl: urlFor(row.thumb_path),
+    label: row.alt,
+    sublabel: '',
+    width: row.width,
+    height: row.height,
+  };
+}
+
+function imagesFromMedia(rows: MediaRow[], urlFor: (path: string) => string, name: string): Product['images'] | null {
+  if (rows.length === 0) return null;
+  const ordered = [...rows].sort((a, b) => a.sort_order - b.sort_order);
+  const productLevel = ordered.filter((row) => !row.product_variants?.variant_key);
+  const mainRow = productLevel.find((row) => row.role === 'main');
+  const hoverRow = productLevel.find((row) => row.role === 'hover');
+  const placeholder = { label: 'Photo coming soon', sublabel: name };
+  const main = mainRow ? photoFrom(mainRow, urlFor) : placeholder;
+  const hover = hoverRow ? photoFrom(hoverRow, urlFor) : main;
+  const gallery = productLevel
+    .filter((row) => row.role === 'gallery')
+    .map((row) => photoFrom(row, urlFor));
+  const variantItems = (key: string) =>
+    ordered
+      .filter((row) => row.product_variants?.variant_key === key)
+      .map((row) => photoFrom(row, urlFor));
+  const solar = variantItems('solar');
+  const grid = variantItems('ac-grid');
+  return {
+    main,
+    hover,
+    gallery: gallery.length ? gallery : undefined,
+    variantGalleries: solar.length || grid.length ? { solar: solar.length ? solar : undefined, grid: grid.length ? grid : undefined } : undefined,
+  };
+}
+
+/** Map one catalogue row. Unknown slugs never inherit the ColdEasy Box. */
+export function mapCatalogueProduct(row: ProductRow, urlFor: (path: string) => string = (path) => path): Product {
+  const known = PRODUCTS.find((product) => product.slug === row.slug);
+  const base = known ?? neutralProduct(row);
+  const images = imagesFromMedia(row.product_media ?? [], urlFor, row.name);
+  return {
+    ...overlay(base, row),
+    id: row.slug,
+    slug: row.slug,
+    omitMarketing: !known,
+    ...(images ? { images } : {}),
+  };
+}
 
 const overlay = (base: Product, row: ProductRow): Product => {
   const variants = [...row.product_variants].sort((a, b) => a.sort_order - b.sort_order);
@@ -179,6 +265,16 @@ export async function loadCatalogue(): Promise<Product[] | null> {
         answer,
         is_published,
         sort_order
+      ),
+      product_media (
+        role,
+        storage_path,
+        thumb_path,
+        alt,
+        width,
+        height,
+        sort_order,
+        product_variants ( variant_key )
       )
     `,
     )
@@ -190,14 +286,8 @@ export async function loadCatalogue(): Promise<Product[] | null> {
       return null;
     }
     const data = (result.data ?? []) as ProductRow[];
-    return data.map((row) => {
-      const base = PRODUCTS.find((product) => product.slug === row.slug) ?? {
-        ...PRODUCTS[0],
-        id: row.slug,
-        slug: row.slug,
-      };
-      return { ...overlay(base, row), id: row.slug, slug: row.slug };
-    });
+    const urlFor = (path: string) => supabase.storage.from('product-media').getPublicUrl(path).data.publicUrl;
+    return data.map((row) => mapCatalogueProduct(row, urlFor));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.warn('[catalogue] Supabase read failed, using mock:', message);
