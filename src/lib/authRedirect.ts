@@ -56,8 +56,11 @@ interface Captured {
 export function parseAuthRedirect(href: string): Captured | null {
   const url = new URL(href);
   const rawHash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
-  // "#/products?x=1" is a route, not an auth response.
-  const hash = rawHash && !rawHash.startsWith('/') ? new URLSearchParams(rawHash) : null;
+  // redirectTo is SITE_URL/#/admin, so GoTrue appends a second hash:
+  // "#/admin#access_token=...". The tokens are the part after that second hash.
+  const embedded = rawHash.startsWith('/') ? rawHash.indexOf('#') : -1;
+  const authHash = embedded >= 0 ? rawHash.slice(embedded + 1) : rawHash;
+  const hash = authHash && !authHash.startsWith('/') ? new URLSearchParams(authHash) : null;
   const get = (key: string) => url.searchParams.get(key) ?? hash?.get(key) ?? null;
 
   const accessToken = hash?.get('access_token') ?? null;

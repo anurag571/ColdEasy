@@ -10,7 +10,7 @@ function assertSupabaseEnvShape(env: Record<string, string>) {
   const url = env.VITE_SUPABASE_URL?.trim() ?? '';
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
 
-  if (url && (url.startsWith('eyJ') || url.startsWith('sb_') || !isHttpsUrl(url))) {
+  if (url && (url.startsWith('eyJ') || url.startsWith('sb_') || !isAllowedSupabaseUrl(url))) {
     throw new Error(
       'VITE_SUPABASE_URL must be https://<project-ref>.supabase.co. It looks like you pasted a key into it.',
     );
@@ -28,6 +28,16 @@ function assertSupabaseEnvShape(env: Record<string, string>) {
 function isHttpsUrl(value: string): boolean {
   try {
     return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedSupabaseUrl(value: string): boolean {
+  if (isHttpsUrl(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
   } catch {
     return false;
   }
@@ -53,6 +63,13 @@ export default defineConfig(({ mode }) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: process.env.LOCAL_FN_PROXY
+        ? {
+            '/auth': 'http://127.0.0.1:54321',
+            '/rest': 'http://127.0.0.1:54321',
+            '/functions': 'http://127.0.0.1:8787',
+          }
+        : undefined,
     },
   };
 });

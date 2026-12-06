@@ -31,11 +31,16 @@ import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
+import { AdminProductsPage } from './pages/AdminProductsPage';
+import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
+import { AdminTeamPage } from './pages/AdminTeamPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
+import { AdminPrivacyPage } from './pages/AdminPrivacyPage';
 import { AdminProfilePage } from './pages/AdminProfilePage';
 import { AdminShopSettingsPage } from './pages/AdminShopSettingsPage';
 
 import { CheckCircle2 } from 'lucide-react';
-import { CatalogueProvider } from './data/useCatalogue';
+import { CatalogueProvider, storefrontRobots, useCatalogue } from './data/useCatalogue';
 import { CatalogueBadge } from './components/CatalogueBadge';
 import { captureAuthRedirect } from './lib/authRedirect';
 import { applyLegacyRedirect, installLinkInterceptor, useLocation } from './lib/router';
@@ -48,13 +53,21 @@ function AppContent() {
   const location = useLocation();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const matched = matchRoute(location.pathname);
+  const catalogue = useCatalogue();
   const adminHash = location.pathname === '/' ? location.hash.split('?')[0] : '';
   const isAdminView = adminHash === '#/admin' || adminHash === '#admin' || adminHash.startsWith('#/admin/') || adminHash.startsWith('#admin/');
   const isCheckoutView = location.pathname === '/checkout';
+  const productMissing =
+    matched.key === 'product' &&
+    storefrontRobots(catalogue.source, catalogue.products, matched.params.slug) === 'noindex';
   const meta = isAdminView
     ? matched.meta
-    : matched.key === 'notfound'
-      ? { ...matched.meta, noindex: true }
+    : matched.key === 'notfound' || productMissing
+      ? {
+          ...matched.meta,
+          noindex: true,
+          ...(productMissing ? { title: 'Page not found | ColdEasy' } : {}),
+        }
       : matched.meta;
   useDocumentMeta(meta);
 
@@ -111,6 +124,13 @@ function AppContent() {
       if (adminPath === '#/admin/settings/shop' || adminPath === '#admin/settings/shop') {
         return <AdminShopSettingsPage />;
       }
+      if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
+      if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
+        return <AdminProductEditorPage slug={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      }
+      if (adminPath === '#/admin/team' || adminPath === '#admin/team') return <AdminTeamPage />;
+      if (adminPath === '#/admin/audit' || adminPath === '#admin/audit') return <AdminAuditPage />;
+      if (adminPath === '#/admin/privacy' || adminPath === '#admin/privacy') return <AdminPrivacyPage />;
       if (adminPath === '#/admin/leads' || adminPath === '#admin/leads' || adminPath.startsWith('#/admin/leads/') || adminPath.startsWith('#admin/leads/')) {
         return <AdminLeadsPage />;
       }

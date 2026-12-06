@@ -10,6 +10,7 @@ import { submitLead, useFormReady, type LeadReason } from '../lib/submitLead';
 import { FormHoneypot } from '../components/FormHoneypot';
 import { LeadFormError } from '../components/LeadFormError';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
+import { DATA_REQUEST_SUCCESS, DATA_REQUEST_TYPES } from '../components/DataRequestForm';
 
 const contactTileClass =
   'group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border border-ink/10 bg-white p-6 shadow-2xs lift-card';
@@ -21,6 +22,7 @@ export const ContactPage: React.FC = () => {
     mobile: '',
     email: '',
     enquiryType: 'customer',
+    requestType: 'access',
     userRole: 'Farmer',
     state: 'Maharashtra',
     pincode: '',
@@ -52,6 +54,9 @@ export const ContactPage: React.FC = () => {
     if (formData.pincode && !/^\d{6}$/.test(formData.pincode.trim())) {
       errs.pincode = t('contact.pincode_error');
     }
+    if (formData.enquiryType === 'privacy' && formData.message.length > 1000) {
+      errs.message = 'Keep the details to 1000 characters.';
+    }
     if (!formData.consentFollowup) {
       errs.consent = t('consent.followup');
     }
@@ -69,7 +74,14 @@ export const ContactPage: React.FC = () => {
     setErrors({});
     setReason(null);
     setIsSending(true);
-    const leadType = formData.enquiryType === 'bulk' ? 'bulk' : formData.enquiryType === 'partner' ? 'partner' : 'contact';
+    const leadType =
+      formData.enquiryType === 'bulk'
+        ? 'bulk'
+        : formData.enquiryType === 'partner'
+          ? 'partner'
+          : formData.enquiryType === 'privacy'
+            ? 'privacy'
+            : 'contact';
     const persona =
       formData.userRole === 'Farmer'
         ? 'farmer'
@@ -99,6 +111,7 @@ export const ContactPage: React.FC = () => {
       answers: {
         enquiry_type: formData.enquiryType,
         user_role: formData.userRole,
+        ...(leadType === 'privacy' ? { request_type: formData.requestType } : {}),
         ...(needsOrganisation ? { organisation_from_name: true } : {}),
       },
     });
@@ -311,8 +324,26 @@ export const ContactPage: React.FC = () => {
                   <option value="bulk">{t('contact.enquiry.bulk')}</option>
                   <option value="partner">{t('contact.enquiry.partner')}</option>
                   <option value="media">{t('contact.enquiry.media')}</option>
+                  <option value="privacy">Data request</option>
                 </select>
               </div>
+
+              {formData.enquiryType === 'privacy' && (
+                <div>
+                  <label className="block text-xs font-heading font-bold uppercase tracking-wider text-ink mb-1.5">
+                    Request type
+                  </label>
+                  <select
+                    value={formData.requestType}
+                    onChange={(e) => setFormData({ ...formData, requestType: e.target.value })}
+                    className="min-h-[44px] w-full rounded-full border border-ink-40/60 bg-white px-4 py-3 text-xs font-medium focus:border-leaf focus:outline-hidden sm:text-sm"
+                  >
+                    {DATA_REQUEST_TYPES.map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* I am a */}
               <div>
@@ -376,6 +407,7 @@ export const ContactPage: React.FC = () => {
                 </label>
                 <textarea
                   rows={4}
+                  maxLength={formData.enquiryType === 'privacy' ? 1000 : undefined}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   placeholder={t('contact.message_placeholder')}
@@ -414,7 +446,9 @@ export const ContactPage: React.FC = () => {
                 {t('contact.thanks')}
               </h4>
               <p className="text-sm text-ink-60 font-body max-w-md mx-auto">
-                {t('contact.thanks_desc')} {t('form.success.ref', { ref: refNo })}
+                {formData.enquiryType === 'privacy'
+                  ? DATA_REQUEST_SUCCESS
+                  : <>{t('contact.thanks_desc')} {t('form.success.ref', { ref: refNo })}</>}
               </p>
               <button
                 onClick={() => {
@@ -424,6 +458,7 @@ export const ContactPage: React.FC = () => {
                     mobile: '',
                     email: '',
                     enquiryType: 'customer',
+                    requestType: 'access',
                     userRole: 'Farmer',
                     state: 'Maharashtra',
                     pincode: '',

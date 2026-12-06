@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ProductSpec, lookupPincode } from '../data/mock';
-import { pickProduct, useCatalogue } from '../data/useCatalogue';
+import { ProductSpec, lookupPincode, type Product } from '../data/mock';
+import { resolveStorefrontProduct, useCatalogue } from '../data/useCatalogue';
+import { NotFoundPage } from './NotFoundPage';
 import { useCart } from '../context/CartContext';
 import {
   ChevronRight,
@@ -57,9 +58,18 @@ function SpecRows({ rows, groupProduce = false }: { rows: ProductSpec[]; groupPr
 }
 
 export const ProductPage: React.FC<ProductPageProps> = ({ slug = 'coldeasy-box', onShowToast }) => {
+  const { products, source } = useCatalogue();
+  const resolved = resolveStorefrontProduct(source, products, slug);
+  if (resolved === 'missing') return <NotFoundPage />;
+  if (resolved === 'loading') {
+    return <p className="px-4 py-16 text-center text-sm text-ink-60">Loading…</p>;
+  }
+  return <ProductPageBody slug={slug} onShowToast={onShowToast} product={resolved} />;
+};
+
+const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ onShowToast, product }) => {
   const { t } = useLanguage();
-  const { products } = useCatalogue();
-  const baseProduct = pickProduct(products, slug);
+  const baseProduct = product;
 
   const { addToCart, buyNow, setIsCartOpen } = useCart();
   const [quantity, setQuantity] = useState(1);

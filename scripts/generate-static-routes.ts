@@ -111,7 +111,8 @@ async function catalogueFromSupabase(
 ): Promise<{ products: SeoProduct[]; stories: SeoStory[] }> {
   const endpoint = new URL('/rest/v1/products', supabaseUrl);
   endpoint.searchParams.set('is_published', 'eq.true');
-  endpoint.searchParams.set('select', 'slug,name,short_description,product_variants(sku,price_paise,status,is_default)');
+  endpoint.searchParams.set('archived_at', 'is.null');
+  endpoint.searchParams.set('select', 'slug,name,short_description,seo_title,seo_description,product_variants(sku,price_paise,status,is_default)');
   endpoint.searchParams.set('order', 'sort_order.asc');
   const response = await fetchImpl(endpoint, {
     headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
@@ -121,6 +122,8 @@ async function catalogueFromSupabase(
     slug: string;
     name: string;
     short_description: string | null;
+    seo_title: string | null;
+    seo_description: string | null;
     product_variants: Array<{ sku: string; price_paise: number | null; status: string; is_default: boolean }> | null;
   }>;
   const images = new Map(fallback.products.map((product) => [product.slug, product.images]));
@@ -129,10 +132,12 @@ async function catalogueFromSupabase(
     const stock = variant && STOCK.includes(variant.status as StockStatus) ? (variant.status as StockStatus) : undefined;
     const priced = typeof variant?.price_paise === 'number';
     // TODO(copy): published products with no short_description get a neutral line.
-    const description = row.short_description?.trim() || `${row.name} from ColdEasy.`;
+    const description = row.seo_description?.trim() || row.short_description?.trim() || `${row.name} from ColdEasy.`;
     return {
       slug: row.slug,
       name: row.name,
+      seoTitle: row.seo_title?.trim() || undefined,
+      seoDescription: row.seo_description?.trim() || undefined,
       description,
       images: images.get(row.slug) ?? [],
       sku: variant?.sku,

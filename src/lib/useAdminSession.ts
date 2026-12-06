@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 
 export type AdminSession =
   | { status: 'loading' | 'no_supabase' | 'signed_out' | 'needs_mfa' | 'no_role'; role: null }
-  | { status: 'ready'; role: string };
+  | { status: 'ready'; role: string; userId: string };
 
 export function useAdminSession(): AdminSession {
   const [session, setSession] = useState<AdminSession>({ status: 'loading', role: null });
@@ -35,7 +35,7 @@ export function useAdminSession(): AdminSession {
         if (!cancelled) setSession({ status: 'no_role', role: null });
         return;
       }
-      if (!cancelled) setSession({ status: 'ready', role: row.role });
+      if (!cancelled) setSession({ status: 'ready', role: row.role, userId: user.id });
     })();
     return () => {
       cancelled = true;

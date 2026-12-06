@@ -9,9 +9,10 @@ type Settings = {
   low_stock_default: number;
   lead_response_hours: number;
   pack_sla_hours: number;
+  data_request_days: number;
 };
 
-const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24 };
+const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24, data_request_days: 30 };
 
 export function AdminShopSettingsPage() {
   const session = useAdminSession();
@@ -29,7 +30,7 @@ export function AdminShopSettingsPage() {
     if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;
     supabase
       .from('shop_settings')
-      .select('low_stock_default, lead_response_hours, pack_sla_hours')
+      .select('low_stock_default, lead_response_hours, pack_sla_hours, data_request_days')
       .eq('id', 1)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
@@ -119,6 +120,33 @@ export function AdminShopSettingsPage() {
             />
             <span className="mt-1 block text-xs text-ink-60">How long a paid order may wait before it is packed. Default {DEFAULTS.pack_sla_hours} hours. The order desk uses this later.</span>
           </label>
+          <label className="block text-sm">
+            Data request days
+            <input
+              className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
+              inputMode="numeric"
+              value={form.data_request_days}
+              onChange={(event) => setForm({ ...form, data_request_days: Number(event.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-ink-60">Days until a privacy request is due. Default {DEFAULTS.data_request_days}. Allowed 1 to 90.</span>
+          </label>
+          <button
+            type="button"
+            className="rounded-full border border-ink/15 px-4 py-2 text-sm"
+            onClick={async () => {
+              if (!supabase) return;
+              const { error: insertError } = await supabase.from('site_rebuilds').insert({ reason: 'manual' });
+              if (insertError) {
+                setError(plainStaffError(insertError.message));
+                return;
+              }
+              const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', { headers: { 'x-rebuild-now': '1' } });
+              const hookMessage = data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
+              setSaved(hookError ? plainStaffError(hookError.message) : hookMessage || 'Search listing updates in about 10 minutes.');
+            }}
+          >
+            Rebuild site now
+          </button>
           {error && <p className="text-sm text-chilli">{error}</p>}
           {saved && <p className="text-sm text-leaf">{saved}</p>}
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">

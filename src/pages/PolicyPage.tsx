@@ -3,6 +3,7 @@ import { SectionHeading } from '../components/SectionHeading';
 import { useLanguage } from '../context/LanguageContext';
 import { AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { COMPANY } from '../content/company';
+import { DataRequestForm } from '../components/DataRequestForm';
 
 export type PolicyType = 'terms' | 'privacy' | 'refund' | 'shipping';
 
@@ -359,6 +360,11 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ type }) => {
           })}
         </div>
       </div>
+      {type === 'privacy' && (
+        <div className="max-w-[800px] mx-auto px-4 sm:px-6 pb-16">
+          <DataRequestForm />
+        </div>
+      )}
     </div>
   );
 };

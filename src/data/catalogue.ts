@@ -182,21 +182,20 @@ export async function loadCatalogue(): Promise<Product[] | null> {
     `,
     )
     .eq('is_published', true)
+    .is('archived_at', null)
     .order('sort_order');
     if (result.error) {
       console.warn('[catalogue] Supabase read failed, using mock:', result.error.message);
       return null;
     }
     const data = (result.data ?? []) as ProductRow[];
-    if (data.length === 0) {
-      console.warn('[catalogue] 0 published products visible to anon: check is_published and RLS');
-      return null;
-    }
-
-    const bySlug = new Map(data.map((row) => [row.slug, row]));
-    return PRODUCTS.map((product) => {
-      const row = bySlug.get(product.slug);
-      return row ? overlay(product, row) : product;
+    return data.map((row) => {
+      const base = PRODUCTS.find((product) => product.slug === row.slug) ?? {
+        ...PRODUCTS[0],
+        id: row.slug,
+        slug: row.slug,
+      };
+      return { ...overlay(base, row), id: row.slug, slug: row.slug };
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
