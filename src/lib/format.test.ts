@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatInrFromPaise, formatIst } from './format';
+import { formatInrFromPaise, formatIst, orderWaitingLabel } from './format';
 
 describe('formatInrFromPaise', () => {
   it('formats zero, paise, and Indian grouping', () => {
@@ -17,5 +17,15 @@ describe('formatIst', () => {
     expect(label).toContain('Jun');
     expect(label.toLowerCase()).toContain('12:00');
     expect(label).not.toContain('18:30');
+  });
+});
+
+describe('orderWaitingLabel', () => {
+  it('shows when a fresh order was created, in India time', () => {
+    expect(orderWaitingLabel('2026-12-06T10:00:00.000Z', new Date('2026-12-06T11:00:00.000Z'))).toBe('Created 3:30 PM, 6 Dec');
+  });
+
+  it('counts whole days once an order has waited two days', () => {
+    expect(orderWaitingLabel('2026-12-04T10:00:00.000Z', new Date('2026-12-06T11:00:00.000Z'))).toBe('waiting 2 days');
   });
 });
