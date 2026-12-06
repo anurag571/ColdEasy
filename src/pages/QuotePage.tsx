@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PaymentProofInput } from '../components/PaymentProofInput';
 import { amountInWords, gstSplit } from '../lib/quoteMoney';
 import { formatInrFromPaise } from '../lib/format';
 
@@ -134,12 +135,7 @@ export function QuotePage({ token }: { token: string }) {
           }}>
             <input className="w-full rounded-xl border px-3 py-2" placeholder="Amount in paise" value={amount} onChange={(event) => setAmount(event.target.value)} />
             <input className="w-full rounded-xl border px-3 py-2" placeholder="UTR or reference" value={reference} onChange={(event) => setReference(event.target.value)} />
-            <input className="text-sm" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file || file.size > 5_242_880) {
-                setMessage('The proof must be a PDF, JPG, or PNG under 5 MB.');
-                return;
-              }
+            <PaymentProofInput onReject={setMessage} onFile={(file) => {
               void postQuote({
                 action: 'proof_upload',
                 token: quote.public_token ?? token,
