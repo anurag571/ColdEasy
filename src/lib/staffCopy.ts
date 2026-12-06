@@ -2,19 +2,19 @@
 export function guardMessage(raw: string): string {
   const text = raw.replace(/^.*ERROR:\s*/i, '').trim();
   if (text.includes('Only the owner can change MRP, GST, HSN or SKU')) {
-    return 'Only the owner can change GST. Ask Vishal.';
+    return 'Only the owner can change GST. Ask the owner.';
   }
   if (text.includes('Price change over 10%')) {
-    return 'That price move is over 10%. Ask Vishal.';
+    return 'That price move is over 10%. Ask the owner.';
   }
   if (text.includes('Only the owner can archive a product') || text.includes('Only the owner can archive a variant')) {
-    return 'Only the owner can archive this. Ask Vishal.';
+    return 'Only the owner can archive this. Ask the owner.';
   }
   if (text.includes('Only the owner can publish')) {
-    return 'Only the owner can publish or hide a product. Ask Vishal.';
+    return 'Only the owner can publish or hide a product. Ask the owner.';
   }
   if (text.includes('Only the owner can change the price floor')) {
-    return 'Only the owner can change the price floor. Ask Vishal.';
+    return 'Only the owner can change the price floor. Ask the owner.';
   }
   if (text.includes('Finish or cancel open orders first')) {
     return 'Finish or cancel open orders first.';

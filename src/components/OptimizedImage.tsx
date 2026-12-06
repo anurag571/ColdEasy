@@ -5,7 +5,7 @@ interface OptimizedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> 
 }
 
 export const OptimizedImage: React.FC<OptimizedImageProps> = ({ src, alt = '', ...rest }) => {
-  const avif = src.endsWith('.webp') ? src.replace(/\.webp$/, '.avif') : null;
+  const avif = src.endsWith('.webp') && !src.startsWith('http') ? src.replace(/\.webp$/, '.avif') : null;
   const image = <img src={src} alt={alt} decoding="async" {...rest} />;
   if (!avif) return image;
   return (

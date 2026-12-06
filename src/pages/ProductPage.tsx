@@ -165,7 +165,9 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
   const catalogueStatus = baseProduct.offers?.find((offer) => offer.sku === baseProduct.sku)?.status ?? baseProduct.offers?.[0]?.status;
   const enquireOnly = catalogueStatus === 'enquire_only';
   const isAvailableForPurchase = baseProduct.inStock && hasPrice && !enquireOnly;
-  const description = t(`product.desc.${baseProduct.id}`);
+  const descriptionKey = `product.desc.${baseProduct.id}`;
+  const translatedDescription = t(descriptionKey);
+  const description = translatedDescription === descriptionKey ? baseProduct.shortDescription : translatedDescription;
   const heroLead = description.split(/(?<=\.)\s/)[0] || description;
   const seecHeadline =
     baseProduct.seecSection?.headline ||
@@ -385,9 +387,9 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                     src={currentItem.url}
                     alt={currentItem.label || baseProduct.name}
                     className="absolute inset-0 h-full w-full object-contain"
-                    width={1400}
-                    height={1050}
-                    loading="eager"
+                    width={currentItem.width ?? 1400}
+                    height={currentItem.height ?? 1050}
+                    loading={baseProduct.omitMarketing ? 'lazy' : 'eager'}
                   />
                   <span className="absolute bottom-4 right-4 rounded-full bg-white/90 px-3 py-1 font-heading text-xs font-bold uppercase tracking-wider text-ink opacity-0 shadow-sm transition-opacity duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100">
                     {t('product.enlarge')}
@@ -420,7 +422,7 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                         : 'border-ink/10'
                     }`}
                   >
-                    <img src={item.url} alt="" className="h-full w-full object-contain" />
+                    <img src={item.thumbUrl || item.url} alt="" width={item.width} height={item.height} loading="lazy" className="h-full w-full object-contain" />
                   </button>
                 ))}
               </div>
@@ -512,7 +514,7 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                     ₹{baseProduct.mrp.toLocaleString('en-IN')}
                   </span>
                 )}
-                {savings != null && savings > 0 && (
+                {!baseProduct.omitMarketing && savings != null && savings > 0 && (
                   <span className="font-heading text-sm font-bold text-leaf">
                     {t('product.save_label', { amount: savings.toLocaleString('en-IN') })}
                   </span>
@@ -523,7 +525,7 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
                 <span
                   className={`h-2 w-2 rounded-full ${baseProduct.inStock ? 'bg-leaf' : 'bg-chilli'}`}
                 />
-                {baseProduct.inStock ? t('product.in_stock') : t('product.quiet_stock')}
+                {catalogueStatus === 'coming_soon' && baseProduct.omitMarketing ? t('common.coming_soon') : baseProduct.inStock ? t('product.in_stock') : t('product.quiet_stock')}
               </p>
 
               {enquireOnly ? (
@@ -755,7 +757,7 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
           </section>
         )}
 
-        <section className="rounded-[28px] border border-ink/10 bg-sand px-6 py-10 sm:px-10 sm:py-12">
+        {!baseProduct.omitMarketing && <section className="rounded-[28px] border border-ink/10 bg-sand px-6 py-10 sm:px-10 sm:py-12">
           <h3 className="max-w-3xl font-heading text-3xl font-bold leading-[1.1] text-ink sm:text-5xl">
             {seecHeadline}
           </h3>
@@ -774,7 +776,7 @@ const ProductPageBody: React.FC<ProductPageProps & { product: Product }> = ({ on
             <span>{t('product.learn_more')}</span>
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </a>
-        </section>
+        </section>}
 
         <section>
           <h3 className="font-heading text-2xl font-bold text-ink">{t('product.info')}</h3>

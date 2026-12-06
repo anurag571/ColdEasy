@@ -2,6 +2,9 @@ export interface ProductImageItem {
   url?: string;
   label: string;
   sublabel: string;
+  width?: number;
+  height?: number;
+  thumbUrl?: string;
 }
 
 export interface ProductGalleryItem extends ProductImageItem {
@@ -69,6 +72,8 @@ export interface Product {
     learnMoreHref: string;
   };
   faqs: FaqItem[];
+  /** Catalogue rows with no mock twin skip ratings, SEEC, EMI text and save amounts. */
+  omitMarketing?: boolean;
 }
 
 export const PRODUCTS: Product[] = [

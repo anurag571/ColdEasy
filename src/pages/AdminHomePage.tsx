@@ -26,6 +26,8 @@ type Counts = {
   ship_overdue?: number;
   refunds_requested?: number;
   oversold?: number;
+  products_draft_ready?: number;
+  products_missing_photos?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -64,6 +66,18 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Unassigned leads',
     help: 'New leads with nobody assigned, older than 2 hours.',
     href: '/#/admin/leads?unassigned=1',
+  },
+  {
+    key: 'products_draft_ready',
+    title: 'Drafts ready to publish',
+    help: 'Unpublished products whose checklist is complete.',
+    href: '/#/admin/products',
+  },
+  {
+    key: 'products_missing_photos',
+    title: 'Products missing a main photo',
+    help: 'These still need a main photo before they can be published.',
+    href: '/#/admin/products',
   },
   {
     key: 'variants_missing_tax',

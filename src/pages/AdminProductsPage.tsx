@@ -45,6 +45,7 @@ export function AdminProductsPage() {
   }, [session.status]);
 
   const visible = rows.filter((row) => showArchived || !row.archived_at);
+  const canCreate = session.status === 'ready' && ['owner', 'operations', 'marketing', 'developer'].includes(session.role);
 
   return (
     <AdminLayout>
@@ -52,9 +53,12 @@ export function AdminProductsPage() {
         title="Products"
         help="Published products are on the site. Hidden and archived products are not for sale."
         actions={
-          <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => setShowArchived((value) => !value)}>
-            {showArchived ? 'Hide archived' : 'Show archived'}
-          </button>
+          <span className="flex gap-2">
+            {canCreate && <a className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white" href="/#/admin/products/new">New product</a>}
+            <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => setShowArchived((value) => !value)}>
+              {showArchived ? 'Hide archived' : 'Show archived'}
+            </button>
+          </span>
         }
       >
         {error && <p className="mb-4 text-sm text-chilli">{error}</p>}

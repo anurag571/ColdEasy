@@ -479,6 +479,32 @@ isOneToOne: false
       referencedColumns: ["id","product_id"]
     }
                   ]
+                },"product_media": {
+                  Row: {
+                    "alt": string,"created_at": string,"created_by": string | null,"height": number,"id": string,"product_id": string,"role": string,"sort_order": number,"storage_path": string,"thumb_path": string,"updated_at": string,"variant_id": string | null,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alt": string,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"product_id": string,"role": string,"sort_order"?: number,"storage_path": string,"thumb_path": string,"updated_at"?: string,"variant_id"?: string | null,"width": number
+                  }
+                  Update: {
+                    "alt"?: string,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"product_id"?: string,"role"?: string,"sort_order"?: number,"storage_path"?: string,"thumb_path"?: string,"updated_at"?: string,"variant_id"?: string | null,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_media_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "product_media_variant_id_product_id_fkey"
+      columns: ["variant_id","product_id"]
+isOneToOne: false
+      referencedRelation: "product_variants"
+      referencedColumns: ["id","product_id"]
+    }
+                  ]
                 },"product_specs": {
                   Row: {
                     "created_at": string,"id": string,"label": string,"product_id": string,"section": string,"sort_order": number,"updated_at": string,"value": string,"variant_id": string | null
@@ -527,14 +553,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "archived_at": string | null,"best_for": (string)[],"created_at": string,"id": string,"is_published": boolean,"name": string,"not_for": (string)[],"range_group": string,"seo_description": string | null,"seo_title": string | null,"short_description": string | null,"slug": string,"sort_order": number,"spec_sheet_path": string | null,"updated_at": string
+                    "archived_at": string | null,"best_for": (string)[],"created_at": string,"id": string,"is_published": boolean,"name": string,"not_for": (string)[],"range_group": string,"seo_description": string | null,"seo_title": string | null,"short_description": string | null,"slug": string,"slug_locked_at": string | null,"sort_order": number,"spec_sheet_path": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"best_for"?: (string)[],"created_at"?: string,"id"?: string,"is_published"?: boolean,"name": string,"not_for"?: (string)[],"range_group": string,"seo_description"?: string | null,"seo_title"?: string | null,"short_description"?: string | null,"slug": string,"sort_order"?: number,"spec_sheet_path"?: string | null,"updated_at"?: string
+                    "archived_at"?: string | null,"best_for"?: (string)[],"created_at"?: string,"id"?: string,"is_published"?: boolean,"name": string,"not_for"?: (string)[],"range_group": string,"seo_description"?: string | null,"seo_title"?: string | null,"short_description"?: string | null,"slug": string,"slug_locked_at"?: string | null,"sort_order"?: number,"spec_sheet_path"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"best_for"?: (string)[],"created_at"?: string,"id"?: string,"is_published"?: boolean,"name"?: string,"not_for"?: (string)[],"range_group"?: string,"seo_description"?: string | null,"seo_title"?: string | null,"short_description"?: string | null,"slug"?: string,"sort_order"?: number,"spec_sheet_path"?: string | null,"updated_at"?: string
+                    "archived_at"?: string | null,"best_for"?: (string)[],"created_at"?: string,"id"?: string,"is_published"?: boolean,"name"?: string,"not_for"?: (string)[],"range_group"?: string,"seo_description"?: string | null,"seo_title"?: string | null,"short_description"?: string | null,"slug"?: string,"slug_locked_at"?: string | null,"sort_order"?: number,"spec_sheet_path"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -710,6 +736,9 @@ isOneToOne: false
             "accept_quote":
 { Args: { "p": Json,"p_token": string }; Returns: Json
                            },
+"admin_add_variant":
+{ Args: { "p": Json }; Returns: string
+                           },
 "admin_adjust_stock":
 { Args: { "p_delta": number,"p_note": string,"p_reason": string,"p_sku": string }; Returns: boolean
                            },
@@ -729,6 +758,9 @@ isOneToOne: false
                            },
 "admin_cancel_quote":
 { Args: { "p_actor": string,"p_id": string }; Returns: undefined
+                           },
+"admin_create_product":
+{ Args: { "p": Json }; Returns: string
                            },
 "admin_customer_360":
 { Args: { "p_actor": string,"p_contact": string }; Returns: Json

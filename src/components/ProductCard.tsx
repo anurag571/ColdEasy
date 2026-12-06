@@ -40,8 +40,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const currentImageData = isHovered || touchSwiped ? product.images.hover : product.images.main;
   const hasPrice = product.price !== null;
+  const status = product.offers?.find((offer) => offer.sku === product.sku)?.status ?? product.offers?.[0]?.status;
+  const comingSoon = product.omitMarketing && status === 'coming_soon';
   const isAvailableForPurchase = product.inStock && hasPrice;
-  const quietLabel = !product.inStock ? t('product.quiet_stock') : null;
+  const quietLabel = comingSoon ? t('common.coming_soon') : !product.inStock ? t('product.quiet_stock') : null;
+  const descriptionKey = `product.desc.${product.id}`;
+  const translated = t(descriptionKey);
+  const blurb = translated === descriptionKey ? product.shortDescription : translated;
 
   return (
     <article
@@ -64,8 +69,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             src={currentImageData.url}
             alt={currentImageData.label || product.name}
             className={`h-full w-full object-contain ${product.inStock ? '' : 'opacity-80'}`}
-            width={1400}
-            height={1050}
+            width={currentImageData.width ?? 1400}
+            height={currentImageData.height ?? 1050}
             loading="lazy"
           />
         ) : (
@@ -82,7 +87,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </h3>
 
       <p className="mt-1 line-clamp-2 font-body text-sm text-ink-60">
-        {t(`product.desc.${product.id}`)}
+        {blurb}
       </p>
 
       {typeof product.rating === 'number' && (
@@ -115,6 +120,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             {t('product.buy_now')}
           </button>
+        ) : comingSoon ? (
+          <span className="inline-block rounded-full border border-ink/20 px-5 py-2.5 font-heading text-xs font-bold uppercase tracking-wider text-ink">
+            {t('common.coming_soon')}
+          </span>
         ) : !product.inStock ? (
           <button
             type="button"
