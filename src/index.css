@@ -1111,3 +1111,57 @@ html.dark .shadow-2xl {
     scroll-behavior: auto !important;
   }
 }
+
+/* Admin workspace. Light by default, even when the storefront is dark. */
+.admin-shell {
+  --color-ink: #251a10;
+  --color-cream: #fcfbf1;
+  --color-sand: #f5f3ec;
+  --color-ink-60: #5e554e;
+  --color-ink-40: #a39e98;
+  --color-leaf: #487537;
+  --color-sky: #4fb8cc;
+  --color-marigold: #f0a023;
+  --color-olive: #9fa738;
+  --color-chilli: #ec2727;
+  --color-sky-light: #e2f5f8;
+  --color-leaf-light: #e4ede0;
+  --color-marigold-light: #ffebb6;
+  --color-chilli-light: #feeceb;
+  color: #251a10;
+  background: #f5f3ec;
+  color-scheme: light;
+}
+
+html.dark .admin-shell .bg-white {
+  background-color: #ffffff !important;
+}
+
+.admin-shell[data-admin-theme='dark'] {
+  --color-ink: #f7f5ee;
+  --color-cream: #14120e;
+  --color-sand: #1d1a14;
+  --color-sky-light: #12282e;
+  --color-leaf-light: #172b15;
+  --color-marigold-light: #33230b;
+  --color-chilli-light: #381515;
+  --color-ink-60: #aca498;
+  --color-ink-40: #787065;
+  --color-leaf: #5ea348;
+  --color-sky: #62cbe0;
+  --color-marigold: #f5ad38;
+  --color-olive: #b4bd40;
+  --color-chilli: #f24646;
+  color: #f7f5ee;
+  background: #1d1a14;
+  color-scheme: dark;
+}
+
+html.dark .admin-shell[data-admin-theme='dark'] .bg-white,
+.admin-shell[data-admin-theme='dark'] .bg-white {
+  background-color: #1e1a14 !important;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

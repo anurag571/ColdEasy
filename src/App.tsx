@@ -27,6 +27,8 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AdminThemeScope } from './components/admin/ui/adminTheme';
+import { ToastProvider } from './components/admin/ui/Toast';
 import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
@@ -216,7 +218,15 @@ function AppContent() {
         </>
       )}
 
-      <main className="flex-1">{renderCurrentView()}</main>
+      <main className="flex-1">
+        {isAdminView ? (
+          <AdminThemeScope>
+            <ToastProvider>{renderCurrentView()}</ToastProvider>
+          </AdminThemeScope>
+        ) : (
+          renderCurrentView()
+        )}
+      </main>
 
       {!isCheckoutView && !isAdminView && (
         <>

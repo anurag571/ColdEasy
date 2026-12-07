@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage } from '../components/admin/AdminBits';
+import { AdminPage, Money } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Card, StatusBadge, Timeline } from '../components/admin/ui/primitives';
 import { PackingSlip } from '../components/admin/PackingSlip';
 import { RecordPaymentFields, RecordPaymentProvider, RecordPaymentSubmit } from '../components/admin/RecordPaymentPanel';
 import { useRememberAdminReturn } from '../lib/adminReturn';
@@ -16,7 +18,8 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
   const [order, setOrder] = useState<Detail | null>(null);
-  const [message, setMessage] = useState('');
+  const [missing, setMissing] = useState('');
+  const toast = useAdminToast();
   const [courier, setCourier] = useState('');
   const [tracking, setTracking] = useState('');
   const [eway, setEway] = useState('');
@@ -30,7 +33,11 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
 
   function load() {
     void callOrderDesk({ action: 'detail', order_no: orderNo }).then((result) => {
-      if (!result.ok) setMessage(result.error ?? 'This order was not found.');
+      if (!result.ok) {
+        const text = result.error ?? 'This order was not found.';
+        setMissing(text);
+        toast(text, 'error');
+      }
       else setOrder(result.result as Detail);
     });
   }
@@ -41,7 +48,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
   }, [session.status, orderNo]);
 
   if (!order || order.error) {
-    return <AdminLayout><AdminPage title={orderNo} help="Order desk."><p>{message || 'Loading.'}</p></AdminPage></AdminLayout>;
+    return <AdminLayout><AdminPage title={orderNo} help="Order desk."><p>{missing || 'Loading.'}</p></AdminPage></AdminLayout>;
   }
 
   const actions = nextOrderActions({
@@ -64,7 +71,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
 
   async function run(action: string, extra: Record<string, unknown> = {}) {
     const result = await callOrderDesk({ action, order_no: orderNo, ...extra });
-    setMessage(result.ok ? 'Saved.' : (result.error ?? 'That could not be saved.'));
+    toast(result.ok ? 'Saved.' : (result.error ?? 'That could not be saved.'), result.ok ? 'success' : 'error');
     if (result.ok) load();
   }
 
@@ -72,56 +79,71 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
     <>
       <style>{`@media print { @page { size: A4; margin: 12mm; } header, nav, footer, .no-print { display: none !important; } .label { width: 100mm; height: 150mm; } }`}</style>
       <AdminPage title={String(order.order_no)} help="Fulfilment, payment, and refunds. A quotation is not a tax invoice.">
-        <div className="no-print space-y-4 text-sm">
-          <p className="font-heading font-bold">{String(order.channel)} · {String(order.status)} · {orderWaitingLabel(String(order.created_at))}</p>
-          {order.bank_wait ? <p>Waiting for the bank. Staff cannot change this order yet.</p> : null}
-          {order.refund_due ? <p>Refund due.</p> : null}
-          <p>Paid {formatInrFromPaise(Number(order.amount_paid_paise))} of {formatInrFromPaise(Number(order.total_paise))}. Balance {formatInrFromPaise(Number(order.balance_paise))}.</p>
-          {order.quote_no ? <a className="underline" href={`/#/admin/quotes/${order.quote_no}`}>Quotation {String(order.quote_no)}</a> : null}
-          <p>GST invoice: raised in Zoho Books (sync comes later).</p>
-          <ul>{items.map((item) => <li key={String(item.sku)}>{String(item.sku)} · {String(item.kind)} · {String(item.qty)} × {formatInrFromPaise(Number(item.unit_price_paise))} · GST {Number(item.gst_rate_bps) / 100}% · {String(item.hsn_code)} · {formatInrFromPaise(Number(item.line_total_paise))}</li>)}</ul>
-          <p>{String(contact.name)} · <a href={`tel:${contact.mobile}`}>{String(contact.mobile ?? '')}</a></p>
-          <p>{address}</p>
-          <button type="button" className="underline" onClick={() => void navigator.clipboard.writeText(address)}>Copy address</button>
-          <a className="ml-3 underline" href={waLink({ type: 'custom', message: `Order ${order.order_no}` })}>WhatsApp</a>
-          <RecordPaymentFields />
-          <ul>{payments.map((payment) => (
-            <li key={String(payment.id)}>{orderLabel(String(payment.source))} · {orderLabel(String(payment.status))} · {formatInrFromPaise(Number(payment.amount_paise))} · refunded {formatInrFromPaise(Number(payment.refunded_paise ?? 0))} · {String(payment.reference ?? '')}
-              {role === 'owner' && ['reported', 'pending_verification'].includes(String(payment.status)) && (
-                <button type="button" className="ml-2 underline" onClick={() => {
-                  if (window.confirm(`Verify ${formatInrFromPaise(Number(payment.amount_paise))}?`)) {
-                    void callQuoteDesk({ action: 'verify_payment', payment_id: payment.id }).then(() => load());
-                  }
-                }}>Verify</button>
+        <div className="no-print grid gap-4 text-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="space-y-4">
+            <p className="font-heading font-bold">{String(order.channel)} · {String(order.status)} · {orderWaitingLabel(String(order.created_at))}</p>
+            <StatusBadge code={String(order.status)} />
+            {order.bank_wait ? <p>Waiting for the bank. Staff cannot change this order yet.</p> : null}
+            {order.refund_due ? <p>Refund due.</p> : null}
+            {order.quote_no ? <a className="underline" href={`/#/admin/quotes/${order.quote_no}`}>Quotation {String(order.quote_no)}</a> : null}
+            <Card title="Items">
+              <p className="mb-2">GST invoice: raised in Zoho Books (sync comes later).</p>
+              <ul>{items.map((item) => <li key={String(item.sku)}>{String(item.sku)} · {String(item.kind)} · {String(item.qty)} × {formatInrFromPaise(Number(item.unit_price_paise))} · GST {Number(item.gst_rate_bps) / 100}% · {String(item.hsn_code)} · {formatInrFromPaise(Number(item.line_total_paise))}</li>)}</ul>
+            </Card>
+            <Card title="Customer">
+              <p>{String(contact.name)} · <a href={`tel:${contact.mobile}`}>{String(contact.mobile ?? '')}</a></p>
+              <p>{address}</p>
+              <button type="button" className="underline" onClick={() => void navigator.clipboard.writeText(address)}>Copy address</button>
+              <a className="ml-3 underline" href={waLink({ type: 'custom', message: `Order ${order.order_no}` })}>WhatsApp</a>
+            </Card>
+            <Card title="Timeline">
+              <Timeline items={events.map((event) => ({
+                title: `${statusChangeLabel(String(event.from_status ?? ''), String(event.to_status ?? ''))} ${String(event.body ?? '')}`.trim() || String(event.kind),
+                actor: String(event.actor ?? ''),
+                time: formatIst(String(event.created_at)),
+              }))} />
+            </Card>
+          </div>
+          <div className="space-y-4">
+            <Card title="Payment">
+              <p>Paid <Money paise={Number(order.amount_paid_paise)} /> of <Money paise={Number(order.total_paise)} />. Balance <Money paise={Number(order.balance_paise)} />.</p>
+              <div className="mt-3"><RecordPaymentFields /></div>
+              <ul className="mt-3">{payments.map((payment) => (
+                <li key={String(payment.id)}>{orderLabel(String(payment.source))} · <StatusBadge code={String(payment.status)} /> · {formatInrFromPaise(Number(payment.amount_paise))} · refunded {formatInrFromPaise(Number(payment.refunded_paise ?? 0))} · {String(payment.reference ?? '')}
+                  {role === 'owner' && ['reported', 'pending_verification'].includes(String(payment.status)) && (
+                    <button type="button" className="ml-2 underline" onClick={() => {
+                      if (window.confirm(`Verify ${formatInrFromPaise(Number(payment.amount_paise))}?`)) {
+                        void callQuoteDesk({ action: 'verify_payment', payment_id: payment.id }).then(() => load());
+                      }
+                    }}>Verify</button>
+                  )}
+                </li>
+              ))}</ul>
+              <ul className="mt-2">{refunds.map((refund) => <li key={String(refund.id)}><StatusBadge code={String(refund.status)} /> · {formatInrFromPaise(Number(refund.amount_paise))} · {String(refund.source)}</li>)}</ul>
+            </Card>
+            <Card title="Actions">
+              {actions.includes('dispatch') && (
+                <div className="grid gap-2">
+                  <label>Courier<input className="mt-1 w-full rounded-xl border px-3 py-2" value={courier} onChange={(event) => setCourier(event.target.value)} /><span className="text-ink-60">The transporter, 2 to 40 characters.</span></label>
+                  <label>Tracking<input className="mt-1 w-full rounded-xl border px-3 py-2" value={tracking} onChange={(event) => setTracking(event.target.value)} /></label>
+                  <label>E-way bill no. (generate in Zoho Books or via transporter)<input className="mt-1 w-full rounded-xl border px-3 py-2" value={eway} onChange={(event) => setEway(event.target.value)} /><span className="text-ink-60">{order.eway_required ? 'Required for this total. 12 digits.' : 'Only when the total is ₹50,000 or more.'}</span></label>
+                </div>
               )}
-            </li>
-          ))}</ul>
-          <ul>{refunds.map((refund) => <li key={String(refund.id)}>{String(refund.status)} · {formatInrFromPaise(Number(refund.amount_paise))} · {String(refund.source)}</li>)}</ul>
-          <ul>{events.map((event, index) => (
-            <li key={index} className={event.kind === 'system' ? 'text-ink-60' : event.visible_to_customer ? 'font-bold' : ''}>
-              {formatIst(String(event.created_at))} · {String(event.kind)} · {statusChangeLabel(String(event.from_status ?? ''), String(event.to_status ?? ''))} {String(event.body ?? '')} {String(event.actor ?? '')}
-            </li>
-          ))}</ul>
-          {actions.includes('dispatch') && (
-            <div className="grid gap-2">
-              <label>Courier<input className="mt-1 w-full rounded-xl border px-3 py-2" value={courier} onChange={(event) => setCourier(event.target.value)} /><span className="text-ink-60">The transporter, 2 to 40 characters.</span></label>
-              <label>Tracking<input className="mt-1 w-full rounded-xl border px-3 py-2" value={tracking} onChange={(event) => setTracking(event.target.value)} /></label>
-              <label>E-way bill no. (generate in Zoho Books or via transporter)<input className="mt-1 w-full rounded-xl border px-3 py-2" value={eway} onChange={(event) => setEway(event.target.value)} /><span className="text-ink-60">{order.eway_required ? 'Required for this total. 12 digits.' : 'Only when the total is ₹50,000 or more.'}</span></label>
-            </div>
-          )}
-          <label>Note<input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} /></label>
-          {offlineRefunds.length > 0 && (
-            <div className="grid gap-2">
-              <label>Refund method
-                <select className="mt-1 w-full rounded-xl border px-3 py-2" value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
-                  <option value="bank_transfer">Bank transfer</option>
-                  <option value="upi_direct">UPI</option>
-                  <option value="cash">Cash</option>
-                </select>
-              </label>
-              <label>Refund reference<input className="mt-1 w-full rounded-xl border px-3 py-2" value={refundRef} onChange={(event) => setRefundRef(event.target.value)} /></label>
-            </div>
-          )}
+              <label className="mt-2 block">Note<input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} /></label>
+              {offlineRefunds.length > 0 && (
+                <div className="mt-2 grid gap-2">
+                  <label>Refund method
+                    <select className="mt-1 w-full rounded-xl border px-3 py-2" value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
+                      <option value="bank_transfer">Bank transfer</option>
+                      <option value="upi_direct">UPI</option>
+                      <option value="cash">Cash</option>
+                    </select>
+                  </label>
+                  <label>Refund reference<input className="mt-1 w-full rounded-xl border px-3 py-2" value={refundRef} onChange={(event) => setRefundRef(event.target.value)} /></label>
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
         <div className="print-only hidden print:block">
           <PackingSlip order={{
@@ -151,7 +173,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             <button className="min-h-11 justify-self-start rounded-full bg-chilli px-4 text-sm text-white disabled:opacity-50" type="button" disabled={!reason} onClick={() => void run('cancel', { reason_id: Number(reason), note: cancelNote })}>Cancel this order</button>
           </div>
         )}
-        <div className="no-print sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-2 border-t bg-cream px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="no-print sticky bottom-16 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-2 border-t bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:bottom-0">
           <RecordPaymentSubmit />
           {actions.includes('pack') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('pack')}>Mark packed</button>}
           {actions.includes('dispatch') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('dispatch', { courier, tracking_no: tracking, eway_bill_no: eway })}>Dispatch</button>}
@@ -166,7 +188,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           {actions.includes('record_refund') && refunds.filter((refund) => refund.status === 'requested' && refund.source === 'razorpay').map((refund) => (
             <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm" type="button" onClick={() => {
               void callOrderDesk({ action: 'refund_online', refund_id: refund.id }).then((result) => {
-                setMessage(result.ok ? 'Refund sent to the bank.' : (result.error ?? 'Online refunds not configured'));
+                toast(result.ok ? 'Refund sent to the bank.' : (result.error ?? 'Online refunds not configured'), result.ok ? 'success' : 'error');
                 if (result.ok) load();
               });
             }}>Refund online</button>
@@ -176,7 +198,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           {String(order.status) === 'dispatched' && (
             <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => {
               void callOrderDesk({ action: 'send_dispatch_email', order_no: orderNo }).then((result) => {
-                setMessage(result.ok ? 'Dispatch email sent.' : (result.error ?? 'Email not configured'));
+                toast(result.ok ? 'Dispatch email sent.' : (result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
               });
             }}>Send dispatch email</button>
           )}
@@ -188,7 +210,6 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
           {actions.includes('cancel') && (
             <button className="ml-auto min-h-11 rounded-full bg-chilli px-4 text-sm text-white" type="button" onClick={() => setCancelOpen(true)}>Cancel order...</button>
           )}
-          {message && <p className="w-full text-sm">{message}</p>}
         </div>
       </AdminPage>
     </>

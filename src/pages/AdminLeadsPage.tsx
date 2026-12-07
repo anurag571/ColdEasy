@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
@@ -76,6 +78,17 @@ function humanKey(key: string): string {
 
 function hashRef(): string {
   return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('ref') ?? '';
+}
+
+function LeadMessages({ error, statusError }: { error: string; statusError: string }) {
+  const toast = useAdminToast();
+  useEffect(() => {
+    if (error) toast(error, 'error');
+  }, [error, toast]);
+  useEffect(() => {
+    if (statusError) toast(statusError, 'error');
+  }, [statusError, toast]);
+  return null;
 }
 
 function alertCopy(row: AlertRow | null): string {
@@ -248,6 +261,7 @@ export function AdminLeadsPage() {
 
   return (
     <AdminLayout>
+    <LeadMessages error={error} statusError={statusError} />
     <AdminPage title="Leads" help={`${count} matching`}>
       <div className="mb-3 flex flex-wrap gap-2">
         {(['all', 'mine', 'due', 'unassigned'] as const).map((item) => (
@@ -283,49 +297,51 @@ export function AdminLeadsPage() {
           Waiting over 24h
         </button>
       </div>
-      {error && <p className="mb-4 text-sm text-chilli">{error}</p>}
-      {!error && rows.length === 0 && (
-        <p className="text-sm text-ink-60">
-          {session.role === 'support' || session.role === 'marketing'
-            ? 'No leads are assigned to you.'
-            : 'No leads yet.'}
-        </p>
-      )}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-ink-60">
-            <tr>
-              {['Ref', 'Received', 'Type', 'Status', 'Owner', 'Name', 'Mobile', 'Place', 'Product'].map((heading) => (
-                <th key={heading} className="px-2 py-2">{heading}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="cursor-pointer border-t border-ink/10" onClick={() => setSelected(row)}>
-                <td className="px-2 py-2 font-semibold">{row.ref_no}</td>
-                <td className="px-2 py-2">{formatIst(row.created_at)}</td>
-                <td className="px-2 py-2">{row.type}</td>
-                <td className="px-2 py-2">{row.status}</td>
-                <td className={`px-2 py-2 ${row.next_follow_up_at && new Date(row.next_follow_up_at).getTime() <= Date.now() ? 'text-chilli' : ''}`}>{row.owner_id && session.status === 'ready' && row.owner_id === session.userId ? 'You' : staff.find((person) => person.id === row.owner_id)?.full_name ?? 'Unassigned'}</td>
-                <td className="px-2 py-2">{row.contact ? row.contact.name || '—' : 'Hidden for your role'}</td>
-                <td className="px-2 py-2">{row.contact?.mobile_e164 ?? (row.contact ? '—' : 'Hidden for your role')}</td>
-                <td className="px-2 py-2">{[row.district, row.state].filter(Boolean).join(', ') || '—'}</td>
-                <td className="px-2 py-2">{row.product?.name ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="space-y-3 md:hidden">
-        {rows.map((row) => (
-          <button key={row.id} type="button" className="w-full rounded-2xl border border-ink/10 bg-white p-4 text-left" onClick={() => setSelected(row)}>
-            <div className="flex justify-between text-sm font-semibold"><span>{row.ref_no}</span><span>{row.status}</span></div>
-            <p className="text-xs text-ink-60">{formatIst(row.created_at)} · {row.type}</p>
-            <p className="mt-1 text-sm">{row.contact ? row.contact.name || '—' : 'Hidden for your role'}</p>
-          </button>
-        ))}
-      </div>
+      <DataTable
+        zebra
+        empty={error ? null : (
+          <p className="text-sm text-ink-60">
+            {session.role === 'support' || session.role === 'marketing'
+              ? 'No leads are assigned to you.'
+              : 'No leads yet.'}
+          </p>
+        )}
+        columns={[
+          { key: 'ref', label: 'Ref', render: (row) => String(row.ref_no) },
+          { key: 'received', label: 'Received', render: (row) => formatIst(String(row.created_at)) },
+          { key: 'type', label: 'Type', render: (row) => String(row.type) },
+          { key: 'status', label: 'Status', render: (row) => (
+            <span className="inline-flex items-center gap-2">
+              <StatusBadge code={String(row.status)} />
+              {row.overdue ? <span className="text-xs font-semibold text-chilli">Overdue</span> : null}
+            </span>
+          ) },
+          { key: 'owner', label: 'Owner', render: (row) => <span className={row.followDue ? 'text-chilli' : ''}>{String(row.ownerLabel)}</span> },
+          { key: 'name', label: 'Name', render: (row) => String(row.nameLabel) },
+          { key: 'mobile', label: 'Mobile', render: (row) => String(row.mobileLabel) },
+          { key: 'place', label: 'Place', render: (row) => String(row.place) },
+          { key: 'product', label: 'Product', render: (row) => String(row.productName) },
+        ]}
+        rows={rows.map((row) => {
+          const overdue = row.status === 'new' && new Date(row.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000;
+          return {
+            key: row.id,
+            ref_no: row.ref_no,
+            created_at: row.created_at,
+            type: row.type,
+            status: row.status,
+            overdue,
+            followDue: Boolean(row.next_follow_up_at && new Date(row.next_follow_up_at).getTime() <= Date.now()),
+            ownerLabel: row.owner_id && row.owner_id === session.userId ? 'You' : staff.find((person) => person.id === row.owner_id)?.full_name ?? 'Unassigned',
+            nameLabel: row.contact ? row.contact.name || '—' : 'Hidden for your role',
+            mobileLabel: row.contact?.mobile_e164 ?? (row.contact ? '—' : 'Hidden for your role'),
+            place: [row.district, row.state].filter(Boolean).join(', ') || '—',
+            productName: row.product?.name ?? '—',
+            rowClass: overdue ? 'bg-chilli-light' : '',
+            onClick: () => setSelected(row),
+          };
+        })}
+      />
       <div className="mt-4 flex gap-2">
         <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button>
         <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled={(page + 1) * 25 >= count} onClick={() => setPage((value) => value + 1)}>Next</button>
@@ -346,7 +362,6 @@ export function AdminLeadsPage() {
             <input className="mt-1 w-full rounded-xl border px-3 py-2" maxLength={300} value={lostDraft} onChange={(event) => setLostDraft(event.target.value)} />
           </label>
           <button type="button" className="mt-2 rounded-full border px-3 py-1 text-xs" onClick={() => changeStatus(selected.id, 'lost')}>Mark lost</button>
-          {statusError && <p className="mt-2 text-xs text-chilli">{statusError}</p>}
           {session.status === 'ready' && session.role !== 'support' && session.role !== 'marketing' && (
             <label className="mt-3 block text-sm">Owner
               <select
