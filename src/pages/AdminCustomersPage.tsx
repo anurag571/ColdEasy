@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { callQuoteDesk } from '../lib/quoteDesk';
 import { supabase } from '../lib/supabase';
@@ -43,18 +44,21 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
       <AdminPage title={contactId ? 'Customer' : orgId ? 'Organisation' : 'Customers'}>
         {!contactId && !orgId && (
           <>
-            <input className="mb-4 w-full rounded-xl border px-3 py-2" placeholder="Name, phone or GSTIN" value={query} onChange={(event) => setQuery(event.target.value)} />
-            <div className="grid gap-6 md:grid-cols-2">
-              <ul>{shownContacts.map((row) => <li key={row.id}><a className="underline" href={`/#/admin/customers/contact/${row.id}`}>{row.name ?? 'Unnamed'} · {row.mobile_e164}</a></li>)}</ul>
-              <ul>{shownOrgs.map((row) => <li key={row.id}><a className="underline" href={`/#/admin/customers/org/${row.id}`}>{row.name} · {row.gstin}</a></li>)}</ul>
+            <input className="mb-4 w-full rounded-full border border-ink/8 bg-white px-4 py-2 text-sm shadow-sm" placeholder="Name, phone or GSTIN" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card title="People">
+                <ul className="space-y-2">{shownContacts.map((row) => <li key={row.id}><a className="underline" href={`/#/admin/customers/contact/${row.id}`}>{row.name ?? 'Unnamed'} · {row.mobile_e164}</a></li>)}</ul>
+              </Card>
+              <Card title="Organisations">
+                <ul className="space-y-2">{shownOrgs.map((row) => <li key={row.id}><a className="underline" href={`/#/admin/customers/org/${row.id}`}>{row.name} · {row.gstin}</a></li>)}</ul>
+              </Card>
             </div>
           </>
         )}
         {detail && ['contact', 'organisations', 'organisation', 'sites', 'contacts', 'leads', 'quotes', 'orders', 'payments'].filter((key) => key in detail).map((key) => (
-          <section key={key} className="mb-4">
-            <h2 className="font-heading text-sm font-bold uppercase">{key}</h2>
-            <pre className="overflow-auto rounded-2xl bg-white p-4 text-xs">{JSON.stringify(detail[key], null, 2)}</pre>
-          </section>
+          <Card key={key} title={key.replaceAll('_', ' ')} className="mb-4">
+            <pre className="overflow-auto text-xs">{JSON.stringify(detail[key], null, 2)}</pre>
+          </Card>
         ))}
       </AdminPage>
     </AdminLayout>
