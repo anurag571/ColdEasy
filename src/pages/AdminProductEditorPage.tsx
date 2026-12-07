@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
 import { ProductPhotosTab, type ProductPhoto } from '../components/admin/ProductPhotosTab';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { highlightError, moveSpec, specSavePayload, type SpecDraft } from '../lib/adminDesk';
@@ -56,6 +57,9 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
   const [product, setProduct] = useState<Product | null>(null);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
+  const toast = useAdminToast();
+  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
+  useEffect(() => { if (saved) toast(saved); }, [saved, toast]);
   const [dirty, setDirty] = useState(false);
   const [specs, setSpecs] = useState<SpecDraft[]>([]);
   const [highlights, setHighlights] = useState<Array<{ text: string; claim_id: string }>>([]);
@@ -433,8 +437,6 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
             {history.length === 0 && <li>No history yet.</li>}
           </ul>
         )}
-        {error && <p className="mt-3 text-sm text-chilli">{error}</p>}
-        {saved && <p className="mt-3 text-sm text-leaf">{saved}</p>}
         {rebuild && <p className="mt-1 text-xs text-ink-60">Last site rebuild {rebuild}</p>}
         <div className="sticky bottom-16 mt-4 flex flex-wrap gap-2 bg-sand py-2">
           <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white" onClick={save}>Save</button>
