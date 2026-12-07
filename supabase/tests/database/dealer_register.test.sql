@@ -234,6 +234,10 @@ select is(
 select is((select status from leads where id = '00000000-0000-0000-0000-000000000b41'), 'qualified', 'the lead is qualified');
 select is((select count(*) from organisations where gstin = '36AAPFU0939FAZN'), 1::bigint, 'the GSTIN still belongs to one organisation');
 
+update product_variants
+set archived_at = null, gst_rate_bps = 1800, hsn_code = '84186990', price_floor_paise = 350000
+where sku = 'CE-BOX';
+
 create temp table quote_ids (id uuid);
 insert into quote_ids
 select public.admin_save_quote(

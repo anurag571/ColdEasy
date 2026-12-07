@@ -139,7 +139,7 @@ export function AdminDealersPage() {
             ...(showTier ? [{ key: 'tier', label: 'Tier', render: (row: Record<string, unknown>) => String(row.tier_name ?? '—') }] : []),
             { key: 'manager', label: 'Account manager', render: (row) => String(row.account_manager_name ?? '—') },
             { key: 'last', label: 'Last order', render: (row) => String(row.last_order_on ?? '—') },
-            { key: 'sales', label: 'Sales this FY', render: (row) => row.fy_sales_paise == null ? '—' : <Money paise={Number(row.fy_sales_paise)} /> },
+            ...(showTier ? [{ key: 'sales', label: 'Sales this FY', render: (row: Record<string, unknown>) => row.fy_sales_paise == null ? '—' : <Money paise={Number(row.fy_sales_paise)} /> }] : []),
             { key: 'follow', label: 'Next follow-up', render: (row) => String(row.next_follow_up_on ?? '—') },
           ]}
           rows={visible.map((row) => ({
