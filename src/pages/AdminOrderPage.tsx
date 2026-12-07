@@ -80,8 +80,8 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
     <>
       <style>{`@media print { @page { size: A4; margin: 12mm; } header, nav, footer, .no-print { display: none !important; } .label { width: 100mm; height: 150mm; } }`}</style>
       <AdminPage title={String(order.order_no)} help="Fulfilment, payment, and refunds. A quotation is not a tax invoice.">
-        <div className="no-print grid gap-4 text-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="space-y-4">
+        <div className="no-print grid min-w-0 gap-4 text-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex rounded-full border border-ink/15 bg-sand px-2 py-0.5 text-xs font-semibold text-ink">{channelLabel(String(order.channel))}</span>
               <StatusBadge code={String(order.status)} />
@@ -92,8 +92,8 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             {order.quote_no ? <a className="underline" href={`/#/admin/quotes/${order.quote_no}`}>Quotation {String(order.quote_no)}</a> : null}
             <Card title="Items">
               <p className="mb-2">GST invoice: raised in Zoho Books (sync comes later).</p>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] text-left text-sm">
+              <div className="min-w-0 max-w-full">
+                <table className="w-full text-left text-sm">
                   <thead className="text-xs text-ink-60">
                     <tr>
                       <th className="py-2 pr-2 font-semibold">Item</th>
@@ -107,7 +107,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
                   <tbody>
                     {items.map((item) => (
                       <tr key={String(item.sku)} className="border-t border-ink/8">
-                        <td className="py-2 pr-2">{String(item.name || item.sku)}</td>
+                        <td className="break-words py-2 pr-2">{String(item.name || item.sku)}</td>
                         <td className="py-2 pr-2 tabular-nums">{String(item.hsn_code ?? '')}</td>
                         <td className="py-2 pr-2 text-right tabular-nums">{Number(item.gst_rate_bps) / 100}</td>
                         <td className="py-2 pr-2 text-right tabular-nums">{String(item.qty)}</td>
@@ -138,12 +138,12 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
               }))} />
             </Card>
           </div>
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <Card title="Payment">
               <p>Paid <Money paise={Number(order.amount_paid_paise)} /> of <Money paise={Number(order.total_paise)} />. Balance <Money paise={Number(order.balance_paise)} />.</p>
               <div className="mt-3"><RecordPaymentFields /></div>
               <ul className="mt-3">{payments.map((payment) => (
-                <li key={String(payment.id)}>{orderLabel(String(payment.source))} · <StatusBadge code={String(payment.status)} /> · {formatInrFromPaise(Number(payment.amount_paise))}{Number(payment.refunded_paise ?? 0) > 0 ? ` · refunded ${formatInrFromPaise(Number(payment.refunded_paise))}` : ''} · {String(payment.reference ?? '')}
+                <li key={String(payment.id)} className="break-words">{orderLabel(String(payment.source))} · <StatusBadge code={String(payment.status)} /> · {formatInrFromPaise(Number(payment.amount_paise))}{Number(payment.refunded_paise ?? 0) > 0 ? ` · refunded ${formatInrFromPaise(Number(payment.refunded_paise))}` : ''}{String(payment.reference ?? '').trim() ? ` · ${String(payment.reference).trim()}` : ''}
                   {role === 'owner' && ['reported', 'pending_verification'].includes(String(payment.status)) && (
                     <button type="button" className="ml-2 underline" onClick={() => {
                       if (window.confirm(`Verify ${formatInrFromPaise(Number(payment.amount_paise))}?`)) {
@@ -157,23 +157,23 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             </Card>
             <Card title="Actions">
               {actions.includes('dispatch') && (
-                <div className="grid gap-2">
-                  <label>Courier<input className="mt-1 w-full rounded-xl border px-3 py-2" value={courier} onChange={(event) => setCourier(event.target.value)} /><span className="text-ink-60">The transporter, 2 to 40 characters.</span></label>
-                  <label>Tracking<input className="mt-1 w-full rounded-xl border px-3 py-2" value={tracking} onChange={(event) => setTracking(event.target.value)} /></label>
-                  <label>E-way bill no. (generate in Zoho Books or via transporter)<input className="mt-1 w-full rounded-xl border px-3 py-2" value={eway} onChange={(event) => setEway(event.target.value)} /><span className="text-ink-60">{order.eway_required ? 'Required for this total. 12 digits.' : 'Only when the total is ₹50,000 or more.'}</span></label>
+                <div className="grid min-w-0 gap-2">
+                  <label className="block min-w-0 break-words">Courier<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={courier} onChange={(event) => setCourier(event.target.value)} /><span className="text-ink-60">The transporter, 2 to 40 characters.</span></label>
+                  <label className="block min-w-0 break-words">Tracking<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={tracking} onChange={(event) => setTracking(event.target.value)} /></label>
+                  <label className="block min-w-0 break-words">E-way bill no. (generate in Zoho Books or via transporter)<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={eway} onChange={(event) => setEway(event.target.value)} /><span className="block break-words text-ink-60">{order.eway_required ? 'Required for this total. 12 digits.' : 'Only when the total is ₹50,000 or more.'}</span></label>
                 </div>
               )}
-              <label className="mt-2 block">Note<input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} /></label>
+              <label className="mt-2 block min-w-0 break-words">Note<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} /></label>
               {offlineRefunds.length > 0 && (
                 <div className="mt-2 grid gap-2">
-                  <label>Refund method
-                    <select className="mt-1 w-full rounded-xl border px-3 py-2" value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
+                  <label className="block min-w-0 break-words">Refund method
+                    <select className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
                       <option value="bank_transfer">Bank transfer</option>
                       <option value="upi_direct">UPI</option>
                       <option value="cash">Cash</option>
                     </select>
                   </label>
-                  <label>Refund reference<input className="mt-1 w-full rounded-xl border px-3 py-2" value={refundRef} onChange={(event) => setRefundRef(event.target.value)} /></label>
+                  <label className="block min-w-0 break-words">Refund reference<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={refundRef} onChange={(event) => setRefundRef(event.target.value)} /></label>
                 </div>
               )}
             </Card>
@@ -197,17 +197,17 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
         </div>
         {cancelOpen && actions.includes('cancel') && (
           <div className="no-print mt-6 grid gap-2 text-sm">
-            <label>Cancel reason
-              <select className="mt-1 w-full rounded-xl border px-3 py-2" value={reason} onChange={(event) => setReason(event.target.value)}>
+            <label className="block min-w-0 break-words">Cancel reason
+              <select className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={reason} onChange={(event) => setReason(event.target.value)}>
                 <option value="">Choose</option>
                 {reasons.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
-            <label>Note<input className="mt-1 w-full rounded-xl border px-3 py-2" value={cancelNote} onChange={(event) => setCancelNote(event.target.value)} /></label>
+            <label className="block min-w-0 break-words">Note<input className="mt-1 w-full min-w-0 rounded-xl border px-3 py-2" value={cancelNote} onChange={(event) => setCancelNote(event.target.value)} /></label>
             <button className="min-h-11 justify-self-start rounded-full bg-chilli px-4 text-sm text-white disabled:opacity-50" type="button" disabled={!reason} onClick={() => void run('cancel', { reason_id: Number(reason), note: cancelNote })}>Cancel this order</button>
           </div>
         )}
-        <div className="no-print sticky bottom-16 z-10 -mx-4 mt-6 flex flex-nowrap items-center gap-2 border-t border-ink/8 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:flex-wrap">
+        <div className="no-print sticky bottom-16 z-10 -mx-4 mt-6 flex min-w-0 max-w-full flex-nowrap items-center gap-2 border-t border-ink/8 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:flex-wrap">
           <RecordPaymentSubmit />
           {actions.includes('pack') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('pack')}>Mark packed</button>}
           {actions.includes('dispatch') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('dispatch', { courier, tracking_no: tracking, eway_bill_no: eway })}>Dispatch</button>}

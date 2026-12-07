@@ -87,7 +87,12 @@ export async function handleTeam(req: Request, deps: TeamDeps): Promise<Response
     const members = await deps.members();
     const listed = [];
     for (const member of members) {
-      const factors = await deps.admin.listFactors(member.id);
+      let factors: string[] = [];
+      try {
+        factors = await deps.admin.listFactors(member.id);
+      } catch {
+        factors = [];
+      }
       listed.push({
         id: member.id,
         full_name: member.full_name,

@@ -74,9 +74,9 @@ export function AdminQuotesPage() {
         help="A quotation is not a tax invoice. Zoho Books issues the invoice later."
         actions={<Button variant="primary" type="button" onClick={() => { window.location.hash = '#/admin/quotes/new'; }}>New quotation</Button>}
       >
-        <div className="mb-3 inline-flex max-w-full overflow-x-auto rounded-full border border-ink/8 bg-white p-1 shadow-sm">
+        <div className="mb-3 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm">
           {TABS.map(([id, label]) => (
-            <a key={id} href={`/#/admin/quotes?tab=${id}`} className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`}>{label}</a>
+            <a key={id} href={`/#/admin/quotes?tab=${id}`} className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`}>{label}</a>
           ))}
         </div>
         <div className="mb-4 flex flex-wrap gap-2 text-sm">

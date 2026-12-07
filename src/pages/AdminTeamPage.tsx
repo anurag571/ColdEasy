@@ -68,10 +68,10 @@ export function AdminTeamPage() {
   return (
     <AdminLayout>
       <AdminPage title="Team" help="Invites use the existing password and two-step setup. Deactivating someone signs them out.">
-        <form onSubmit={invite} className="mb-6 grid gap-2 sm:grid-cols-4">
-          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
-          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          <select className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
+        <form onSubmit={invite} className="mb-6 grid min-w-0 gap-2 sm:grid-cols-4">
+          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
+          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
             {['owner', 'operations', 'marketing', 'support', 'reviewer', 'developer'].map((item) => <option key={item}>{item}</option>)}
           </select>
           <Button variant="primary" type="submit">Invite</Button>

@@ -108,7 +108,7 @@ export function AdminInventoryPage() {
         title="Inventory"
         help="Stock changes are written to a ledger. The quantity on the product updates only from that ledger."
       >
-        <div className="mb-4 inline-flex max-w-full overflow-x-auto rounded-full border border-ink/8 bg-white p-1 shadow-sm">
+        <div className="mb-4 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm">
           {(['all', 'low', 'wrong'] as const).map((item) => (
             <button
               key={item}

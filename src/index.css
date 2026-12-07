@@ -1133,6 +1133,22 @@ html.dark .shadow-2xl {
   color-scheme: light;
 }
 
+.admin-shell .grid > * {
+  min-width: 0;
+}
+
+.admin-shell label {
+  overflow-wrap: anywhere;
+}
+
+.admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.admin-shell select,
+.admin-shell textarea,
+.admin-shell pre {
+  max-width: 100%;
+  min-width: 0;
+}
+
 html.dark .admin-shell .bg-white {
   background-color: #ffffff !important;
 }

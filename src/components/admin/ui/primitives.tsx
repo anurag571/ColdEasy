@@ -257,8 +257,8 @@ export function DataTable({
           {!loading && rows.length === 0 ? <div className="rounded-2xl border border-ink/8 bg-white px-4 py-8 shadow-sm">{empty}</div> : null}
         </div>
       ) : null}
-    <div className={`${cards ? 'hidden sm:block' : ''} overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm`}>
-      <table className="w-full min-w-[640px] text-left text-sm">
+    <div className={`${cards ? 'hidden sm:block' : ''} min-w-0 max-w-full overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm`}>
+      <table className="w-full text-left text-sm">
         <thead className="sticky top-0 bg-sand text-xs text-ink-60">
           <tr>
             {columns.map((column) => (
@@ -285,7 +285,7 @@ export function DataTable({
                   onClick={() => openRow(row)}
                 >
                   {columns.map((column) => (
-                    <td key={column.key} className={`border-t border-ink/8 px-3 py-2 ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
+                    <td key={column.key} className={`border-t border-ink/8 px-3 py-2 break-words ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
                       {href && column.key === columns[0]?.key ? <a className="font-semibold" href={href}>{column.render(row)}</a> : column.render(row)}
                     </td>
                   ))}

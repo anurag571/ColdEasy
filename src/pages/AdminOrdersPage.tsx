@@ -89,13 +89,13 @@ export function AdminOrdersPage() {
         help="Quote, phone, and website orders. Twenty-five at a time."
         actions={canCreate ? <a className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white" href="/#/admin/orders/new">New manual order</a> : null}
       >
-        <div className="mb-3 inline-flex max-w-full overflow-x-auto rounded-full border border-ink/8 bg-white p-1 shadow-sm" role="group" aria-label="Order tabs">
+        <div className="mb-3 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm" role="group" aria-label="Order tabs">
           {TABS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={tab === id} className={`min-h-11 shrink-0 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`} onClick={() => setTab(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={tab === id} className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
-        <form className="mb-4 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); load(tab, search); }}>
-          <div className="flex min-w-[16rem] flex-1 items-center rounded-full border border-ink/8 bg-white shadow-sm">
+        <form className="mb-4 flex min-w-0 flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); load(tab, search); }}>
+          <div className="flex min-w-0 flex-1 items-center rounded-full border border-ink/8 bg-white shadow-sm">
             <label className="sr-only" htmlFor="order-search">Search by order, quotation, organisation, mobile, or tracking</label>
             <input id="order-search" className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm" placeholder="Search by order, quotation, organisation, mobile, or tracking" value={search} onChange={(event) => setSearch(event.target.value)} />
             <button className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink" type="submit" aria-label="Search"><Search className="h-4 w-4" aria-hidden /></button>

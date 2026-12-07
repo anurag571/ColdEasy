@@ -297,10 +297,10 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
             ))}
           </ul>
         )}
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-4 flex min-w-0 flex-wrap gap-2">
           {(['details', 'variants', 'photos', 'specs', 'highlights', 'faqs', 'history'] as Tab[]).map((item) => (
-            <button key={item} type="button" className={`rounded-full px-3 py-1 text-sm ${tab === item ? 'bg-ink text-cream' : 'border border-ink/15'}`} onClick={() => (item === 'history' ? loadHistory() : setTab(item))}>
-              {item}
+            <button key={item} type="button" data-tab={item} className={`rounded-full px-3 py-1 text-sm ${tab === item ? 'bg-ink text-cream' : 'border border-ink/15'}`} onClick={() => (item === 'history' ? loadHistory() : setTab(item))}>
+              {{ details: 'Details', variants: 'Variants', photos: 'Photos', specs: 'Specs', highlights: 'Highlights', faqs: 'FAQs', history: 'History' }[item]}
             </button>
           ))}
         </div>

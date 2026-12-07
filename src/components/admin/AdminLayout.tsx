@@ -33,13 +33,18 @@ function stagingHost(): boolean {
   return host === 'cold-easy.vercel.app' || host === 'localhost' || host === '127.0.0.1';
 }
 
-function crumbs(hash: string): { label: string; href?: string }[] {
+function crumbs(hash: string, productName?: string | null): { label: string; href?: string }[] {
   const path = hash.split('?')[0].replace(/^#\/?/, '');
   const parts = path.split('/').filter(Boolean);
   if (parts[0] !== 'admin') return [{ label: 'Home', href: '/#/admin' }];
   const trail: { label: string; href?: string }[] = [{ label: 'Home', href: '/#/admin' }];
   if (parts[1]) trail.push({ label: parts[1][0].toUpperCase() + parts[1].slice(1), href: `/#/admin/${parts[1]}` });
-  if (parts[2]) trail.push({ label: decodeURIComponent(parts[2]) });
+  if (parts[2]) {
+    const raw = decodeURIComponent(parts[2]);
+    const settingsLabel = raw === 'shop' ? 'Shop settings' : raw === 'alerts' ? 'Alerts' : raw;
+    const label = parts[1] === 'products' && productName ? productName : parts[1] === 'settings' ? settingsLabel : raw;
+    trail.push({ label });
+  }
   return trail;
 }
 
@@ -126,6 +131,7 @@ function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
+  const [productName, setProductName] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -174,6 +180,22 @@ function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const parts = (hash.split('?')[0].replace(/^#\/?/, '').split('/').filter(Boolean));
+    if (!supabase || parts[1] !== 'products' || !parts[2]) {
+      setProductName(null);
+      return;
+    }
+    let cancelled = false;
+    const slug = decodeURIComponent(parts[2]);
+    supabase.from('products').select('name').eq('slug', slug).maybeSingle().then(({ data }) => {
+      if (!cancelled) setProductName(data?.name ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hash]);
+
+  useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
     let cancelled = false;
     supabase.auth.getUser().then(async ({ data }) => {
@@ -199,7 +221,7 @@ function Shell({ children }: { children: ReactNode }) {
     );
   }
 
-  const trail = crumbs(hash);
+  const trail = crumbs(hash, productName);
 
   return (
     <div className={`min-h-screen md:grid ${collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[15rem_1fr]'}`}>

@@ -395,7 +395,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         </label>
         <div id="quote-lines" className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}>
           {lines.map((line, index) => (
-            <div key={index} className="grid gap-2 rounded-2xl border border-ink/8 bg-white p-3 shadow-sm md:grid-cols-6">
+            <div key={index} className="grid min-w-0 gap-2 rounded-2xl border border-ink/8 bg-white p-3 shadow-sm md:grid-cols-6 [&>*]:min-w-0 [&>*]:w-full">
               <select value={line.kind} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, kind: event.target.value as Line['kind'] } : item))}>
                 <option value="catalogue">Catalogue</option>
                 <option value="custom_goods">Custom goods</option>
