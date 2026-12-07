@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog, EmptyState, IstTime, plainStaffError } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { StatusBadge } from '../components/admin/ui/primitives';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -56,7 +58,7 @@ export function AdminInventoryPage() {
   const session = useAdminSession();
   const canAdjust = session.status === 'ready' && (session.role === 'owner' || session.role === 'operations' || session.role === 'developer');
   const [rows, setRows] = useState<InventoryRow[]>([]);
-  const [error, setError] = useState('');
+  const toast = useAdminToast();
   const [filter, setFilter] = useState(hashFilter);
   const [adjusting, setAdjusting] = useState<InventoryRow | null>(null);
   const [levelFor, setLevelFor] = useState<InventoryRow | null>(null);
@@ -68,13 +70,12 @@ export function AdminInventoryPage() {
     if (!supabase || session.status !== 'ready') return;
     const { data, error: rpcError } = await supabase.rpc('admin_inventory');
     if (rpcError) {
-      setError(plainStaffError(rpcError.message));
+      toast(plainStaffError(rpcError.message), 'error');
       setRows([]);
       return;
     }
-    setError('');
     setRows((data ?? []) as InventoryRow[]);
-  }, [session.status]);
+  }, [session.status, toast]);
 
   useEffect(() => {
     load();
@@ -107,13 +108,12 @@ export function AdminInventoryPage() {
         title="Inventory"
         help="Stock changes are written to a ledger. The quantity on the product updates only from that ledger."
       >
-        {error && <p className="mb-4 text-sm text-chilli">{error}</p>}
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-4 inline-flex max-w-full overflow-x-auto rounded-full border border-ink/8 bg-white p-1 shadow-sm">
           {(['all', 'low', 'wrong'] as const).map((item) => (
             <button
               key={item}
               type="button"
-              className={`rounded-full border px-3 py-2 text-sm ${filter === item ? 'border-leaf bg-leaf/10' : 'border-ink/15 bg-white'}`}
+              className={`min-h-11 rounded-full px-3 text-sm ${filter === item ? 'bg-ink text-cream' : 'text-ink'}`}
               onClick={() => setFilter(item)}
             >
               {item === 'all' ? 'All' : item === 'low' ? 'Low stock' : 'Wrong status'}
@@ -124,7 +124,7 @@ export function AdminInventoryPage() {
           <EmptyState>{filter === 'all' ? 'No variants yet.' : 'Nothing in this filter.'}</EmptyState>
         ) : (
           <>
-            <div className="hidden md:block">
+            <div className="hidden overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm md:block">
               <table className="w-full text-left text-sm">
                 <thead className="text-xs uppercase text-ink-60">
                   <tr>
@@ -146,7 +146,7 @@ export function AdminInventoryPage() {
             </div>
             <ul className="space-y-3 md:hidden">
               {visible.map((row) => (
-                <li key={row.sku} className="rounded-2xl border border-ink/10 bg-cream p-4">
+                <li key={row.sku} className="rounded-2xl border border-ink/8 bg-white p-4 shadow-sm">
                   <CardBody row={row} canAdjust={canAdjust} onAdjust={setAdjusting} onLevel={setLevelFor} onHistory={setHistoryFor} />
                 </li>
               ))}
@@ -205,7 +205,7 @@ function CardBody({
           Ledger total {row.ledger_sum} does not match stock {row.stock_qty}. Do not adjust until this is checked.
         </p>
       )}
-      <p className="mt-2 text-sm">Stock {row.stock_qty} · low at {row.low_stock_at} · {row.status.replaceAll('_', ' ')}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Stock {row.stock_qty} · low at {row.low_stock_at} · <StatusBadge code={row.status} /></p>
       <p className="text-xs text-ink-60">
         {row.last_at ? (
           <>
@@ -259,7 +259,7 @@ function RowView(props: {
         <td>{row.sku}</td>
         <td>{row.stock_qty}</td>
         <td>{row.low_stock_at}</td>
-        <td>{row.status.replaceAll('_', ' ')}</td>
+        <td><StatusBadge code={row.status} /></td>
         <td className="text-xs text-ink-60">
           {row.last_at ? (
             <>
