@@ -11,6 +11,7 @@ import {
   Settings,
   Shield,
   Store,
+  Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Orders', hash: '#/admin/orders', roles: ['owner', 'operations', 'support'], icon: Truck },
   { label: 'Customers', hash: '#/admin/customers', roles: ['owner', 'operations', 'support'], icon: Building2 },
   { label: 'Products', hash: '#/admin/products', roles: ['owner', 'operations', 'marketing', 'support'], icon: Package },
+  { label: 'Coupons', hash: '#/admin/coupons', roles: ['owner', 'operations', 'marketing', 'support'], icon: Ticket },
   { label: 'Inventory', hash: '#/admin/inventory', roles: ['owner', 'operations', 'support'], icon: ClipboardList },
   { label: 'Team', hash: '#/admin/team', roles: ['owner'], icon: Users },
   { label: 'Audit', hash: '#/admin/audit', roles: ['owner', 'operations'], icon: ScrollText },

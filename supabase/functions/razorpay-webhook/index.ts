@@ -175,12 +175,15 @@ async function applyEvent(
 async function notifyPaid(razorpayOrderId: string) {
   try {
     const client = serviceClient();
-    const { data } = await client.from('orders').select('id, order_no, public_token, total_paise, contact_id').eq('razorpay_order_id', razorpayOrderId).maybeSingle();
+    const { data } = await client.from('orders').select('id, order_no, public_token, total_paise, discount_paise, coupon_code, contact_id').eq('razorpay_order_id', razorpayOrderId).maybeSingle();
     if (!data) return;
     const { data: contact } = await client.from('contacts').select('email').eq('id', data.contact_id).maybeSingle();
     const { data: items } = await client.from('order_items').select('name, qty').eq('order_id', data.id);
     const site = Deno.env.get('SITE_URL') ?? '';
     const lines = (items ?? []).map((item) => `${item.qty} x ${item.name}`).join('\n');
+    const discountLine = data.discount_paise
+      ? `Discount (${data.coupon_code ?? 'code'}): ${data.discount_paise} paise\n`
+      : '';
     const link = `${site}/order/${data.public_token}`;
     const { data: environment } = await client.rpc('alert_environment');
     const production = environment === 'production';
@@ -191,8 +194,8 @@ async function notifyPaid(razorpayOrderId: string) {
       await sendEmail({
         to: customerTo,
         subject,
-        text: `Order ${data.order_no}\n${lines}\nTotal paise: ${data.total_paise}\n${link}\nWhatsApp: https://wa.me/919182968542`,
-        html: `<p>Order ${data.order_no}</p><pre>${lines}</pre><p>Total paise: ${data.total_paise}</p><p><a href="${link}">View order</a></p><p><a href="https://wa.me/919182968542">WhatsApp support</a></p>`,
+        text: `Order ${data.order_no}\n${lines}\n${discountLine}Total paise: ${data.total_paise}\n${link}\nWhatsApp: https://wa.me/919182968542`,
+        html: `<p>Order ${data.order_no}</p><pre>${lines}</pre>${data.discount_paise ? `<p>Discount (${data.coupon_code ?? 'code'}): ${data.discount_paise} paise</p>` : ''}<p>Total paise: ${data.total_paise}</p><p><a href="${link}">View order</a></p><p><a href="https://wa.me/919182968542">WhatsApp support</a></p>`,
         idempotencyKey: `order-${data.order_no}`,
       });
     }

@@ -61,4 +61,6 @@ Deno.test('checkout schema rejects an extra field and a bad pincode', () => {
     false,
   );
   assertEquals(checkoutSchema.safeParse({ ...base, items: [] }).success, false);
+  assertEquals(checkoutSchema.safeParse({ ...base, coupon_code: 'social10' }).success, true);
+  assertEquals(checkoutSchema.safeParse({ ...base, discount_paise: 100 }).success, false);
 });

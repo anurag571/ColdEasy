@@ -10,6 +10,8 @@ interface OrderView {
   status?: string;
   items?: { name: string; qty: number; line_total_paise: number }[];
   subtotal_paise?: number;
+  discount_paise?: number;
+  coupon_code?: string | null;
   shipping_paise?: number;
   total_paise?: number;
   paid_paise?: number;
@@ -89,6 +91,9 @@ export const OrderConfirmationPage: React.FC<{ orderId: string }> = ({ orderId }
             ))}
             <div className="border-t border-ink/10 pt-3 text-sm">
               <p>{t('checkout.subtotal')}: {formatInrFromPaise(order.subtotal_paise ?? 0)}</p>
+              {order.discount_paise ? (
+                <p>Discount ({order.coupon_code}): −{formatInrFromPaise(order.discount_paise)}</p>
+              ) : null}
               <p>{t('checkout.shipping')}: {formatInrFromPaise(order.shipping_paise ?? 0)}</p>
               <p className="font-heading font-bold">{t('checkout.total_short')}: {formatInrFromPaise(order.total_paise ?? 0)}</p>
               <p>Paid {formatInrFromPaise(order.paid_paise ?? 0)}. Balance {formatInrFromPaise(order.balance_paise ?? 0)}.</p>

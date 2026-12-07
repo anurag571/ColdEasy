@@ -28,6 +28,8 @@ type Counts = {
   oversold?: number;
   products_draft_ready?: number;
   products_missing_photos?: number;
+  coupons_ending_2d?: number;
+  coupons_90_used?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -156,6 +158,18 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Oversold orders',
     help: 'A sale could not take the full quantity. Add a note once it is handled.',
     href: '/#/admin/orders?tab=all',
+  },
+  {
+    key: 'coupons_ending_2d',
+    title: 'Coupon ending in 2 days',
+    help: 'This campaign is about to stop taking the code.',
+    href: '/#/admin/coupons',
+  },
+  {
+    key: 'coupons_90_used',
+    title: 'Coupon 90% used',
+    help: 'Reserved and redeemed uses are at least 90% of the limit.',
+    href: '/#/admin/coupons',
   },
   {
     key: 'alerts_failed_24h',
