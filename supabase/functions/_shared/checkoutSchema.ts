@@ -39,6 +39,26 @@ export const checkoutSchema = z
     utm: z.record(z.string(), z.string().max(100)).optional(),
     turnstile_token: z.string().optional(),
     website: z.string().optional(),
+    coupon_code: z.string().regex(/^[A-Za-z0-9]{4,20}$/).optional(),
+  })
+  .strict();
+
+export const couponPreviewSchema = z
+  .object({
+    action: z.literal('coupon_preview'),
+    items: z
+      .array(
+        z
+          .object({
+            sku: z.string().regex(/^[A-Z0-9-]+$/),
+            qty: z.number().int().min(1).max(20),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(10),
+    coupon_code: z.string().regex(/^[A-Za-z0-9]{4,20}$/),
+    mobile: z.string().min(10).max(16).optional(),
   })
   .strict();
 

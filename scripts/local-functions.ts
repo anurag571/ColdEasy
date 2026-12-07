@@ -5,6 +5,8 @@ import { productionDeps as publicDeps } from '../supabase/functions/quote-public
 import { handleOrders } from '../supabase/functions/admin-orders/orders.ts';
 import { productionDeps as orderDeps } from '../supabase/functions/admin-orders/index.ts';
 import { handleOrderStatus } from '../supabase/functions/order-status/index.ts';
+import { handleCheckout } from '../supabase/functions/checkout/index.ts';
+import { handleVerify } from '../supabase/functions/checkout-verify/index.ts';
 
 const port = 8787;
 
@@ -14,6 +16,8 @@ Deno.serve({ port, hostname: '127.0.0.1' }, (req) => {
   if (path === '/quote-public') return handleQuotePublic(req, publicDeps());
   if (path === '/admin-orders') return handleOrders(req, orderDeps(req));
   if (path === '/order-status') return handleOrderStatus(req);
+  if (path === '/checkout') return handleCheckout(req);
+  if (path === '/checkout-verify') return handleVerify(req);
   return new Response(JSON.stringify({ error: 'not_found' }), {
     status: 404,
     headers: { 'content-type': 'application/json' },

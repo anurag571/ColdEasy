@@ -39,6 +39,7 @@ import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminCustomersPage } from './pages/AdminCustomersPage';
 import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
+import { AdminCouponsPage } from './pages/AdminCouponsPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
 import { AdminNewProductPage } from './pages/AdminNewProductPage';
 import { AdminProductEditorPage } from './pages/AdminProductEditorPage';
@@ -56,6 +57,7 @@ import { applyLegacyRedirect, installLinkInterceptor, useLocation } from './lib/
 import { matchRoute } from './routes';
 import { track } from './lib/track';
 import { useDocumentMeta } from './lib/useDocumentMeta';
+import { rememberCoupon } from './lib/couponSession';
 import { rememberUtm } from './lib/submitLead';
 
 function AppContent() {
@@ -97,6 +99,7 @@ function AppContent() {
   useEffect(() => {
     if (isAdminView) return;
     rememberUtm();
+    rememberCoupon();
     track('page_view', { page_path: location.pathname });
   }, [isAdminView, location.pathname, location.search, location.hash]);
 
@@ -132,6 +135,9 @@ function AppContent() {
       }
       if (adminPath === '#/admin/settings/shop' || adminPath === '#admin/settings/shop') {
         return <AdminShopSettingsPage />;
+      }
+      if (adminPath === '#/admin/coupons' || adminPath === '#admin/coupons' || adminPath.startsWith('#/admin/coupons/') || adminPath.startsWith('#admin/coupons/')) {
+        return <AdminCouponsPage />;
       }
       if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
       if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
