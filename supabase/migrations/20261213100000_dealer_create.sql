@@ -2,6 +2,63 @@
 -- organisation that is already a customer. Writes stay service-role.
 -- Numbered before the coupons migration so the two still sort.
 
+-- One list of names and the codes they return. A territory code is valid
+-- when this function returns it. Dadra & Nagar Haveli and Daman & Diu (26),
+-- Andaman & Nicobar (35) and Ladakh (38) were missing from the first list.
+create or replace function app.state_code(p_name text)
+returns char(2)
+language sql
+immutable
+set search_path = ''
+as $$
+  select states.code
+  from (values
+    ('jammu and kashmir', '01'::char(2)),
+    ('jammu & kashmir', '01'),
+    ('himachal pradesh', '02'),
+    ('punjab', '03'),
+    ('chandigarh', '04'),
+    ('uttarakhand', '05'),
+    ('haryana', '06'),
+    ('delhi', '07'),
+    ('rajasthan', '08'),
+    ('uttar pradesh', '09'),
+    ('bihar', '10'),
+    ('sikkim', '11'),
+    ('arunachal pradesh', '12'),
+    ('nagaland', '13'),
+    ('manipur', '14'),
+    ('mizoram', '15'),
+    ('tripura', '16'),
+    ('meghalaya', '17'),
+    ('assam', '18'),
+    ('west bengal', '19'),
+    ('jharkhand', '20'),
+    ('odisha', '21'),
+    ('orissa', '21'),
+    ('chhattisgarh', '22'),
+    ('madhya pradesh', '23'),
+    ('gujarat', '24'),
+    ('dadra and nagar haveli and daman and diu', '26'),
+    ('dadra & nagar haveli and daman & diu', '26'),
+    ('maharashtra', '27'),
+    ('karnataka', '29'),
+    ('goa', '30'),
+    ('lakshadweep', '31'),
+    ('kerala', '32'),
+    ('tamil nadu', '33'),
+    ('puducherry', '34'),
+    ('andaman and nicobar islands', '35'),
+    ('andaman & nicobar islands', '35'),
+    ('telangana', '36'),
+    ('andhra pradesh', '37'),
+    ('ladakh', '38')
+  ) as states(name, code)
+  where states.name = lower(btrim(coalesce(p_name, '')))
+     or states.code::text = btrim(coalesce(p_name, ''))
+  limit 1;
+$$;
+
 create or replace function public.admin_create_dealer(p_actor uuid, p jsonb)
 returns jsonb
 language plpgsql
@@ -26,6 +83,8 @@ declare
   v_mobile text;
   v_contact_name text;
   v_email text;
+  v_linked_name text;
+  v_contact_existing boolean := false;
   v_attaching boolean := false;
 begin
   perform app.assert_staff(p_actor, array['owner', 'operations']::public.admin_role[]);
@@ -92,7 +151,8 @@ begin
     end if;
     if v_existing is not null then
       if v_archived then
-        raise exception 'That organisation is not open' using errcode = '42501';
+        raise exception 'This GSTIN belongs to archived customer %. Restore it in Customers first.', v_existing_name
+          using errcode = '42501';
       end if;
       return jsonb_build_object(
         'existing', true,
@@ -122,8 +182,12 @@ begin
            or (not o.is_archived and lower(o.name) = lower(v_name) and lower(o.state) = lower(v_state))
         order by case when v_gstin is not null and o.gstin = v_gstin then 0 else 1 end
         limit 1;
-        if v_existing is null or v_archived then
+        if v_existing is null then
           raise exception 'That organisation is not open' using errcode = '42501';
+        end if;
+        if v_archived then
+          raise exception 'This GSTIN belongs to archived customer %. Restore it in Customers first.', v_existing_name
+            using errcode = '42501';
         end if;
         return jsonb_build_object(
           'existing', true,
@@ -151,7 +215,7 @@ begin
   end if;
   if exists (
     select 1 from unnest(v_states) as code
-    where code::text !~ '^(0[1-9]|1[0-9]|2[0-4]|27|29|3[0-4]|36|37)$'
+    where app.state_code(code::text) is null
   ) then
     raise exception 'Choose a territory state' using errcode = '42501';
   end if;
@@ -195,16 +259,19 @@ begin
     if v_email is not null and v_email !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
       raise exception 'Enter a valid email' using errcode = '42501';
     end if;
-    select c.id into v_contact from public.contacts c where c.mobile_e164 = v_mobile;
+    select c.id, c.name into v_contact, v_linked_name
+    from public.contacts c
+    where c.mobile_e164 = v_mobile;
     if v_contact is null then
       insert into public.contacts (mobile_e164, name, email)
       values (v_mobile, v_contact_name, v_email)
-      returning id into v_contact;
+      returning id, name into v_contact, v_linked_name;
     else
+      -- An existing person keeps their name. Email is filled only when blank.
       update public.contacts
-      set name = v_contact_name,
-          email = coalesce(v_email, email)
+      set email = coalesce(email, v_email)
       where id = v_contact;
+      v_contact_existing := true;
     end if;
     update public.organisation_contacts
     set is_primary = false
@@ -216,7 +283,9 @@ begin
     'existing', false,
     'organisation_id', v_id,
     'name', v_existing_name,
-    'already_dealer', false
+    'already_dealer', false,
+    'contact_existing', v_contact_existing,
+    'contact_name', v_linked_name
   );
 end;
 $$;

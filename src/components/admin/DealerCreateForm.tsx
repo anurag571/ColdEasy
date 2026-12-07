@@ -79,10 +79,19 @@ export function DealerCreateForm({ onCreated }: { onCreated: (organisationId: st
       toast(result.error ?? 'That could not be saved.', 'error');
       return;
     }
-    const created = result.result as { existing?: boolean; organisation_id?: string; name?: string };
+    const created = result.result as {
+      existing?: boolean;
+      organisation_id?: string;
+      name?: string;
+      contact_existing?: boolean;
+      contact_name?: string | null;
+    };
     if (created.existing && created.organisation_id && created.name) {
       setDuplicate({ organisation_id: created.organisation_id, name: created.name });
       return;
+    }
+    if (created.contact_existing) {
+      toast(`Linked existing contact ${created.contact_name ?? ''} (name not changed)`);
     }
     if (created.organisation_id) onCreated(created.organisation_id);
   }
@@ -98,6 +107,10 @@ export function DealerCreateForm({ onCreated }: { onCreated: (organisationId: st
     if (!result.ok) {
       toast(result.error ?? 'That could not be saved.', 'error');
       return;
+    }
+    const linked = result.result as { contact_existing?: boolean; contact_name?: string | null };
+    if (linked.contact_existing) {
+      toast(`Linked existing contact ${linked.contact_name ?? ''} (name not changed)`);
     }
     onCreated(duplicate.organisation_id);
   }
