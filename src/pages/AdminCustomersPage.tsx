@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
-import { Card } from '../components/admin/ui/primitives';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Button, Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { callDealerDesk } from '../lib/dealerDesk';
 import { callQuoteDesk } from '../lib/quoteDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -14,6 +16,11 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   const [contacts, setContacts] = useState<{ id: string; name: string | null; mobile_e164: string | null }[]>([]);
   const [orgs, setOrgs] = useState<{ id: string; name: string; gstin: string | null }[]>([]);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  const [isDealer, setIsDealer] = useState<boolean | null>(null);
+  const [making, setMaking] = useState(false);
+  const toast = useAdminToast();
+  const role = session.status === 'ready' ? session.role : '';
+  const canMakeDealer = role === 'owner' || role === 'operations';
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready' || contactId || orgId) return;
@@ -35,13 +42,51 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
     }
   }, [session.status, contactId, orgId]);
 
+  useEffect(() => {
+    if (!supabase || !orgId || !canMakeDealer) {
+      setIsDealer(null);
+      return;
+    }
+    supabase.from('dealer_profiles').select('organisation_id').eq('organisation_id', orgId).maybeSingle().then(({ data, error }) => {
+      if (error) {
+        setIsDealer(null);
+        return;
+      }
+      setIsDealer(Boolean(data));
+    });
+  }, [orgId, canMakeDealer]);
+
+  async function makeDealer() {
+    if (!orgId) return;
+    const organisation = detail?.organisation as { state_code?: string } | undefined;
+    setMaking(true);
+    const result = await callDealerDesk({
+      action: 'create_dealer',
+      dealer: {
+        organisation_id: orgId,
+        ...(organisation?.state_code ? { territory_state_codes: [organisation.state_code] } : {}),
+      },
+    });
+    setMaking(false);
+    if (!result.ok) {
+      toast(result.error ?? 'That could not be saved.', 'error');
+      return;
+    }
+    window.location.hash = `#/admin/dealers/${orgId}`;
+  }
+
   const needle = query.trim().toLowerCase();
   const shownContacts = contacts.filter((row) => `${row.name ?? ''} ${row.mobile_e164 ?? ''}`.toLowerCase().includes(needle));
   const shownOrgs = orgs.filter((row) => `${row.name} ${row.gstin ?? ''}`.toLowerCase().includes(needle));
 
   return (
     <AdminLayout>
-      <AdminPage title={contactId ? 'Customer' : orgId ? 'Organisation' : 'Customers'}>
+      <AdminPage
+        title={contactId ? 'Customer' : orgId ? 'Organisation' : 'Customers'}
+        actions={orgId && canMakeDealer && isDealer === false ? (
+          <Button type="button" loading={making} onClick={() => void makeDealer()}>Make dealer</Button>
+        ) : null}
+      >
         {!contactId && !orgId && (
           <>
             <input className="mb-4 w-full rounded-full border border-ink/8 bg-white px-4 py-2 text-sm shadow-sm" placeholder="Name, phone or GSTIN" value={query} onChange={(event) => setQuery(event.target.value)} />

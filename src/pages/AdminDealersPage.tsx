@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DealerCreateForm } from '../components/admin/DealerCreateForm';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
@@ -45,6 +46,7 @@ export function AdminDealersPage() {
   const [manager, setManager] = useState('');
   const [followUp, setFollowUp] = useState(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('followup') === '1');
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
   const canExport = role === 'owner' || role === 'operations';
   const showTier = role === 'owner' || role === 'operations';
 
@@ -93,8 +95,16 @@ export function AdminDealersPage() {
       <AdminPage
         title="Dealers"
         help="Internal register. Dealers do not sign in."
-        actions={canExport ? <Button variant="secondary" type="button" onClick={() => void exportDealers()}>Export</Button> : null}
+        actions={canExport ? (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => setCreating(true)}>New dealer</Button>
+            <Button variant="secondary" type="button" onClick={() => void exportDealers()}>Export</Button>
+          </div>
+        ) : null}
       >
+        {creating && canExport ? (
+          <DealerCreateForm onCreated={(organisationId) => { window.location.hash = `#/admin/dealers/${organisationId}`; }} />
+        ) : null}
         <div className="mb-4 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Status">
             <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -131,7 +141,7 @@ export function AdminDealersPage() {
           </label>
         </div>
         <DataTable
-          empty={<EmptyState>No dealers in this list.</EmptyState>}
+          empty={<EmptyState>{rows.length === 0 ? 'No dealers yet. Add one, or convert a distributor lead from Leads.' : 'No dealers in this list.'}</EmptyState>}
           columns={[
             { key: 'name', label: 'Name', render: (row) => String(row.name) },
             { key: 'status', label: 'Status', render: (row) => <StatusBadge code={String(row.status)} /> },

@@ -38,6 +38,28 @@ Deno.test('a document link lasts 300 seconds', async () => {
   assertEquals(harness.ttl, [SIGNED_URL_TTL_SECONDS]);
 });
 
+Deno.test('marketing and support cannot create a dealer', async () => {
+  for (const role of ['marketing', 'support']) {
+    const response = await handleDealers(post({ action: 'create_dealer', dealer: {} }), deps({
+      caller: async () => ({ id: 'staff-1', aal: 'aal2', role, active: true }),
+    }));
+    assertEquals(response.status, 403);
+  }
+});
+
+Deno.test('operations creates a dealer through admin_create_dealer', async () => {
+  let rpc = '';
+  const response = await handleDealers(post({ action: 'create_dealer', dealer: { name: 'Desk' } }), deps({
+    caller: async () => ({ id: 'ops-1', aal: 'aal2', role: 'operations', active: true }),
+    call: async (name) => {
+      rpc = name;
+      return { organisation_id: 'org-1', existing: false };
+    },
+  }));
+  assertEquals(response.status, 200);
+  assertEquals(rpc, 'admin_create_dealer');
+});
+
 Deno.test('documents are PDF, JPG, or PNG and at most 10 MB', () => {
   assertEquals(documentRefusal('image/webp', 1000), 'Use a PDF, JPG, or PNG.');
   assertEquals(documentRefusal('application/pdf', 10 * 1024 * 1024 + 1), 'The file must be 10 MB or smaller.');
