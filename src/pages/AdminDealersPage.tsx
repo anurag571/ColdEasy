@@ -46,6 +46,7 @@ export function AdminDealersPage() {
   const [followUp, setFollowUp] = useState(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('followup') === '1');
   const [search, setSearch] = useState('');
   const canExport = role === 'owner' || role === 'operations';
+  const showTier = role === 'owner' || role === 'operations';
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
@@ -107,12 +108,14 @@ export function AdminDealersPage() {
               {INDIAN_STATES.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
             </select>
           </Field>
-          <Field label="Tier">
-            <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={tier} onChange={(event) => setTier(event.target.value)}>
-              <option value="">All</option>
-              {tiers.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </Field>
+          {showTier && (
+            <Field label="Tier">
+              <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={tier} onChange={(event) => setTier(event.target.value)}>
+                <option value="">All</option>
+                {tiers.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Account manager">
             <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={manager} onChange={(event) => setManager(event.target.value)}>
               <option value="">All</option>
@@ -133,7 +136,7 @@ export function AdminDealersPage() {
             { key: 'name', label: 'Name', render: (row) => String(row.name) },
             { key: 'status', label: 'Status', render: (row) => <StatusBadge code={String(row.status)} /> },
             { key: 'territory', label: 'Territory', render: (row) => String(row.territory) },
-            { key: 'tier', label: 'Tier', render: (row) => String(row.tier_name ?? '—') },
+            ...(showTier ? [{ key: 'tier', label: 'Tier', render: (row: Record<string, unknown>) => String(row.tier_name ?? '—') }] : []),
             { key: 'manager', label: 'Account manager', render: (row) => String(row.account_manager_name ?? '—') },
             { key: 'last', label: 'Last order', render: (row) => String(row.last_order_on ?? '—') },
             { key: 'sales', label: 'Sales this FY', render: (row) => row.fy_sales_paise == null ? '—' : <Money paise={Number(row.fy_sales_paise)} /> },
@@ -158,7 +161,7 @@ export function AdminDealersPage() {
                 <StatusBadge code={String(row.status)} />
               </div>
               <p className="mt-1 break-words">{String(row.territory)}</p>
-              <p className="mt-1 text-xs text-ink-60">{String(row.tier_name ?? 'No tier')} · {String(row.next_follow_up_on ?? 'No follow-up')}</p>
+              <p className="mt-1 text-xs text-ink-60">{showTier ? `${String(row.tier_name ?? 'No tier')} · ` : ''}{String(row.next_follow_up_on ?? 'No follow-up')}</p>
             </>
           )}
         />

@@ -28,7 +28,7 @@ insert into organisations (id, name, type, state, state_code) values
   ('00000000-0000-0000-0000-000000000b13', 'Third Dealer', 'dealer', 'Telangana', '36'),
   ('00000000-0000-0000-0000-000000000b14', 'Existing GSTIN Dealer', 'distributor', 'Telangana', '36');
 
-update organisations set gstin = '36AAPFU0939F4ZT' where id = '00000000-0000-0000-0000-000000000b14';
+update organisations set gstin = '36AAPFU0939FAZN' where id = '00000000-0000-0000-0000-000000000b14';
 
 insert into dealer_profiles (organisation_id, territory_state_codes, territory_districts) values
   ('00000000-0000-0000-0000-000000000b11', array['36']::char(2)[], array['Hyderabad']),
@@ -62,15 +62,15 @@ select throws_ok(
 );
 
 insert into dealer_price_tiers (id, name, discount_bps) values
-  ('00000000-0000-0000-0000-000000000b21', 'Dealer Standard', 1200);
+  ('00000000-0000-0000-0000-000000000b21', 'pgTAP Dealer 1200', 1200);
 
 update product_variants
 set price_paise = 399000, price_floor_paise = 300000, mrp_paise = 450000
 where sku = 'CE-BOX';
 
-update organisations set gstin = '36AAPFU0939F1ZW' where id = '00000000-0000-0000-0000-000000000b11';
-update organisations set gstin = '36AAPFU0939F2ZV' where id = '00000000-0000-0000-0000-000000000b12';
-update organisations set gstin = '36AAPFU0939F3ZU' where id = '00000000-0000-0000-0000-000000000b13';
+update organisations set gstin = '36AAPFU0939F7ZQ' where id = '00000000-0000-0000-0000-000000000b11';
+update organisations set gstin = '36AAPFU0939F8ZP' where id = '00000000-0000-0000-0000-000000000b12';
+update organisations set gstin = '36AAPFU0939F9ZO' where id = '00000000-0000-0000-0000-000000000b13';
 
 insert into contacts (id, mobile_e164, name) values
   ('00000000-0000-0000-0000-000000000b31', '+919811130001', 'First Contact'),
@@ -78,7 +78,7 @@ insert into contacts (id, mobile_e164, name) values
   ('00000000-0000-0000-0000-000000000b33', '+919811130003', 'Third Contact'),
   ('00000000-0000-0000-0000-000000000b34', '+919811130004', 'Linked Contact');
 
-update contacts set gstin = '36AAPFU0939F4ZT' where id = '00000000-0000-0000-0000-000000000b34';
+update contacts set gstin = '36AAPFU0939FAZN' where id = '00000000-0000-0000-0000-000000000b34';
 
 insert into organisation_contacts (organisation_id, contact_id, is_primary) values
   ('00000000-0000-0000-0000-000000000b11', '00000000-0000-0000-0000-000000000b31', true),
@@ -232,7 +232,7 @@ select is(
   'converting the same lead again does not create another organisation'
 );
 select is((select status from leads where id = '00000000-0000-0000-0000-000000000b41'), 'qualified', 'the lead is qualified');
-select is((select count(*) from organisations where gstin = '36AAPFU0939F4ZT'), 1::bigint, 'the GSTIN still belongs to one organisation');
+select is((select count(*) from organisations where gstin = '36AAPFU0939FAZN'), 1::bigint, 'the GSTIN still belongs to one organisation');
 
 create temp table quote_ids (id uuid);
 insert into quote_ids

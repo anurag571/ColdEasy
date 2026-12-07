@@ -59,6 +59,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
   const leadId = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('lead');
+  const orgParam = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('org');
   const [orgName, setOrgName] = useState('');
   const [orgType, setOrgType] = useState('fpo');
   const [state, setState] = useState('');
@@ -135,6 +136,28 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
       setAdvancePercent(Math.round(data.quote_default_advance_bps / 100));
       setTerms((current) => current || data.quote_default_terms || '');
     });
+    if (orgParam && (!quoteNo || quoteNo === 'new')) {
+      supabase.from('organisations').select('id, name, type, state, gstin').eq('id', orgParam).maybeSingle().then(({ data }) => {
+        if (!data) return;
+        setOrgId(data.id);
+        setOrgName(data.name);
+        setOrgType(data.type);
+        setState(data.state);
+        setSiteState((current) => current || data.state);
+        setGstin(data.gstin ?? '');
+      });
+      supabase.from('organisation_contacts').select('contact_id').eq('organisation_id', orgParam).eq('is_primary', true).limit(1).maybeSingle().then(({ data }) => {
+        if (data?.contact_id) setContactId(data.contact_id);
+      });
+      supabase.from('organisation_sites').select('id, ship_line1, city, state, pincode').eq('organisation_id', orgParam).limit(1).maybeSingle().then(({ data }) => {
+        if (!data) return;
+        setSiteId(data.id);
+        setSiteLine(data.ship_line1 ?? '');
+        setSiteCity(data.city ?? '');
+        setSiteState(data.state ?? '');
+        setSitePin(data.pincode ?? '');
+      });
+    }
     if (leadId) {
       supabase.from('leads').select('id, contact_id, organisation, state, quantity, product_id').eq('id', leadId).maybeSingle().then(({ data }) => {
         if (!data) return;
@@ -184,7 +207,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         }
       });
     }
-  }, [session.status, leadId, quoteNo]);
+  }, [session.status, leadId, orgParam, quoteNo]);
 
   const totals = useMemo(() => {
     const rows = lines.map((line) => {

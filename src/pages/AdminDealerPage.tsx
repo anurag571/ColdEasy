@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage, Money } from '../components/admin/AdminBits';
+import { AdminPage, ConfirmDialog, Money } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { Button, Card, Field, StatusBadge, Tabs, Timeline } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
@@ -65,6 +65,9 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
   const [docKind, setDocKind] = useState('agreement');
   const [orders, setOrders] = useState<{ order_no: string; status: string; total_paise: number }[]>([]);
   const [quotes, setQuotes] = useState<{ quote_no: string; status: string; total_paise: number }[]>([]);
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [terminateOpen, setTerminateOpen] = useState(false);
+  const [terminateReason, setTerminateReason] = useState('');
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -115,8 +118,8 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status, organisationId]);
 
-  async function setStatus(status: string) {
-    const result = await callDealerDesk({ action: 'set_status', organisation_id: organisationId, status });
+  async function setStatus(status: string, reason?: string) {
+    const result = await callDealerDesk({ action: 'set_status', organisation_id: organisationId, status, reason });
     if (!result.ok) {
       toast(result.error ?? 'That status could not be saved.', 'error');
       return;
@@ -221,12 +224,15 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
           <Card title="Overview">
             <p className="text-sm">Activate only when GSTIN, a primary contact, a site, a price tier, an agreement start date, and a verified agreement are all in place.</p>
             {desk && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 {profile.status === 'applicant' && <Button type="button" onClick={() => void setStatus('onboarding')}>Move to onboarding</Button>}
                 {profile.status === 'onboarding' && <Button type="button" onClick={() => void setStatus('active')}>Activate</Button>}
-                {profile.status === 'active' && <Button type="button" variant="secondary" onClick={() => void setStatus('suspended')}>Suspend</Button>}
+                {profile.status === 'active' && <Button type="button" variant="secondary" onClick={() => setSuspendOpen(true)}>Suspend</Button>}
                 {profile.status === 'suspended' && <Button type="button" onClick={() => void setStatus('active')}>Reactivate</Button>}
-                {owner && profile.status !== 'terminated' && <Button type="button" variant="danger" onClick={() => void setStatus('terminated')}>Terminate</Button>}
+                {desk && <a className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm font-semibold text-ink" href={`/#/admin/quotes/new?org=${organisationId}`}>New quotation</a>}
+                {owner && profile.status !== 'terminated' && (
+                  <Button type="button" variant="danger" className="sm:ml-auto" onClick={() => { setTerminateReason(''); setTerminateOpen(true); }}>Terminate</Button>
+                )}
               </div>
             )}
             {owner && profile.security_deposit_paise != null && <p className="mt-3 text-sm">Security deposit <Money paise={profile.security_deposit_paise} /></p>}
@@ -305,8 +311,8 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
                   {DOC_KINDS.map((kind) => <option key={kind} value={kind}>{kind.replaceAll('_', ' ')}</option>)}
                 </select>
               </Field>
-              <Field label="File" help="PDF, JPG, or PNG, up to 10 MB">
-                <input className="block w-full" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+                <Field label="File" help="PDF, JPG, or PNG, up to 10 MB">
+                <input id="dealer-document-file" className="block w-full" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
               </Field>
             </div>
             <ul className="space-y-2 text-sm">
@@ -339,6 +345,26 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
             <Timeline items={notes.map((item) => ({ title: item.body, actor: item.kind, time: formatIst(item.created_at) }))} />
           </Card>
         )}
+        <ConfirmDialog
+          open={suspendOpen}
+          title="Suspend this dealer"
+          body="New quotations will use the normal price until the dealer is active again."
+          confirmLabel="Suspend"
+          onCancel={() => setSuspendOpen(false)}
+          onConfirm={() => { setSuspendOpen(false); void setStatus('suspended'); }}
+        />
+        <ConfirmDialog
+          open={terminateOpen}
+          title="Terminate this dealer"
+          body="This is final. The dealer can't be reactivated."
+          confirmLabel="Terminate dealer"
+          danger
+          reason={terminateReason}
+          onReason={setTerminateReason}
+          reasonMin={10}
+          onCancel={() => setTerminateOpen(false)}
+          onConfirm={() => { setTerminateOpen(false); void setStatus('terminated', terminateReason.trim()); }}
+        />
         {tab === 'orders' && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Orders">
