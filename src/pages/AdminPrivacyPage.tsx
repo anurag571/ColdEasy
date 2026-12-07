@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Button, Card, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
@@ -31,7 +33,7 @@ export function AdminPrivacyPage() {
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [selected, setSelected] = useState<RequestRow | null>(null);
   const [note, setNote] = useState('');
-  const [error, setError] = useState('');
+  const toast = useAdminToast();
   const [confirmErase, setConfirmErase] = useState(false);
   const [tab, setTab] = useState<'requests' | 'log'>('requests');
   const [log, setLog] = useState<Array<{ export_kind: string; row_count: number; at: string }>>([]);
@@ -39,7 +41,7 @@ export function AdminPrivacyPage() {
   async function load() {
     if (!supabase) return;
     const { data, error: queryError } = await supabase.from('data_requests').select('id, ref_no, contact_id, type, status, due_at, identity_verified_at, outcome_note').order('due_at');
-    if (queryError) setError(guardMessage(queryError.message));
+    if (queryError) toast(guardMessage(queryError.message), 'error');
     setRows((data ?? []) as RequestRow[]);
   }
 
@@ -54,7 +56,7 @@ export function AdminPrivacyPage() {
       status: 'in_progress',
       outcome_note: note || 'Identity checked',
     }).eq('id', selected.id);
-    if (updateError) setError(guardMessage(updateError.message));
+    if (updateError) toast(guardMessage(updateError.message), 'error');
     await load();
   }
 
@@ -62,7 +64,7 @@ export function AdminPrivacyPage() {
     if (!supabase || !selected) return;
     const { data, error: rpcError } = await supabase.rpc('admin_export_contact_data', { p_contact_id: selected.contact_id });
     if (rpcError || !data) {
-      setError(rpcError ? guardMessage(rpcError.message) : 'No data');
+      toast(rpcError ? guardMessage(rpcError.message) : 'No data', 'error');
       return;
     }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -78,7 +80,7 @@ export function AdminPrivacyPage() {
     if (!supabase || !selected) return;
     const { error: rpcError } = await supabase.rpc('admin_erase_contact', { p_contact_id: selected.contact_id, p_request_id: selected.id });
     setConfirmErase(false);
-    if (rpcError) setError(guardMessage(rpcError.message));
+    if (rpcError) toast(guardMessage(rpcError.message), 'error');
     await load();
   }
 
@@ -93,27 +95,30 @@ export function AdminPrivacyPage() {
     <AdminLayout>
       <AdminPage title="Privacy" help="Data requests are due on the date shown. Green is more than 7 days, amber is inside 7, red is overdue.">
         <div className="mb-4 flex gap-2">
-          <button type="button" className="rounded-full border px-3 py-1 text-sm" onClick={() => setTab('requests')}>Requests</button>
-          <button type="button" className="rounded-full border px-3 py-1 text-sm" onClick={showLog}>Export log</button>
+          <Button variant={tab === 'requests' ? 'primary' : 'secondary'} type="button" onClick={() => setTab('requests')}>Requests</Button>
+          <Button variant={tab === 'log' ? 'primary' : 'secondary'} type="button" onClick={showLog}>Export log</Button>
         </div>
-        {error && <p className="mb-3 text-sm text-chilli">{error}</p>}
         {tab === 'log' ? (
-          <ul className="text-sm">{log.map((row) => <li key={row.at}>{row.at} · {row.export_kind} · {row.row_count} rows</li>)}</ul>
+          <Card title="Export log">
+            <ul className="space-y-1 text-sm">{log.map((row) => <li key={row.at}>{row.at} · {row.export_kind} · {row.row_count} rows</li>)}</ul>
+          </Card>
         ) : (
           <ul className="space-y-2">
             {rows.map((row) => (
               <li key={row.id}>
-                <button type="button" className="text-left text-sm" onClick={() => setSelected(row)}>
-                  <span className="font-semibold">{row.ref_no}</span> · {row.type} · {row.status} · <span className={dueClass(row.due_at, row.status)}>{row.due_at.slice(0, 10)}</span>
+                <button type="button" className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-ink/8 bg-white p-3 text-left text-sm shadow-sm" onClick={() => setSelected(row)}>
+                  <span className="font-semibold">{row.ref_no}</span>
+                  <span>{row.type}</span>
+                  <StatusBadge code={row.status} />
+                  <span className={dueClass(row.due_at, row.status)}>{row.due_at.slice(0, 10)}</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
         {selected && tab === 'requests' && (
-          <section className="mt-4 rounded-2xl border border-ink/10 p-4 text-sm">
-            <h2 className="font-heading font-bold">{selected.ref_no}</h2>
-            <p>Type {selected.type}. Status {selected.status}.</p>
+          <Card title={selected.ref_no} className="mt-4">
+            <p className="flex flex-wrap items-center gap-2">Type {selected.type}. <StatusBadge code={selected.status} /></p>
             <label className="mt-2 block">How identity was checked
               <input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Called the registered mobile" />
             </label>
@@ -124,7 +129,7 @@ export function AdminPrivacyPage() {
               {selected.type === 'correction' && <a className="rounded-full border px-3 py-1" href="/#/admin/leads">Open the contact on the lead</a>}
             </div>
             {selected.outcome_note && <p className="mt-3">{selected.outcome_note}</p>}
-          </section>
+          </Card>
         )}
         <ConfirmDialog
           open={confirmErase}
