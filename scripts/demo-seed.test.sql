@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(3);
+select plan(11);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000d01', 'demo-seed-owner@test.local', 'authenticated', 'authenticated');
@@ -44,6 +44,52 @@ select throws_ok(
   '42501',
   null,
   'skip refuses a lead that is not demo data');
+
+insert into dealer_price_tiers (id, name, discount_bps) values
+  ('00000000-0000-0000-0000-000000000d31', 'Demo Dealer Standard', 1000),
+  ('00000000-0000-0000-0000-000000000d32', 'Kept Dealer Tier', 500);
+insert into organisations (id, name, type, state, state_code) values
+  ('00000000-0000-0000-0000-000000000d21', 'Demo Clear Traders', 'dealer', 'Kerala', '32'),
+  ('00000000-0000-0000-0000-000000000d22', 'Kept Cold Stores', 'dealer', 'Kerala', '32');
+insert into dealer_profiles (organisation_id, territory_state_codes, price_tier_id) values
+  ('00000000-0000-0000-0000-000000000d21', '{32}', '00000000-0000-0000-0000-000000000d31'),
+  ('00000000-0000-0000-0000-000000000d22', '{32}', '00000000-0000-0000-0000-000000000d32');
+insert into dealer_notes (organisation_id, body, kind) values
+  ('00000000-0000-0000-0000-000000000d21', 'demo-seed clear me', 'note'),
+  ('00000000-0000-0000-0000-000000000d22', 'keep this note', 'note');
+insert into quotes (
+  quote_no, public_token, organisation_id, contact_id, owner_id,
+  place_of_supply_state_code, valid_until, internal_notes
+) values
+  ('Q-99-90001', repeat('a', 32), '00000000-0000-0000-0000-000000000d21', '00000000-0000-0000-0000-000000000d02', '00000000-0000-0000-0000-000000000d01', '32', current_date + 15, 'demo-seed:clear'),
+  ('Q-99-90002', repeat('b', 32), '00000000-0000-0000-0000-000000000d22', '00000000-0000-0000-0000-000000000d02', '00000000-0000-0000-0000-000000000d01', '32', current_date + 15, 'kept quote');
+
+select public.demo_clear('00000000-0000-0000-0000-000000000d01');
+
+select is(
+  (select count(*)::int from dealer_profiles where organisation_id = '00000000-0000-0000-0000-000000000d21'),
+  0, 'demo_clear removes the demo dealer profile');
+select is(
+  (select count(*)::int from dealer_profiles where organisation_id = '00000000-0000-0000-0000-000000000d22'),
+  1, 'a dealer that is not demo data stays');
+select is(
+  (select count(*)::int from dealer_price_tiers where name = 'Demo Dealer Standard'),
+  0, 'demo_clear removes the demo tier');
+select is(
+  (select count(*)::int from dealer_price_tiers where name = 'Kept Dealer Tier'),
+  1, 'a tier that is not the demo tier stays');
+select is(
+  (select count(*)::int from dealer_notes where organisation_id = '00000000-0000-0000-0000-000000000d21'),
+  0, 'demo_clear removes demo dealer notes');
+select is(
+  (select count(*)::int from dealer_notes where organisation_id = '00000000-0000-0000-0000-000000000d22'),
+  1, 'a note on a dealer that is not demo data stays');
+select is(
+  (select count(*)::int from quotes where internal_notes = 'demo-seed:clear'),
+  0, 'demo_clear removes a demo quote');
+select is(
+  (select count(*)::int from quotes where internal_notes = 'kept quote'),
+  1, 'a quote that is not demo data stays');
 
 select * from finish();
 rollback;

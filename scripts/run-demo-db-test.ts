@@ -13,23 +13,28 @@ if (!test.includes('-- {{demo-seed-functions}}')) {
 }
 const sql = test.replace('-- {{demo-seed-functions}}', () => functions);
 
+function databaseStamp(): string {
+  return execFileSync(
+    'docker',
+    ['exec', '-i', 'supabase_db_coldeasy', 'psql', '-U', 'postgres', '-d', 'postgres', '-tA', '-c',
+      "select environment || ' ' || coalesce(to_regprocedure('public.demo_clear(uuid)')::text, 'none') from app.settings"],
+    { encoding: 'utf8' },
+  ).trim();
+}
+
+const before = databaseStamp();
 const output = execFileSync(
   'docker',
   ['exec', '-i', 'supabase_db_coldeasy', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
   { input: sql, encoding: 'utf8' },
 );
 process.stdout.write(output);
-if (/\bnot ok\b/.test(output) || !/\bok 3\b/.test(output)) {
+if (/\bnot ok\b/.test(output) || !/\bok 11\b/.test(output)) {
   process.exit(1);
 }
 
-const left = execFileSync(
-  'docker',
-  ['exec', '-i', 'supabase_db_coldeasy', 'psql', '-U', 'postgres', '-d', 'postgres', '-tA', '-c',
-    "select environment || ' ' || coalesce(to_regprocedure('public.demo_clear(uuid)')::text, 'none') from app.settings"],
-  { encoding: 'utf8' },
-).trim();
-if (left !== 'production none') {
-  console.error(`Demo test left the database as: ${left}`);
+const after = databaseStamp();
+if (before !== after) {
+  console.error(`Demo test changed the database from "${before}" to "${after}"`);
   process.exit(1);
 }
