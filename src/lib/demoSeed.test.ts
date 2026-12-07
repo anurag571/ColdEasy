@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   PRODUCTION_PROJECT_REF,
   assigneeForTarget,
+  demoDealerPricePaise,
+  demoDealers,
   dryRunText,
   environmentRefusal,
+  finishDemoSeed,
   isDemoEmail,
   isDemoMobile,
   isDemoName,
   isDemoTagged,
   keptTable,
+  DEMO_COOLER_PRICE_PAISE,
   DEMO_FUNCTIONS_FIRST,
   productionUrlRefusal,
   staffForTarget,
@@ -57,6 +61,10 @@ describe('demo seed guards', () => {
     expect(seed).toMatch(/Nothing will be written/);
     expect(seed).toMatch(/25 leads/);
     expect(seed).toMatch(/Demo Krishi FPO/);
+    expect(seed).toMatch(/Demo Cooler first/);
+    expect(seed).toMatch(/Demo Dealer Standard/);
+    expect(seed).toMatch(/Would not upload dealer documents/);
+    expect(clear).toMatch(/Demo Dealer Standard/);
     expect(seed).not.toMatch(/service_role/i);
     expect(clear).toMatch(/Nothing will be removed/);
     expect(clear).toMatch(/ledger/);
@@ -81,6 +89,24 @@ describe('demo seed guards', () => {
     expect(staging).toMatch(/first active owner/);
     expect(staging).not.toMatch(/Would create staff/);
     expect(dryRunText('seed', 'local')).toMatch(/Would create staff: Demo Ops, Demo Marketing, Demo Support/);
+  });
+
+  it('finishes a seed that stopped after leads without duplicating rows', () => {
+    const clean = finishDemoSeed(new Set());
+    const stopped = finishDemoSeed(new Set(), 'leads');
+    expect(stopped.size).toBeLessThan(clean.size);
+    expect([...stopped].some((key) => key.startsWith('leads:'))).toBe(true);
+    expect([...stopped].some((key) => key.startsWith('quotes:'))).toBe(false);
+    expect([...stopped].some((key) => key.startsWith('dealers:'))).toBe(false);
+    const resumed = finishDemoSeed(stopped);
+    expect([...resumed].sort()).toEqual([...clean].sort());
+    expect(finishDemoSeed(resumed).size).toBe(clean.size);
+    expect(demoDealers().filter((dealer) => dealer.status === 'active')).toHaveLength(2);
+    expect(demoDealers().filter((dealer) => dealer.exclusive)).toHaveLength(1);
+    expect(demoDealers().filter((dealer) => dealer.overdue)).toHaveLength(1);
+    expect(demoDealers().every((dealer) => dealer.notes >= 2 && dealer.notes <= 3)).toBe(true);
+    expect(demoDealerPricePaise()).toBe(225000);
+    expect(demoDealerPricePaise()).toBeLessThan(DEMO_COOLER_PRICE_PAISE);
   });
 
   it('prints the append-only rows clear keeps, with counts', () => {

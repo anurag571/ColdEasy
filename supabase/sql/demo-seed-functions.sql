@@ -54,6 +54,9 @@ begin
   if p_note is null or position('demo-seed' in p_note) = 0 then
     raise exception 'A demo stock note must say demo-seed' using errcode = '42501';
   end if;
+  if p_sku is null or p_sku not like 'DEMO-%' then
+    raise exception 'Demo stock only changes a DEMO- variant' using errcode = '42501';
+  end if;
   if p_reason is null or p_reason not in ('received', 'manual_adjust', 'damage', 'correction', 'return') then
     raise exception 'That reason is not available on the inventory screen' using errcode = '42501';
   end if;
@@ -80,6 +83,9 @@ begin
   perform app.assert_staff(p_actor, array['owner', 'operations']::public.admin_role[]);
   if p_level is null or p_level < 0 or p_level > 10000 then
     raise exception 'Low-stock level must be between 0 and 10000' using errcode = '42501';
+  end if;
+  if p_sku is null or p_sku not like 'DEMO-%' then
+    raise exception 'Demo stock only changes a DEMO- variant' using errcode = '42501';
   end if;
   select low_stock_at into v_previous from public.product_variants where sku = p_sku;
   if v_previous is null then
@@ -304,6 +310,63 @@ $$;
 revoke all on function public.demo_link_quote_lead(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.demo_link_quote_lead(uuid, uuid, uuid) to service_role;
 
+-- A verified agreement row, with no file in the dealer-docs bucket, lets the
+-- real status RPC and its trigger run. demo_clear and demo_drop_seed_agreements
+-- remove it, so the documents list stays empty.
+create or replace function public.demo_seed_agreement(p_actor uuid, p_org uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform app.demo_environment_ok();
+  perform app.assert_staff(p_actor, array['owner']::public.admin_role[]);
+  if not exists (
+    select 1 from public.organisations o
+    where o.id = p_org and o.name like 'Demo %'
+  ) then
+    raise exception 'Only a demo dealer can take a seed agreement' using errcode = '42501';
+  end if;
+  if exists (
+    select 1 from public.dealer_documents
+    where organisation_id = p_org and kind = 'agreement' and verified_at is not null
+  ) then
+    return;
+  end if;
+  insert into public.dealer_documents (
+    organisation_id, kind, storage_path, verified_by, verified_at, uploaded_by
+  ) values (
+    p_org, 'agreement', 'demo-seed/' || p_org::text || '/agreement', p_actor, now(), p_actor
+  );
+end;
+$$;
+revoke all on function public.demo_seed_agreement(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.demo_seed_agreement(uuid, uuid) to service_role;
+
+create or replace function public.demo_drop_seed_agreements(p_actor uuid)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_removed int;
+begin
+  perform app.demo_environment_ok();
+  perform app.assert_staff(p_actor, array['owner']::public.admin_role[]);
+  delete from public.dealer_documents d
+  using public.organisations o
+  where d.organisation_id = o.id
+    and o.name like 'Demo %'
+    and d.storage_path like 'demo-seed/%';
+  get diagnostics v_removed = row_count;
+  return v_removed;
+end;
+$$;
+revoke all on function public.demo_drop_seed_agreements(uuid) from public, anon, authenticated;
+grant execute on function public.demo_drop_seed_agreements(uuid) to service_role;
+
 create or replace function public.demo_clear(p_actor uuid)
 returns jsonb
 language plpgsql
@@ -369,6 +432,33 @@ begin
     and not exists (select 1 from public.lead_notes n where n.lead_id = l.id)
     and not exists (select 1 from public.quotes q where q.lead_id = l.id)
     and not exists (select 1 from public.data_requests d where d.lead_id = l.id);
+
+  -- dealer_notes is append-only. The trigger is off only for this delete of
+  -- Demo organisations, then switched back on before the function returns.
+  begin
+    alter table public.dealer_notes disable trigger dealer_notes_append_only;
+    delete from public.dealer_notes n
+    using public.organisations o
+    where n.organisation_id = o.id and o.name like 'Demo %';
+    alter table public.dealer_notes enable trigger dealer_notes_append_only;
+  exception when others then
+    alter table public.dealer_notes enable trigger dealer_notes_append_only;
+    raise;
+  end;
+
+  delete from public.dealer_documents d
+  using public.organisations o
+  where d.organisation_id = o.id and o.name like 'Demo %';
+
+  delete from public.dealer_profiles p
+  using public.organisations o
+  where p.organisation_id = o.id and o.name like 'Demo %';
+
+  delete from public.dealer_price_tiers t
+  where t.name = 'Demo Dealer Standard'
+    and not exists (
+      select 1 from public.dealer_profiles p where p.price_tier_id = t.id
+    );
 
   delete from public.organisation_contacts oc
   using public.organisations o

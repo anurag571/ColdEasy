@@ -1,9 +1,9 @@
 /**
  * Demo data for the local or staging admin.
  *
- * TODO(after checkout, coupon PR #77, and dealer register A7 have merged):
- * add a web order, a Razorpay payment, a coupon redemption, and a dealer.
- * Those paths are not seeded yet.
+ * TODO(after checkout and coupon PR #77 have merged):
+ * add a web order, a Razorpay payment, and a coupon redemption.
+ * Those paths are not seeded yet. Dealers are seeded below.
  *
  * Raw writes, because no service-role p_actor RPC exists for them:
  * - admin_users rows for Demo Ops, Demo Marketing and Demo Support (no login; inactive)
@@ -30,7 +30,16 @@ import { createInterface } from 'node:readline';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   assigneeForTarget,
+  demoDealerPricePaise,
+  demoDealers,
+  DEMO_COOLER_FLOOR_PAISE,
+  DEMO_COOLER_GST_BPS,
+  DEMO_COOLER_HSN,
+  DEMO_COOLER_MRP_PAISE,
+  DEMO_COOLER_PRICE_PAISE,
   DEMO_FUNCTIONS_FIRST,
+  DEMO_OPENING_STOCK,
+  DEMO_TIER_DISCOUNT_BPS,
   dryRunText,
   environmentRefusal,
   keptTable,
@@ -39,6 +48,7 @@ import {
   staffForTarget,
   stagingAnswerMatches,
   whenDemoFunctionsMissing,
+  type DemoDealerStatus,
 } from '../src/lib/demoSeed.ts';
 
 const PRODUCTION_REF = 'lzmufnhxcmuczfwmvxii';
@@ -140,7 +150,7 @@ if (target === 'staging') await confirmStaging(url);
 async function demoFunctionsInstalled(): Promise<boolean> {
   const { error } = await db.rpc('demo_ledger_adjust', {
     p_actor: '00000000-0000-0000-0000-000000000000',
-    p_sku: 'CE-BOX',
+    p_sku: 'DEMO-COOLER',
     p_delta: 0,
     p_reason: 'received',
     p_note: 'probe',
@@ -164,15 +174,13 @@ function applyLocalDemoFunctions(): void {
 }
 
 async function ensureDemoFunctions(): Promise<void> {
-  if (await demoFunctionsInstalled()) return;
-  const decision = target === 'local' ? whenDemoFunctionsMissing('local') : whenDemoFunctionsMissing('staging');
-  if (decision === 'apply') {
+  // Local replaces the helpers on every run so a changed SQL file is what runs.
+  // Staging never applies the file from here.
+  if (target === 'local' && whenDemoFunctionsMissing('local') === 'apply') {
     applyLocalDemoFunctions();
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      if (await demoFunctionsInstalled()) return;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
+    return;
   }
+  if (await demoFunctionsInstalled()) return;
   console.error(DEMO_FUNCTIONS_FIRST);
   process.exit(1);
 }
@@ -217,6 +225,68 @@ async function ensureStaff(email: string, name: string, role: 'operations' | 'ma
   if (!found) add('admin_users');
   return user.id;
 }
+
+async function ensureDemoCooler(): Promise<{ variantId: string; pricePaise: number }> {
+  const found = await db.from('products').select('id').eq('slug', 'demo-cooler').maybeSingle();
+  let productId = found.data?.id as string | undefined;
+  if (!productId) {
+    const created = await db.from('products').insert({
+      slug: 'demo-cooler',
+      name: 'Demo Cooler',
+      range_group: 'other',
+      is_published: false,
+      short_description: 'demo-seed',
+    }).select('id').single();
+    if (created.error || !created.data) throw new Error(created.error?.message ?? 'product');
+    productId = created.data.id;
+    add('products');
+  }
+  const existing = await db.from('product_variants').select('id, price_paise, gst_rate_bps, hsn_code').eq('sku', 'DEMO-COOLER').maybeSingle();
+  let variantId = existing.data?.id as string | undefined;
+  const money = {
+    mrp_paise: DEMO_COOLER_MRP_PAISE,
+    price_paise: DEMO_COOLER_PRICE_PAISE,
+    price_floor_paise: DEMO_COOLER_FLOOR_PAISE,
+    gst_rate_bps: DEMO_COOLER_GST_BPS,
+    hsn_code: DEMO_COOLER_HSN,
+    status: 'in_stock' as const,
+  };
+  if (!variantId) {
+    const variant = await db.from('product_variants').insert({
+      product_id: productId,
+      sku: 'DEMO-COOLER',
+      variant_key: 'default',
+      variant_label: 'Demo',
+      is_default: true,
+      ...money,
+    }).select('id').single();
+    if (variant.error || !variant.data) throw new Error(variant.error?.message ?? 'variant');
+    variantId = variant.data.id;
+  } else if (
+    existing.data?.price_paise !== DEMO_COOLER_PRICE_PAISE
+    || existing.data?.gst_rate_bps !== DEMO_COOLER_GST_BPS
+    || existing.data?.hsn_code !== DEMO_COOLER_HSN
+  ) {
+    const updated = await db.from('product_variants').update(money).eq('sku', 'DEMO-COOLER');
+    if (updated.error) throw new Error(updated.error.message);
+  }
+  const opening = await db.from('stock_movements').select('id').eq('variant_id', variantId).eq('note', 'demo-seed opening').limit(1);
+  if (!opening.data?.length) {
+    await call('demo_ledger_adjust', {
+      p_actor: actor,
+      p_sku: 'DEMO-COOLER',
+      p_delta: DEMO_OPENING_STOCK,
+      p_reason: 'received',
+      p_note: 'demo-seed opening',
+    });
+    add('stock_movements');
+  }
+  return { variantId, pricePaise: DEMO_COOLER_PRICE_PAISE };
+}
+
+const cooler = await ensureDemoCooler();
+const variantId = cooler.variantId;
+const price = cooler.pricePaise;
 
 let leadOwner = actor;
 if (staffForTarget(target).length > 0) {
@@ -332,48 +402,6 @@ for (let index = 0; index < 25; index += 1) {
     const when = index < 8 ? new Date() : new Date(Date.now() - 86400000);
     await call('demo_set_follow_up', { p_actor: actor, p_lead: leadId, p_at: when.toISOString() });
   }
-}
-
-const { data: box } = await db.from('product_variants').select('id, price_paise').eq('sku', 'CE-BOX').maybeSingle();
-if (!box?.price_paise) throw new Error('CE-BOX has no price');
-const price = box.price_paise as number;
-const variantId = box.id as string;
-const opening = await db.from('stock_movements').select('id').eq('note', 'demo-seed opening').limit(1);
-if (!opening.data?.length) {
-  await call('demo_ledger_adjust', { p_actor: actor, p_sku: 'CE-BOX', p_delta: 40, p_reason: 'received', p_note: 'demo-seed opening' });
-  add('stock_movements');
-}
-
-const { data: others } = await db.from('product_variants').select('sku, stock_qty, low_stock_at').neq('sku', 'CE-BOX').neq('sku', 'DEMO-COOLER').order('sku');
-const alreadyLow = (others ?? []).filter((variant) => Number(variant.stock_qty) < Number(variant.low_stock_at)).length;
-let stillNeeded = Math.max(0, 2 - alreadyLow);
-for (const variant of others ?? []) {
-  if (stillNeeded === 0) break;
-  if (Number(variant.stock_qty) < Number(variant.low_stock_at)) continue;
-  await call('demo_set_low_stock', { p_actor: actor, p_sku: variant.sku, p_level: Number(variant.stock_qty) + 1 });
-  stillNeeded -= 1;
-}
-
-const cooler = await db.from('products').select('id').eq('slug', 'demo-cooler').maybeSingle();
-if (!cooler.data) {
-  const created = await db.from('products').insert({
-    slug: 'demo-cooler',
-    name: 'Demo Cooler',
-    range_group: 'other',
-    is_published: false,
-    short_description: 'demo-seed draft with no photo and no tax',
-  }).select('id').single();
-  if (created.error || !created.data) throw new Error(created.error?.message ?? 'product');
-  const variant = await db.from('product_variants').insert({
-    product_id: created.data.id,
-    sku: 'DEMO-COOLER',
-    variant_key: 'default',
-    variant_label: 'Demo',
-    status: 'coming_soon',
-    is_default: true,
-  });
-  if (variant.error) throw new Error(variant.error.message);
-  add('products');
 }
 
 async function saveQuote(key: string, orgKey: string, unit: number, validUntil?: string, dispatchAfter = 'full_payment'): Promise<string> {
@@ -607,6 +635,140 @@ for (const kind of ['access', 'erasure'] as const) {
   }
 }
 
+const tierName = 'Demo Dealer Standard';
+const tierRow = await db.from('dealer_price_tiers').select('id').eq('name', tierName).maybeSingle();
+let tierId = tierRow.data?.id as string | undefined;
+if (!tierId) {
+  tierId = String(await call('admin_save_dealer_tier', {
+    p_actor: actor,
+    p: { name: tierName, discount_bps: DEMO_TIER_DISCOUNT_BPS, is_active: true },
+  }));
+  add('dealer_tiers');
+}
+const today = new Date().toISOString().slice(0, 10);
+const followUpOn = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const statusRank: Record<DemoDealerStatus, number> = {
+  applicant: 0,
+  onboarding: 1,
+  active: 2,
+  suspended: 3,
+};
+
+for (const [index, dealer] of demoDealers().entries()) {
+  const phone = mobile(401 + index);
+  const contactName = `Demo ${dealer.city} Owner`;
+  const email = `demo-dealer-${index + 1}@example.com`;
+  const existing = await db.from('organisations').select('id').eq('name', dealer.name).maybeSingle();
+  let orgId = existing.data?.id as string | undefined;
+  if (!orgId) {
+    const created = await call('admin_create_dealer', {
+      p_actor: actor,
+      p: {
+        name: dealer.name,
+        type: 'dealer',
+        state: dealer.state,
+        city: dealer.city,
+        gstin: gstin(dealer.code, String.fromCharCode(65 + index)),
+        territory_state_codes: [dealer.code],
+        account_manager_id: actor,
+        contact_name: contactName,
+        mobile: phone,
+        email,
+      },
+    }) as { organisation_id: string; existing?: boolean };
+    orgId = created.organisation_id;
+    if (!created.existing) add('dealers');
+  }
+  if (!orgId) throw new Error(dealer.name);
+  const profile = await db.from('dealer_profiles').select('status').eq('organisation_id', orgId).maybeSingle();
+  if (!profile.data) {
+    await call('admin_create_dealer', {
+      p_actor: actor,
+      p: {
+        organisation_id: orgId,
+        type: 'dealer',
+        territory_state_codes: [dealer.code],
+        account_manager_id: actor,
+        contact_name: contactName,
+        mobile: phone,
+        email,
+      },
+    });
+    add('dealers');
+  }
+  const { data: contact } = await db.from('contacts').select('id').eq('mobile_e164', phone).maybeSingle();
+  if (!contact?.id) throw new Error(`${dealer.name} has no contact`);
+  const siteExisting = await db.from('organisation_sites').select('id').eq('organisation_id', orgId).eq('label', 'Demo shop').maybeSingle();
+  const site = String(await call('admin_upsert_site', {
+    p_actor: actor,
+    p: {
+      id: siteExisting.data?.id,
+      organisation_id: orgId,
+      label: 'Demo shop',
+      ship_line1: '12 Mandi Road',
+      ship_line2: 'demo-seed',
+      city: dealer.city,
+      district: dealer.city,
+      state: dealer.state,
+      pincode: dealer.pin,
+      is_default: true,
+    },
+  }));
+  await call('admin_save_dealer', {
+    p_actor: actor,
+    p: {
+      organisation_id: orgId,
+      territory_state_codes: [dealer.code],
+      territory_districts: [],
+      is_exclusive: dealer.exclusive,
+      price_tier_id: tierId,
+      agreement_start: today,
+      credit_days: 0,
+      security_deposit_paise: 0,
+      account_manager_id: actor,
+      next_follow_up_on: dealer.overdue ? followUpOn(-1) : followUpOn(7),
+    },
+  });
+  for (let note = 1; note <= dealer.notes; note += 1) {
+    const body = `demo-seed: ${dealer.name} note ${note}`;
+    const foundNote = await db.from('dealer_notes').select('id').eq('organisation_id', orgId).eq('body', body).maybeSingle();
+    if (!foundNote.data) {
+      await call('admin_add_dealer_note', {
+        p_actor: actor,
+        p_org: orgId,
+        p_body: body,
+        p_kind: note % 2 === 0 ? 'call' : 'note',
+      });
+      add('dealer_notes');
+    }
+  }
+  const current = await db.from('dealer_profiles').select('status').eq('organisation_id', orgId).single();
+  let status = String(current.data?.status ?? 'applicant') as DemoDealerStatus;
+  const path: DemoDealerStatus[] = dealer.status === 'applicant'
+    ? []
+    : dealer.status === 'onboarding'
+      ? ['onboarding']
+      : dealer.status === 'active'
+        ? ['onboarding', 'active']
+        : ['onboarding', 'active', 'suspended'];
+  for (const next of path) {
+    if (statusRank[status] >= statusRank[next]) continue;
+    if (next === 'active') await call('demo_seed_agreement', { p_actor: actor, p_org: orgId });
+    await call('admin_set_dealer_status', {
+      p_actor: actor,
+      p_org: orgId,
+      p_status: next,
+      p_reason: next === 'suspended' ? 'demo-seed hold' : '',
+    });
+    status = next;
+  }
+  if (dealer.quote) {
+    orgIds['dealer-quote'] = { id: orgId, contact: contact.id as string, site };
+    await saveQuote('dealer-price', 'dealer-quote', demoDealerPricePaise());
+  }
+}
+await call('demo_drop_seed_agreements', { p_actor: actor });
+
 const demoLeads = await db.from('leads').select('id').contains('utm', { source: 'demo-seed' });
 const demoLeadIds = (demoLeads.data ?? []).map((lead) => lead.id as string);
 const openAlerts = demoLeadIds.length
@@ -616,7 +778,26 @@ if ((openAlerts.data ?? []).length > 0) {
   throw new Error(`Demo leads still have ${(openAlerts.data ?? []).length} alerts that could send.`);
 }
 
-console.log('Demo seed counts (created or reused this run):');
+const dealerNames = demoDealers().map((dealer) => dealer.name);
+const { data: dealerOrgs } = await db.from('organisations').select('id, name').in('name', dealerNames);
+const dealerOrgIds = (dealerOrgs ?? []).map((org) => org.id as string);
+const { data: dealerProfiles } = dealerOrgIds.length
+  ? await db.from('dealer_profiles').select('organisation_id, status').in('organisation_id', dealerOrgIds)
+  : { data: [] as { organisation_id: string; status: string }[] };
+const { data: dealerDocs } = dealerOrgIds.length
+  ? await db.from('dealer_documents').select('id').in('organisation_id', dealerOrgIds)
+  : { data: [] as { id: string }[] };
+if ((dealerDocs ?? []).length > 0) {
+  throw new Error('Demo dealers still have documents. Activation of a new dealer should be the one that shows an agreement missing.');
+}
+const dealerSummary = (dealerOrgs ?? []).map((org) => {
+  const profile = (dealerProfiles ?? []).find((row) => row.organisation_id === org.id);
+  return `${org.name}: ${profile?.status ?? 'missing'}`;
+});
+
+console.log('Demo seed counts (created this run; a second run stays near zero):');
 console.log(JSON.stringify(counts, null, 2));
-console.log('Skipped: web orders, Razorpay, coupons, and dealers. See the TODO at the top of scripts/demo-data.ts.');
+console.log(`Dealers now: ${dealerSummary.length}`);
+for (const line of dealerSummary) console.log(`  ${line}`);
+console.log('Skipped: web orders, Razorpay, and coupons. See the TODO at the top of scripts/demo-data.ts.');
 console.log('Lead created_at was backdated for the first five demo leads. Lead alerts for demo leads are skipped.');
