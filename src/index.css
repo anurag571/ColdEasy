@@ -1162,6 +1162,28 @@ html.dark .admin-shell[data-admin-theme='dark'] .bg-white,
   background-color: #1e1a14 !important;
 }
 
+/* Storefront dark mode paints every input. The admin theme wins inside the shell. */
+html.dark .admin-shell[data-admin-theme='light'] input:not([type='range']),
+html.dark .admin-shell[data-admin-theme='light'] select,
+html.dark .admin-shell[data-admin-theme='light'] textarea {
+  background-color: #ffffff !important;
+  color: #251a10 !important;
+  border-color: rgba(37, 26, 16, 0.15) !important;
+}
+
+html.dark .admin-shell[data-admin-theme='light'] input::placeholder,
+html.dark .admin-shell[data-admin-theme='light'] textarea::placeholder {
+  color: #5e554e !important;
+}
+
+.admin-shell[data-admin-theme='dark'] input:not([type='range']),
+.admin-shell[data-admin-theme='dark'] select,
+.admin-shell[data-admin-theme='dark'] textarea {
+  background-color: #191611 !important;
+  color: #f7f5ee !important;
+  border-color: rgba(247, 245, 238, 0.18) !important;
+}
+
 @media print {
   .no-print { display: none !important; }
 }
