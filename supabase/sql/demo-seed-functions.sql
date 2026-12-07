@@ -70,6 +70,78 @@ $$;
 revoke all on function public.demo_ledger_adjust(uuid, text, int, text, text) from public, anon, authenticated;
 grant execute on function public.demo_ledger_adjust(uuid, text, int, text, text) to service_role;
 
+-- Staging's service role has no insert on the catalogue. This writes only
+-- slug demo-cooler and SKU DEMO-COOLER, so a real product is never updated.
+create or replace function public.demo_upsert_cooler(
+  p_actor uuid,
+  p_price int,
+  p_mrp int,
+  p_floor int,
+  p_gst int,
+  p_hsn text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_product uuid;
+  v_variant uuid;
+  v_created boolean := false;
+begin
+  perform app.demo_environment_ok();
+  perform app.assert_staff(p_actor, array['owner', 'operations']::public.admin_role[]);
+  if p_price is null or p_price <= 0 or p_mrp is null or p_mrp < p_price
+     or p_floor is null or p_floor <= 0 or p_floor > p_price
+     or p_gst is null or p_gst not in (0, 500, 1200, 1800, 2800)
+     or p_hsn is null or p_hsn !~ '^[0-9]{4,8}$' then
+    raise exception 'Demo Cooler needs a price, GST and HSN' using errcode = '42501';
+  end if;
+  select id into v_product from public.products where slug = 'demo-cooler';
+  if v_product is null then
+    insert into public.products (slug, name, range_group, is_published, short_description)
+    values ('demo-cooler', 'Demo Cooler', 'other', false, 'demo-seed')
+    returning id into v_product;
+    v_created := true;
+  end if;
+  select id into v_variant from public.product_variants where sku = 'DEMO-COOLER';
+  if v_variant is null then
+    insert into public.product_variants (
+      product_id, sku, variant_key, variant_label, is_default,
+      mrp_paise, price_paise, price_floor_paise, gst_rate_bps, hsn_code, status
+    ) values (
+      v_product, 'DEMO-COOLER', 'default', 'Demo', true,
+      p_mrp, p_price, p_floor, p_gst, p_hsn, 'in_stock'
+    ) returning id into v_variant;
+  else
+    update public.product_variants
+    set mrp_paise = p_mrp,
+        price_paise = p_price,
+        price_floor_paise = p_floor,
+        gst_rate_bps = p_gst,
+        hsn_code = p_hsn,
+        status = 'in_stock'
+    where id = v_variant
+      and sku = 'DEMO-COOLER';
+  end if;
+  return jsonb_build_object('variant_id', v_variant, 'created', v_created);
+end;
+$$;
+revoke all on function public.demo_upsert_cooler(uuid, int, int, int, int, text) from public, anon, authenticated;
+grant execute on function public.demo_upsert_cooler(uuid, int, int, int, int, text) to service_role;
+
+-- Local grants these to service_role by default. Staging does not, so the
+-- seeder could not see the rows it has to match. Select only.
+grant select on public.product_variants to service_role;
+grant select on public.organisations to service_role;
+grant select on public.organisation_sites to service_role;
+grant select on public.quotes to service_role;
+grant select on public.dealer_profiles to service_role;
+grant select on public.dealer_notes to service_role;
+grant select on public.dealer_price_tiers to service_role;
+grant select on public.dealer_documents to service_role;
+
 create or replace function public.demo_set_low_stock(p_actor uuid, p_sku text, p_level int)
 returns int
 language plpgsql
@@ -520,3 +592,5 @@ end;
 $$;
 revoke all on function public.demo_clear(uuid) from public, anon, authenticated;
 grant execute on function public.demo_clear(uuid) to service_role;
+
+notify pgrst, 'reload schema';
