@@ -30,6 +30,9 @@ type Counts = {
   oversold?: number;
   products_draft_ready?: number;
   products_missing_photos?: number;
+  dealer_followups_due?: number;
+  dealer_documents_expiring?: number;
+  distributor_leads_unconverted?: number;
 };
 
 const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] = [
@@ -158,6 +161,24 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
     title: 'Oversold orders',
     help: 'A sale could not take the full quantity. Add a note once it is handled.',
     href: '/#/admin/orders?tab=all',
+  },
+  {
+    key: 'dealer_followups_due',
+    title: 'Dealer follow-up due',
+    help: 'Dealers whose next follow-up date has arrived.',
+    href: '/#/admin/dealers?followup=1',
+  },
+  {
+    key: 'dealer_documents_expiring',
+    title: 'Dealer document or agreement expires within 30 days',
+    help: 'Check the agreement and uploaded documents.',
+    href: '/#/admin/dealers',
+  },
+  {
+    key: 'distributor_leads_unconverted',
+    title: 'New distributor lead not converted after 7 days',
+    help: 'Distributor and partner leads still waiting to become applicants.',
+    href: '/#/admin/leads?type=distributor',
   },
   {
     key: 'alerts_failed_24h',

@@ -175,14 +175,14 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="mb-4 flex gap-1 overflow-x-auto" role="tablist">
+    <div className="mb-4 flex w-full min-w-0 max-w-full flex-wrap gap-1" role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           role="tab"
           aria-selected={value === tab.id}
-          className={`min-h-11 shrink-0 rounded-full px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-leaf ${value === tab.id ? 'bg-ink text-cream' : 'bg-white text-ink'}`}
+          className={`min-h-11 rounded-full px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-leaf ${value === tab.id ? 'bg-ink text-cream' : 'bg-white text-ink'}`}
           onClick={() => onChange(tab.id)}
         >
           {tab.label}

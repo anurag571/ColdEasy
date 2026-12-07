@@ -10,7 +10,7 @@ import { useAdminTheme } from './ui/adminTheme';
 const SIDEBAR_KEY = 'ce_admin_sidebar';
 
 const GROUPS: { label: string; names: string[] }[] = [
-  { label: 'Sell', names: ['Home', 'Leads', 'Quotes', 'Orders', 'Customers'] },
+  { label: 'Sell', names: ['Home', 'Leads', 'Quotes', 'Orders', 'Customers', 'Dealers'] },
   { label: 'Catalogue', names: ['Products', 'Inventory'] },
   { label: 'Control', names: ['Team', 'Audit', 'Privacy', 'Settings'] },
 ];
@@ -41,7 +41,7 @@ function crumbs(hash: string, productName?: string | null): { label: string; hre
   if (parts[1]) trail.push({ label: parts[1][0].toUpperCase() + parts[1].slice(1), href: `/#/admin/${parts[1]}` });
   if (parts[2]) {
     const raw = decodeURIComponent(parts[2]);
-    const settingsLabel = raw === 'shop' ? 'Shop settings' : raw === 'alerts' ? 'Alerts' : raw;
+    const settingsLabel = raw === 'shop' ? 'Shop settings' : raw === 'alerts' ? 'Alerts' : raw === 'dealer-tiers' ? 'Dealer tiers' : raw;
     const label = parts[1] === 'products' && productName ? productName : parts[1] === 'settings' ? settingsLabel : raw;
     trail.push({ label });
   }

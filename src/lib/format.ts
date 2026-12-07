@@ -101,6 +101,11 @@ export const ORDER_LABELS: Record<string, string> = {
   verifying_identity: 'Verifying identity',
   in_progress: 'In progress',
   done: 'Done',
+  applicant: 'Applicant',
+  onboarding: 'Onboarding',
+  active: 'Active',
+  suspended: 'Suspended',
+  terminated: 'Terminated',
 };
 
 export function orderLabel(code: string): string {

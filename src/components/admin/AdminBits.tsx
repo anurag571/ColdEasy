@@ -54,6 +54,10 @@ export function ConfirmDialog({
   body,
   confirmLabel,
   busy,
+  danger,
+  reason,
+  onReason,
+  reasonMin = 0,
   onConfirm,
   onCancel,
 }: {
@@ -62,23 +66,35 @@ export function ConfirmDialog({
   body: string;
   confirmLabel: string;
   busy?: boolean;
+  danger?: boolean;
+  reason?: string;
+  onReason?: (value: string) => void;
+  reasonMin?: number;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   if (!open) return null;
+  const reasonShort = onReason ? (reason ?? '').trim().length < reasonMin : false;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center">
       <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-md rounded-t-3xl bg-cream p-5 sm:rounded-3xl">
         <h2 id="confirm-title" className="font-heading text-lg font-bold text-ink">{title}</h2>
         <p className="mt-2 text-sm text-ink">{body}</p>
+        {onReason && (
+          <label className="mt-3 block text-sm">
+            Reason
+            <textarea className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={reason ?? ''} onChange={(event) => onReason(event.target.value)} />
+            {reasonMin > 0 && <span className="mt-1 block text-xs text-ink-60">At least {reasonMin} characters.</span>}
+          </label>
+        )}
         <div className="sticky bottom-0 mt-4 flex gap-2 bg-cream pt-2">
           <button type="button" className="flex-1 rounded-full border border-ink/15 px-4 py-3 text-sm" onClick={onCancel}>
             Cancel
           </button>
           <button
             type="button"
-            className="flex-1 rounded-full bg-leaf px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
-            disabled={busy}
+            className={`flex-1 rounded-full px-4 py-3 text-sm font-semibold disabled:opacity-50 ${danger ? 'bg-chilli text-white' : 'bg-leaf text-white'}`}
+            disabled={busy || reasonShort}
             onClick={onConfirm}
           >
             {confirmLabel}

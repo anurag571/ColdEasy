@@ -44,6 +44,11 @@ const TONE: Record<string, StatusTone> = {
   sold_out: 'chilli',
   coming_soon: 'sky',
   enquire_only: 'olive',
+  applicant: 'sky',
+  onboarding: 'olive',
+  active: 'leaf',
+  suspended: 'marigold',
+  terminated: 'grey',
 };
 
 export function statusTone(code: string): StatusTone {

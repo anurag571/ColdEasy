@@ -59,6 +59,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
   const leadId = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('lead');
+  const orgParam = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('org');
   const [orgName, setOrgName] = useState('');
   const [orgType, setOrgType] = useState('fpo');
   const [state, setState] = useState('');
@@ -84,6 +85,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
   const [version, setVersion] = useState(1);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [dealerPrices, setDealerPrices] = useState<Record<string, { pricePaise: number; tierName: string }>>({});
   const [variants, setVariants] = useState<Variant[]>([]);
   const [quoteId, setQuoteId] = useState('');
   const [status, setStatus] = useState('draft');
@@ -107,6 +109,22 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   }
 
   useEffect(() => {
+    if (!supabase || !orgId) {
+      setDealerPrices({});
+      return;
+    }
+    if (typeof supabase.rpc !== 'function') return;
+    supabase.rpc('dealer_quote_prices', { p_org: orgId }).then(({ data }) => {
+      const next: Record<string, { pricePaise: number; tierName: string }> = {};
+      const rows = Array.isArray(data) ? data as Array<{ variant_id?: string; price_paise?: number | null; tier_name?: string }> : [];
+      for (const row of rows) {
+        if (row.variant_id && row.price_paise != null && row.tier_name) next[row.variant_id] = { pricePaise: row.price_paise, tierName: row.tier_name };
+      }
+      setDealerPrices(next);
+    });
+  }, [orgId]);
+
+  useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
     supabase.from('product_variants').select('id, sku, price_paise, stock_qty, gst_rate_bps, hsn_code').is('archived_at', null).then(({ data }) => {
       setVariants((data ?? []) as Variant[]);
@@ -118,6 +136,28 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
       setAdvancePercent(Math.round(data.quote_default_advance_bps / 100));
       setTerms((current) => current || data.quote_default_terms || '');
     });
+    if (orgParam && (!quoteNo || quoteNo === 'new')) {
+      supabase.from('organisations').select('id, name, type, state, gstin').eq('id', orgParam).maybeSingle().then(({ data }) => {
+        if (!data) return;
+        setOrgId(data.id);
+        setOrgName(data.name);
+        setOrgType(data.type);
+        setState(data.state);
+        setSiteState((current) => current || data.state);
+        setGstin(data.gstin ?? '');
+      });
+      supabase.from('organisation_contacts').select('contact_id').eq('organisation_id', orgParam).eq('is_primary', true).limit(1).maybeSingle().then(({ data }) => {
+        if (data?.contact_id) setContactId(data.contact_id);
+      });
+      supabase.from('organisation_sites').select('id, ship_line1, city, state, pincode').eq('organisation_id', orgParam).limit(1).maybeSingle().then(({ data }) => {
+        if (!data) return;
+        setSiteId(data.id);
+        setSiteLine(data.ship_line1 ?? '');
+        setSiteCity(data.city ?? '');
+        setSiteState(data.state ?? '');
+        setSitePin(data.pincode ?? '');
+      });
+    }
     if (leadId) {
       supabase.from('leads').select('id, contact_id, organisation, state, quantity, product_id').eq('id', leadId).maybeSingle().then(({ data }) => {
         if (!data) return;
@@ -167,7 +207,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         }
       });
     }
-  }, [session.status, leadId, quoteNo]);
+  }, [session.status, leadId, orgParam, quoteNo]);
 
   const totals = useMemo(() => {
     const rows = lines.map((line) => {
@@ -405,11 +445,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               {line.kind === 'catalogue' ? (
                 <select value={line.variant_id} onChange={(event) => {
                   const variant = variants.find((item) => item.id === event.target.value);
+                  const dealer = dealerPrices[event.target.value];
+                  const price = dealer?.pricePaise ?? variant?.price_paise ?? 0;
                   setLines(lines.map((item, i) => i === index ? {
                     ...item,
                     variant_id: event.target.value,
-                    unit_price_incl_paise: variant?.price_paise ?? 0,
-                    list_unit_price_incl_paise: variant?.price_paise ?? null,
+                    unit_price_incl_paise: price,
+                    list_unit_price_incl_paise: price,
                     gst_rate_bps: variant?.gst_rate_bps ?? 1800,
                     hsn_sac_code: variant?.hsn_code ?? '',
                     description: variant?.sku ?? '',
@@ -432,7 +474,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
                   const next = Math.max(0, Math.round(list * (100 - percent) / 100));
                   setLines(lines.map((item, i) => i === index ? { ...item, list_unit_price_incl_paise: list, unit_price_incl_paise: next } : item));
                 }} />
-                {line.list_unit_price_incl_paise ? <span>List {formatInrFromPaise(line.list_unit_price_incl_paise)}{(line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000 / line.list_unit_price_incl_paise > discountBand ? ' · over the approval band' : ''}</span> : null}
+                {line.list_unit_price_incl_paise ? <span>{dealerPrices[line.variant_id] ? `Dealer price (${dealerPrices[line.variant_id].tierName})` : 'List'} {formatInrFromPaise(line.list_unit_price_incl_paise)}{(line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000 / line.list_unit_price_incl_paise > discountBand ? ' · over the approval band' : ''}</span> : null}
               </label>
             </div>
           ))}
