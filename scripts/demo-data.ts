@@ -14,13 +14,23 @@
  * - stock uses demo_ledger_adjust, which calls app.adjust_stock. admin_adjust_stock
  *   checks the signed-in session, so the service role cannot call it.
  * Orders, payments and quotes are created only through the admin and accept RPCs.
+ *
+ * The helper functions live in supabase/sql/demo-seed-functions.sql, not in a
+ * migration. Local applies that file when it is missing. Staging: run the file
+ * in the SQL editor first, then:
+ *   SUPABASE_URL=https://<project-ref>.supabase.co \
+ *   SUPABASE_SERVICE_ROLE_KEY=... \
+ *   npm run demo:seed -- --target staging
+ * Type the project ref when asked. Do not point this at production.
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   assigneeForTarget,
+  DEMO_FUNCTIONS_FIRST,
   dryRunText,
   environmentRefusal,
   keptTable,
@@ -28,6 +38,7 @@ import {
   projectRef,
   staffForTarget,
   stagingAnswerMatches,
+  whenDemoFunctionsMissing,
 } from '../src/lib/demoSeed.ts';
 
 const PRODUCTION_REF = 'lzmufnhxcmuczfwmvxii';
@@ -125,6 +136,48 @@ if (dryRun) {
   process.exit(0);
 }
 if (target === 'staging') await confirmStaging(url);
+
+async function demoFunctionsInstalled(): Promise<boolean> {
+  const { error } = await db.rpc('demo_ledger_adjust', {
+    p_actor: '00000000-0000-0000-0000-000000000000',
+    p_sku: 'CE-BOX',
+    p_delta: 0,
+    p_reason: 'received',
+    p_note: 'probe',
+  });
+  if (!error) return true;
+  if (error.code === 'PGRST202' || /could not find the function/i.test(error.message)) return false;
+  return true;
+}
+
+function applyLocalDemoFunctions(): void {
+  const sql = readFileSync('supabase/sql/demo-seed-functions.sql');
+  execFileSync(
+    'docker',
+    ['exec', '-i', 'supabase_db_coldeasy', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'],
+    { input: sql },
+  );
+  execFileSync(
+    'docker',
+    ['exec', '-i', 'supabase_db_coldeasy', 'psql', '-U', 'postgres', '-d', 'postgres', '-c', "notify pgrst, 'reload schema'"],
+  );
+}
+
+async function ensureDemoFunctions(): Promise<void> {
+  if (await demoFunctionsInstalled()) return;
+  const decision = target === 'local' ? whenDemoFunctionsMissing('local') : whenDemoFunctionsMissing('staging');
+  if (decision === 'apply') {
+    applyLocalDemoFunctions();
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      if (await demoFunctionsInstalled()) return;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  console.error(DEMO_FUNCTIONS_FIRST);
+  process.exit(1);
+}
+
+await ensureDemoFunctions();
 
 const { data: owner, error: ownerError } = await db.from('admin_users').select('id').eq('role', 'owner').eq('is_active', true).limit(1).maybeSingle();
 if (ownerError || !owner) {

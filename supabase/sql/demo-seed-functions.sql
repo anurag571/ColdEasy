@@ -1,5 +1,17 @@
--- Helpers for the demo seeder. They refuse production, and they only touch rows
--- already tagged demo-seed. Stock still goes through app.adjust_stock.
+-- Not a migration. Every function below refuses to run unless
+-- app.settings.environment is local or staging.
+--
+-- Local: npm run demo:seed -- --target local applies this file itself
+-- when the functions are missing (including after db:reset).
+-- Staging: open the SQL editor, run this file, then from your terminal:
+--   SUPABASE_URL=https://<project-ref>.supabase.co \
+--   SUPABASE_SERVICE_ROLE_KEY=... \
+--   npm run demo:seed -- --target staging
+-- The command prints the project ref and waits until you type it.
+-- Do not point it at production.
+--
+-- Helpers for the demo seeder. They only touch rows already tagged
+-- demo-seed. Stock still goes through app.adjust_stock.
 -- admin_adjust_stock, admin_assign_lead, admin_set_lead_status and
 -- admin_set_follow_up check the signed-in session (auth.uid and aal2), so a
 -- service-role script cannot call them. These wrappers take p_actor the same

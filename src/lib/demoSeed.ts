@@ -94,7 +94,15 @@ export function demoPlan(): DemoPlan {
   };
 }
 
+export const DEMO_FUNCTIONS_FIRST =
+  'Run supabase/sql/demo-seed-functions.sql on this database first (local/staging only)';
+
 export type DemoTarget = 'local' | 'staging';
+
+/** Local applies the SQL file. Staging stops and prints DEMO_FUNCTIONS_FIRST. */
+export function whenDemoFunctionsMissing(target: DemoTarget): 'apply' | 'stop' {
+  return target === 'local' ? 'apply' : 'stop';
+}
 
 /** Staging has real staff. Local still creates the three inactive demo accounts. */
 export function staffForTarget(target: DemoTarget): string[] {

@@ -1,5 +1,8 @@
 -- Demo seed may mark only its own lead alerts as skipped.
+-- The functions are not a migration. scripts/run-demo-db-test.ts inserts
+-- supabase/sql/demo-seed-functions.sql at the marker, inside this transaction.
 begin;
+-- {{demo-seed-functions}}
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
@@ -11,6 +14,9 @@ insert into admin_users (id, full_name, role) values
   ('00000000-0000-0000-0000-000000000d01', 'Demo Seed Owner', 'owner');
 insert into contacts (id, mobile_e164, name) values
   ('00000000-0000-0000-0000-000000000d02', '+919000000998', 'Demo Seed Contact');
+
+-- The fail-safe default is production. This change rolls back with the test.
+update app.settings set environment = 'local';
 
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
 set local role service_role;

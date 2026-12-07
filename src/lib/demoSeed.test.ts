@@ -9,9 +9,11 @@ import {
   isDemoName,
   isDemoTagged,
   keptTable,
+  DEMO_FUNCTIONS_FIRST,
   productionUrlRefusal,
   staffForTarget,
   stagingAnswerMatches,
+  whenDemoFunctionsMissing,
 } from './demoSeed';
 
 describe('demo seed guards', () => {
@@ -59,6 +61,14 @@ describe('demo seed guards', () => {
     expect(clear).toMatch(/Nothing will be removed/);
     expect(clear).toMatch(/ledger/);
     expect(clear).toMatch(/Kept \(append-only by design\)/);
+  });
+
+  it('applies the demo functions on local and stops on staging when they are missing', () => {
+    expect(DEMO_FUNCTIONS_FIRST).toBe(
+      'Run supabase/sql/demo-seed-functions.sql on this database first (local/staging only)',
+    );
+    expect(whenDemoFunctionsMissing('local')).toBe('apply');
+    expect(whenDemoFunctionsMissing('staging')).toBe('stop');
   });
 
   it('skips demo staff on staging and assigns to the active owner', () => {
