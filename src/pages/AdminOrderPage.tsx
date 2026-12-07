@@ -6,7 +6,7 @@ import { Card, StatusBadge, Timeline } from '../components/admin/ui/primitives';
 import { PackingSlip } from '../components/admin/PackingSlip';
 import { RecordPaymentFields, RecordPaymentProvider, RecordPaymentSubmit } from '../components/admin/RecordPaymentPanel';
 import { useRememberAdminReturn } from '../lib/adminReturn';
-import { formatInrFromPaise, formatIst, orderLabel, orderWaitingLabel, statusChangeLabel } from '../lib/format';
+import { channelLabel, formatInrFromPaise, formatIst, orderLabel, orderWaitingLabel, statusChangeLabel } from '../lib/format';
 import { callOrderDesk, nextOrderActions } from '../lib/orderDesk';
 import { callQuoteDesk } from '../lib/quoteDesk';
 import { waLink } from '../lib/wa';
@@ -29,6 +29,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
   const [cancelNote, setCancelNote] = useState('');
   const [refundMethod, setRefundMethod] = useState('bank_transfer');
   const [refundRef, setRefundRef] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
   const role = session.status === 'ready' ? session.role : '';
 
   function load() {
@@ -81,14 +82,47 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
       <AdminPage title={String(order.order_no)} help="Fulfilment, payment, and refunds. A quotation is not a tax invoice.">
         <div className="no-print grid gap-4 text-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="space-y-4">
-            <p className="font-heading font-bold">{String(order.channel)} · {String(order.status)} · {orderWaitingLabel(String(order.created_at))}</p>
-            <StatusBadge code={String(order.status)} />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded-full border border-ink/15 bg-sand px-2 py-0.5 text-xs font-semibold text-ink">{channelLabel(String(order.channel))}</span>
+              <StatusBadge code={String(order.status)} />
+              <span className="text-ink-60">{orderWaitingLabel(String(order.created_at))}</span>
+            </div>
             {order.bank_wait ? <p>Waiting for the bank. Staff cannot change this order yet.</p> : null}
             {order.refund_due ? <p>Refund due.</p> : null}
             {order.quote_no ? <a className="underline" href={`/#/admin/quotes/${order.quote_no}`}>Quotation {String(order.quote_no)}</a> : null}
             <Card title="Items">
               <p className="mb-2">GST invoice: raised in Zoho Books (sync comes later).</p>
-              <ul>{items.map((item) => <li key={String(item.sku)}>{String(item.sku)} · {String(item.kind)} · {String(item.qty)} × {formatInrFromPaise(Number(item.unit_price_paise))} · GST {Number(item.gst_rate_bps) / 100}% · {String(item.hsn_code)} · {formatInrFromPaise(Number(item.line_total_paise))}</li>)}</ul>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[36rem] text-left text-sm">
+                  <thead className="text-xs text-ink-60">
+                    <tr>
+                      <th className="py-2 pr-2 font-semibold">Item</th>
+                      <th className="py-2 pr-2 font-semibold">HSN</th>
+                      <th className="py-2 pr-2 text-right font-semibold">GST %</th>
+                      <th className="py-2 pr-2 text-right font-semibold">Qty</th>
+                      <th className="py-2 pr-2 text-right font-semibold">Price</th>
+                      <th className="py-2 text-right font-semibold">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={String(item.sku)} className="border-t border-ink/8">
+                        <td className="py-2 pr-2">{String(item.name || item.sku)}</td>
+                        <td className="py-2 pr-2 tabular-nums">{String(item.hsn_code ?? '')}</td>
+                        <td className="py-2 pr-2 text-right tabular-nums">{Number(item.gst_rate_bps) / 100}</td>
+                        <td className="py-2 pr-2 text-right tabular-nums">{String(item.qty)}</td>
+                        <td className="py-2 pr-2 text-right tabular-nums">{formatInrFromPaise(Number(item.unit_price_paise))}</td>
+                        <td className="py-2 text-right tabular-nums">{formatInrFromPaise(Number(item.line_total_paise))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <dl className="mt-3 space-y-1 border-t border-ink/8 pt-3 text-sm">
+                <div className="flex justify-between"><dt>Subtotal</dt><dd className="tabular-nums">{formatInrFromPaise(Number(order.subtotal_paise ?? items.reduce((sum, item) => sum + Number(item.line_total_paise ?? 0), 0)))}</dd></div>
+                <div className="flex justify-between"><dt>Shipping</dt><dd className="tabular-nums">{formatInrFromPaise(Number(order.shipping_paise ?? 0))}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatInrFromPaise(Number(order.total_paise))}</dd></div>
+              </dl>
             </Card>
             <Card title="Customer">
               <p>{String(contact.name)} · <a href={`tel:${contact.mobile}`}>{String(contact.mobile ?? '')}</a></p>
@@ -109,7 +143,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
               <p>Paid <Money paise={Number(order.amount_paid_paise)} /> of <Money paise={Number(order.total_paise)} />. Balance <Money paise={Number(order.balance_paise)} />.</p>
               <div className="mt-3"><RecordPaymentFields /></div>
               <ul className="mt-3">{payments.map((payment) => (
-                <li key={String(payment.id)}>{orderLabel(String(payment.source))} · <StatusBadge code={String(payment.status)} /> · {formatInrFromPaise(Number(payment.amount_paise))} · refunded {formatInrFromPaise(Number(payment.refunded_paise ?? 0))} · {String(payment.reference ?? '')}
+                <li key={String(payment.id)}>{orderLabel(String(payment.source))} · <StatusBadge code={String(payment.status)} /> · {formatInrFromPaise(Number(payment.amount_paise))}{Number(payment.refunded_paise ?? 0) > 0 ? ` · refunded ${formatInrFromPaise(Number(payment.refunded_paise))}` : ''} · {String(payment.reference ?? '')}
                   {role === 'owner' && ['reported', 'pending_verification'].includes(String(payment.status)) && (
                     <button type="button" className="ml-2 underline" onClick={() => {
                       if (window.confirm(`Verify ${formatInrFromPaise(Number(payment.amount_paise))}?`)) {
@@ -173,43 +207,48 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             <button className="min-h-11 justify-self-start rounded-full bg-chilli px-4 text-sm text-white disabled:opacity-50" type="button" disabled={!reason} onClick={() => void run('cancel', { reason_id: Number(reason), note: cancelNote })}>Cancel this order</button>
           </div>
         )}
-        <div className="no-print sticky bottom-16 z-10 -mx-4 mt-6 flex flex-wrap items-center gap-2 border-t bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:bottom-0">
+        <div className="no-print sticky bottom-16 z-10 -mx-4 mt-6 flex flex-nowrap items-center gap-2 border-t border-ink/8 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:bottom-0 md:flex-wrap">
           <RecordPaymentSubmit />
           {actions.includes('pack') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('pack')}>Mark packed</button>}
           {actions.includes('dispatch') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('dispatch', { courier, tracking_no: tracking, eway_bill_no: eway })}>Dispatch</button>}
           {actions.includes('deliver') && <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" type="button" onClick={() => void run('deliver')}>Mark delivered</button>}
           {actions.includes('record_refund') && offlineRefunds.map((refund) => (
-            <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm" type="button" onClick={() => {
+            <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm text-ink" type="button" onClick={() => {
               if (window.confirm(`Record a refund of ${formatInrFromPaise(Number(refund.amount_paise))} by ${refundMethod.replace('_', ' ')}?`)) {
                 void run('record_refund', { refund_id: refund.id, refund: { method: refundMethod, reference: refundRef, refunded_on: new Date().toISOString().slice(0, 10) } });
               }
             }}>Record refund</button>
           ))}
           {actions.includes('record_refund') && refunds.filter((refund) => refund.status === 'requested' && refund.source === 'razorpay').map((refund) => (
-            <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm" type="button" onClick={() => {
+            <button key={String(refund.id)} className="min-h-11 rounded-full bg-marigold px-4 text-sm text-ink" type="button" onClick={() => {
               void callOrderDesk({ action: 'refund_online', refund_id: refund.id }).then((result) => {
                 toast(result.ok ? 'Refund sent to the bank.' : (result.error ?? 'Online refunds not configured'), result.ok ? 'success' : 'error');
                 if (result.ok) load();
               });
             }}>Refund online</button>
           ))}
-          {actions.includes('note') && <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => void run('note', { body: note, visible_to_customer: false })}>Add note</button>}
-          <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => window.print()}>Print</button>
-          {String(order.status) === 'dispatched' && (
-            <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => {
-              void callOrderDesk({ action: 'send_dispatch_email', order_no: orderNo }).then((result) => {
-                toast(result.ok ? 'Dispatch email sent.' : (result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
-              });
-            }}>Send dispatch email</button>
-          )}
-          <button className="min-h-11 rounded-full border px-4 text-sm" type="button" onClick={() => {
-            void callOrderDesk({ action: 'whatsapp_text', order_no: orderNo }).then((result) => {
-              if (result.ok) window.open(waLink({ type: 'custom', message: String(result.result) }), '_blank');
-            });
-          }}>Send on WhatsApp</button>
-          {actions.includes('cancel') && (
-            <button className="ml-auto min-h-11 rounded-full bg-chilli px-4 text-sm text-white" type="button" onClick={() => setCancelOpen(true)}>Cancel order...</button>
-          )}
+          <div className="relative ml-auto md:ml-0 md:flex md:min-w-0 md:flex-1 md:items-center">
+            <button className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm md:hidden" type="button" aria-expanded={moreOpen} aria-haspopup="true" onClick={() => setMoreOpen((open) => !open)}>More</button>
+            <div className={`${moreOpen ? 'absolute right-0 bottom-full z-20 mb-2 grid w-56 gap-1 rounded-2xl border border-ink/8 bg-white p-2 shadow-sm' : 'max-md:hidden'} md:static md:mb-0 md:flex md:w-full md:items-center md:gap-2 md:border-0 md:bg-transparent md:p-0 md:shadow-none`}>
+              {actions.includes('note') && <button className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" type="button" onClick={() => void run('note', { body: note, visible_to_customer: false })}>Add note</button>}
+              <button className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" type="button" onClick={() => window.print()}>Print</button>
+              {String(order.status) === 'dispatched' && (
+                <button className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" type="button" onClick={() => {
+                  void callOrderDesk({ action: 'send_dispatch_email', order_no: orderNo }).then((result) => {
+                    toast(result.ok ? 'Dispatch email sent.' : (result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
+                  });
+                }}>Send dispatch email</button>
+              )}
+              <button className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" type="button" onClick={() => {
+                void callOrderDesk({ action: 'whatsapp_text', order_no: orderNo }).then((result) => {
+                  if (result.ok) window.open(waLink({ type: 'custom', message: String(result.result) }), '_blank');
+                });
+              }}>Send on WhatsApp</button>
+              {actions.includes('cancel') && (
+                <button className="min-h-11 rounded-full bg-chilli px-4 text-sm text-white md:ml-auto" type="button" onClick={() => setCancelOpen(true)}>Cancel order...</button>
+              )}
+            </div>
+          </div>
         </div>
       </AdminPage>
     </>

@@ -239,7 +239,7 @@ function AppContent() {
       <TrackingDebugPanel />
       {!isAdminView && <WhatsAppFloatingButton />}
       {!isAdminView && <ThemeToggleFloatingButton />}
-      <CatalogueBadge />
+      {!isAdminView && <CatalogueBadge />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { followUpQuickPicks, lostReasonError, relativeTime } from '../lib/adminDesk';
-import { formatIst } from '../lib/format';
+import { formatIst, leadTypeLabel } from '../lib/format';
 import { guardMessage } from '../lib/staffCopy';
 import { waLink } from '../lib/wa';
 
@@ -273,7 +273,7 @@ export function AdminLeadsPage() {
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={type} onChange={(event) => { setPage(0); setType(event.target.value as LeadType | 'all'); }}>
           <option value="all">All types</option>
-          {TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
+          {TYPES.map((item) => <option key={item} value={item}>{leadTypeLabel(item)}</option>)}
         </select>
         <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={status} onChange={(event) => { setPage(0); setOverdueOnly(false); setStatus(event.target.value as LeadStatus | 'all'); }}>
           <option value="all">All except spam</option>
@@ -309,7 +309,7 @@ export function AdminLeadsPage() {
         columns={[
           { key: 'ref', label: 'Ref', render: (row) => String(row.ref_no) },
           { key: 'received', label: 'Received', render: (row) => formatIst(String(row.created_at)) },
-          { key: 'type', label: 'Type', render: (row) => String(row.type) },
+          { key: 'type', label: 'Type', render: (row) => leadTypeLabel(String(row.type)) },
           { key: 'status', label: 'Status', render: (row) => (
             <span className="inline-flex items-center gap-2">
               <StatusBadge code={String(row.status)} />
@@ -322,6 +322,17 @@ export function AdminLeadsPage() {
           { key: 'place', label: 'Place', render: (row) => String(row.place) },
           { key: 'product', label: 'Product', render: (row) => String(row.productName) },
         ]}
+        cards={(row) => (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-heading font-semibold">{String(row.ref_no)}</span>
+              <StatusBadge code={String(row.status)} />
+            </div>
+            <p className="mt-1">{String(row.nameLabel)}</p>
+            <p className="text-ink-60">{leadTypeLabel(String(row.type))}</p>
+            <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
+          </>
+        )}
         rows={rows.map((row) => {
           const overdue = row.status === 'new' && new Date(row.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000;
           return {
@@ -488,7 +499,7 @@ export function AdminLeadsPage() {
           </div>
           <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt className="text-ink-60">Type</dt><dd>{selected.type}</dd></div>
+            <div><dt className="text-ink-60">Type</dt><dd>{leadTypeLabel(selected.type)}</dd></div>
             <div><dt className="text-ink-60">Received</dt><dd>{formatIst(selected.created_at)}</dd></div>
             <div><dt className="text-ink-60">Name</dt><dd>{selected.contact ? selected.contact.name || '—' : 'Hidden for your role'}</dd></div>
             <div>

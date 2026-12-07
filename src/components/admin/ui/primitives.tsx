@@ -88,6 +88,7 @@ export function StatTile({
   href: string;
   accent?: 'leaf' | 'marigold' | 'sky' | 'chilli' | 'olive';
 }) {
+  const quiet = value === 0;
   const bar = {
     leaf: 'bg-leaf',
     marigold: 'bg-marigold',
@@ -97,8 +98,8 @@ export function StatTile({
   }[accent];
   return (
     <a href={href} className="block rounded-2xl border border-ink/8 bg-white p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">
-      <span className={`mb-3 block h-1 w-10 rounded-full ${bar}`} aria-hidden />
-      <p className="font-heading text-3xl font-bold tabular-nums text-ink">{value}</p>
+      {quiet ? <span className="mb-3 block h-1 w-10" aria-hidden /> : <span className={`mb-3 block h-1 w-10 rounded-full ${bar}`} aria-hidden />}
+      <p className={`font-heading text-3xl font-bold tabular-nums ${quiet ? 'text-ink-40' : 'text-ink'}`}>{value}</p>
       <p className="mt-1 text-sm font-semibold text-ink">{label}</p>
       {sub ? <p className="mt-1 text-xs text-ink-60">{sub}</p> : null}
     </a>
@@ -222,15 +223,41 @@ export function DataTable({
   loading,
   empty,
   zebra = false,
+  cards,
 }: {
   columns: { key: string; label: string; align?: 'left' | 'right'; render: (row: Record<string, unknown>) => ReactNode }[];
   rows: Record<string, unknown>[];
   loading?: boolean;
   empty?: ReactNode;
   zebra?: boolean;
+  cards?: (row: Record<string, unknown>) => ReactNode;
 }) {
+  function openRow(row: Record<string, unknown>) {
+    const href = typeof row.href === 'string' ? row.href : '';
+    const onClick = typeof row.onClick === 'function' ? (row.onClick as () => void) : undefined;
+    if (href) window.location.assign(href);
+    else onClick?.();
+  }
+
   return (
-    <div className="overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm">
+    <>
+      {cards ? (
+        <div className="space-y-2 sm:hidden">
+          {loading
+            ? Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-28 w-full" />)
+            : rows.map((row, index) => (
+              <article
+                key={String(row.key ?? index)}
+                className={`rounded-2xl border border-ink/8 bg-white p-3 text-sm shadow-sm ${typeof row.href === 'string' || typeof row.onClick === 'function' ? 'cursor-pointer' : ''}`}
+                onClick={() => openRow(row)}
+              >
+                {cards(row)}
+              </article>
+            ))}
+          {!loading && rows.length === 0 ? <div className="rounded-2xl border border-ink/8 bg-white px-4 py-8 shadow-sm">{empty}</div> : null}
+        </div>
+      ) : null}
+    <div className={`${cards ? 'hidden sm:block' : ''} overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm`}>
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="sticky top-0 bg-sand text-xs text-ink-60">
           <tr>
@@ -255,7 +282,7 @@ export function DataTable({
                 <tr
                   key={String(row.key ?? index)}
                   className={`${zebra && index % 2 === 1 ? 'bg-sand/60' : ''} ${href || onClick ? 'cursor-pointer hover:bg-leaf-light/40' : 'hover:bg-sand/80'} ${String(row.rowClass ?? '')}`}
-                  onClick={href ? () => { window.location.assign(href); } : onClick}
+                  onClick={() => openRow(row)}
                 >
                   {columns.map((column) => (
                     <td key={column.key} className={`border-t border-ink/8 px-3 py-2 ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
@@ -269,5 +296,6 @@ export function DataTable({
       </table>
       {!loading && rows.length === 0 ? <div className="px-4 py-8">{empty}</div> : null}
     </div>
+    </>
   );
 }

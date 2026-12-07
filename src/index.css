@@ -1137,6 +1137,11 @@ html.dark .admin-shell .bg-white {
   background-color: #ffffff !important;
 }
 
+/* Light admin cards stay a small shadow. Storefront dark mode otherwise enlarges .shadow-sm. */
+html.dark .admin-shell[data-admin-theme='light'] .shadow-sm {
+  box-shadow: 0 1px 2px rgba(37, 26, 16, 0.06) !important;
+}
+
 .admin-shell[data-admin-theme='dark'] {
   --color-ink: #f7f5ee;
   --color-cream: #14120e;

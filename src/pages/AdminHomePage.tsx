@@ -201,8 +201,8 @@ export function AdminHomePage() {
 
   return (
     <AdminLayout>
-      <AdminPage title="Home" help="Things that need a person. A card hides itself when the count is zero.">
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <AdminPage title="Home" help="Numbers that need someone today.">
+        <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
           {KPI.map((item) => {
             const card = CARDS.find((entry) => entry.key === item.key);
             if (!card) return null;

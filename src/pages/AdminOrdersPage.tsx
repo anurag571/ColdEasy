@@ -1,8 +1,9 @@
+import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
-import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatIst } from '../lib/format';
 import { callOrderDesk } from '../lib/orderDesk';
@@ -88,21 +89,34 @@ export function AdminOrdersPage() {
         help="Quote, phone, and website orders. Twenty-five at a time."
         actions={canCreate ? <a className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white" href="/#/admin/orders/new">New manual order</a> : null}
       >
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-3 inline-flex max-w-full overflow-x-auto rounded-full border border-ink/8 bg-white p-1 shadow-sm" role="group" aria-label="Order tabs">
           {TABS.map(([id, label]) => (
-            <button key={id} type="button" className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'bg-sand'}`} onClick={() => setTab(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={tab === id} className={`min-h-11 shrink-0 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
-        <label className="mb-4 block text-sm">
-          Search by order, quotation, organisation, mobile, or tracking
-          <input className="mt-1 w-full rounded-xl border px-3 py-2" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <button className="mt-2 text-sm underline" type="button" onClick={() => load(tab, search)}>Search</button>
-        </label>
-        {canCreate && <button className="mb-4 text-sm underline" type="button" onClick={exportOrders}>Export the last month</button>}
+        <form className="mb-4 flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); load(tab, search); }}>
+          <div className="flex min-w-[16rem] flex-1 items-center rounded-full border border-ink/8 bg-white shadow-sm">
+            <label className="sr-only" htmlFor="order-search">Search by order, quotation, organisation, mobile, or tracking</label>
+            <input id="order-search" className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm" placeholder="Search by order, quotation, organisation, mobile, or tracking" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <button className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink" type="submit" aria-label="Search"><Search className="h-4 w-4" aria-hidden /></button>
+          </div>
+          {canCreate ? <Button variant="secondary" type="button" onClick={exportOrders}>Export the last month</Button> : null}
+        </form>
         <DataTable
           loading={loading}
           zebra
           empty={<EmptyState>Nothing in this tab.</EmptyState>}
+          cards={(row) => (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-heading font-semibold">{String(row.order_no)}</span>
+                <StatusBadge code={String(row.status)} />
+              </div>
+              <p className="mt-1">{String(row.customer_name ?? '')} · {String(row.city)}, {String(row.state)}</p>
+              <p className="mt-1 text-right tabular-nums"><Money paise={Number(row.total)} /></p>
+              <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
+            </>
+          )}
           columns={[
             { key: 'order', label: 'Order', render: (row) => String(row.order_no) },
             { key: 'status', label: 'Status', render: (row) => <StatusBadge code={String(row.status)} /> },
