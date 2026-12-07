@@ -28,6 +28,7 @@ const ACTIONS: Record<string, Action> = {
   verify_document: { rpc: 'admin_verify_dealer_document', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_id: body.document_id }) },
   export: { rpc: 'admin_export_dealers', roles: ['owner', 'operations'], args: (actor) => ({ p_actor: actor }) },
   ensure_contact: { rpc: 'admin_ensure_dealer_contact', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_org: body.organisation_id, p_name: body.name, p_mobile: body.mobile }) },
+  create_dealer: { rpc: 'admin_create_dealer', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.dealer }) },
 };
 
 export type DealerDeps = {
