@@ -79,11 +79,59 @@ export const ORDER_LABELS: Record<string, string> = {
   requested: 'Requested',
   processing: 'Processing',
   recorded: 'Recorded',
+  draft: 'Draft',
+  pending_approval: 'Pending approval',
+  approved: 'Approved',
+  sent: 'Sent',
+  accepted: 'Accepted',
+  ordered: 'Ordered',
+  superseded: 'Superseded',
+  lost: 'Lost',
+  new: 'New',
+  contacted: 'Contacted',
+  qualified: 'Qualified',
+  won: 'Won',
+  spam: 'Spam',
+  in_stock: 'In stock',
+  low_stock: 'Low stock',
+  sold_out: 'Sold out',
+  coming_soon: 'Coming soon',
+  enquire_only: 'Enquire only',
+  open: 'Open',
+  verifying_identity: 'Verifying identity',
+  in_progress: 'In progress',
+  done: 'Done',
 };
 
 export function orderLabel(code: string): string {
   if (!code) return '';
   return ORDER_LABELS[code] ?? code;
+}
+
+const CHANNEL_LABELS: Record<string, string> = {
+  manual: 'Manual',
+  web: 'Website',
+  quote: 'Quotation',
+};
+
+export function channelLabel(code: string): string {
+  return CHANNEL_LABELS[code] ?? orderLabel(code);
+}
+
+const LEAD_TYPE_LABELS: Record<string, string> = {
+  signup: 'Sign up',
+  product_enquiry: 'Product enquiry',
+  bulk: 'Bulk',
+  distributor: 'Distributor',
+  partner: 'Partner',
+  affiliate: 'Affiliate',
+  contact: 'Contact',
+  notify_me: 'Notify me',
+  privacy: 'Privacy',
+};
+
+export function leadTypeLabel(code: string): string {
+  return LEAD_TYPE_LABELS[code] ?? orderLabel(code);
 }
 
 /** Timeline status change, for example "Pending payment -> Paid". */

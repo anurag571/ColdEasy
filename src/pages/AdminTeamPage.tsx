@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Button, DataTable } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -19,7 +21,7 @@ export function AdminTeamPage() {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
   const [members, setMembers] = useState<Member[]>([]);
-  const [error, setError] = useState('');
+  const toast = useAdminToast();
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('support');
@@ -29,7 +31,7 @@ export function AdminTeamPage() {
     if (!supabase) return;
     const { data, error: invokeError } = await supabase.functions.invoke('admin-team', { body: { action: 'list' } });
     if (invokeError) {
-      setError(invokeError.message);
+      toast(invokeError.message, 'error');
       return;
     }
     setMembers((data?.members ?? []) as Member[]);
@@ -45,7 +47,7 @@ export function AdminTeamPage() {
     const { error: invokeError } = await supabase.functions.invoke('admin-team', {
       body: { action: 'invite', email, full_name: fullName, role },
     });
-    setError(invokeError?.message ?? '');
+    if (invokeError) toast(invokeError.message, 'error');
     if (!invokeError) {
       setEmail('');
       setFullName('');
@@ -58,7 +60,7 @@ export function AdminTeamPage() {
     const { error: invokeError } = await supabase.functions.invoke('admin-team', {
       body: { action: 'deactivate', id: pending.id, reason: 'Deactivated from the team page' },
     });
-    setError(invokeError?.message ?? '');
+    if (invokeError) toast(invokeError.message, 'error');
     setPending(null);
     await load();
   }
@@ -66,31 +68,34 @@ export function AdminTeamPage() {
   return (
     <AdminLayout>
       <AdminPage title="Team" help="Invites use the existing password and two-step setup. Deactivating someone signs them out.">
-        {error && <p className="mb-3 text-sm text-chilli">{error}</p>}
-        <form onSubmit={invite} className="mb-6 grid gap-2 sm:grid-cols-4">
-          <input className="rounded-xl border px-3 py-2 text-sm" placeholder="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
-          <input className="rounded-xl border px-3 py-2 text-sm" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          <select className="rounded-xl border px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
+        <form onSubmit={invite} className="mb-6 grid min-w-0 gap-2 sm:grid-cols-4">
+          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
+          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
             {['owner', 'operations', 'marketing', 'support', 'reviewer', 'developer'].map((item) => <option key={item}>{item}</option>)}
           </select>
-          <button className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white" type="submit">Invite</button>
+          <Button variant="primary" type="submit">Invite</Button>
         </form>
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-ink-60"><tr>{['Name', 'Email', 'Role', 'MFA', 'Active', 'Access expiry', ''].map((heading) => <th key={heading} className="px-2 py-2">{heading}</th>)}</tr></thead>
-          <tbody>
-            {members.map((member) => (
-              <tr key={member.id} className="border-t border-ink/10">
-                <td className="px-2 py-2">{member.full_name}</td>
-                <td className="px-2 py-2">{member.email ?? '—'}</td>
-                <td className="px-2 py-2">{member.role}</td>
-                <td className="px-2 py-2">{member.mfa_set_up ? 'Yes' : 'No'}</td>
-                <td className="px-2 py-2">{member.is_active ? 'Yes' : 'No'}</td>
-                <td className="px-2 py-2">{member.access_expires_at ?? '—'}</td>
-                <td className="px-2 py-2">{member.is_active && <button type="button" className="underline" onClick={() => setPending(member)}>Deactivate</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={[
+            { key: 'name', label: 'Name', render: (row) => String(row.full_name) },
+            { key: 'email', label: 'Email', render: (row) => String(row.email) },
+            { key: 'role', label: 'Role', render: (row) => String(row.role) },
+            { key: 'mfa', label: 'MFA', render: (row) => String(row.mfa) },
+            { key: 'active', label: 'Active', render: (row) => String(row.active) },
+            { key: 'expiry', label: 'Access expiry', render: (row) => String(row.expiry) },
+            { key: 'act', label: '', render: (row) => row.active === 'Yes' ? <button type="button" className="underline" onClick={() => setPending(members.find((member) => member.id === row.key) ?? null)}>Deactivate</button> : null },
+          ]}
+          rows={members.map((member) => ({
+            key: member.id,
+            full_name: member.full_name,
+            email: member.email ?? '—',
+            role: member.role,
+            mfa: member.mfa_set_up ? 'Yes' : 'No',
+            active: member.is_active ? 'Yes' : 'No',
+            expiry: member.access_expires_at ?? '—',
+          }))}
+        />
         <ConfirmDialog
           open={pending != null}
           title={pending ? `Deactivate ${pending.full_name}` : ''}

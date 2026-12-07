@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage, EmptyState, StatCard, plainStaffError } from '../components/admin/AdminBits';
+import { AdminPage, EmptyState, plainStaffError } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { StatTile } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -165,35 +167,67 @@ const CARDS: { key: keyof Counts; title: string; help: string; href: string }[] 
   },
 ];
 
+const KPI: { key: keyof Counts; accent: 'leaf' | 'marigold' | 'sky' | 'olive' }[] = [
+  { key: 'to_pack', accent: 'leaf' },
+  { key: 'payments_to_verify', accent: 'marigold' },
+  { key: 'leads_new_overdue', accent: 'sky' },
+  { key: 'quotes_pending_approval', accent: 'olive' },
+];
+
+function urgency(key: string): string {
+  if (key.includes('overdue')) return 'border-l-chilli';
+  if (key.includes('due') || key.includes('expiring')) return 'border-l-marigold';
+  return 'border-l-sky';
+}
+
 export function AdminHomePage() {
   const session = useAdminSession();
+  const toast = useAdminToast();
   useRememberAdminReturn(session.status);
   const [counts, setCounts] = useState<Counts>({});
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
     supabase.rpc('admin_todo_counts').then(({ data, error: rpcError }) => {
       if (rpcError) {
-        setError(plainStaffError(rpcError.message));
+        toast(plainStaffError(rpcError.message), 'error');
         return;
       }
       setCounts((data ?? {}) as Counts);
     });
-  }, [session.status]);
+  }, [session.status, toast]);
 
-  const visible = CARDS.filter((card) => (counts[card.key] ?? 0) > 0);
+  const visible = CARDS.filter((card) => (counts[card.key] ?? 0) > 0 && !KPI.some((item) => item.key === card.key));
 
   return (
     <AdminLayout>
-      <AdminPage title="Home" help="Things that need a person. A card hides itself when the count is zero.">
-        {error && <p className="mb-4 text-sm text-chilli">{error}</p>}
+      <AdminPage title="Home" help="Numbers that need someone today.">
+        <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {KPI.map((item) => {
+            const card = CARDS.find((entry) => entry.key === item.key);
+            if (!card) return null;
+            return (
+              <StatTile
+                key={item.key}
+                label={card.title}
+                value={counts[item.key] ?? 0}
+                sub={card.help}
+                href={card.href}
+                accent={item.accent}
+              />
+            );
+          })}
+        </div>
         {visible.length === 0 ? (
-          <EmptyState>Nothing needs you right now.</EmptyState>
+          CARDS.some((card) => (counts[card.key] ?? 0) > 0) ? null : <EmptyState>Nothing needs you right now.</EmptyState>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {visible.map((card) => (
-              <StatCard key={card.key} count={counts[card.key] ?? 0} title={card.title} help={card.help} href={card.href} />
+              <a key={card.key} href={card.href} className={`block rounded-2xl border border-ink/8 border-l-4 bg-white p-4 shadow-sm ${urgency(card.key)}`}>
+                <p className="font-heading text-3xl font-bold tabular-nums text-ink">{counts[card.key] ?? 0}</p>
+                <p className="mt-1 text-sm font-semibold text-ink">{card.title}</p>
+                <p className="mt-1 text-sm text-ink-60">{card.help}</p>
+              </a>
             ))}
           </div>
         )}

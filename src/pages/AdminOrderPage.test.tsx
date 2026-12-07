@@ -101,7 +101,8 @@ describe('record payment on an order', () => {
     detail.balance_paise = 0;
     detail.amount_paid_paise = 399000;
     render(<AdminOrderPage orderNo="CE-2026-000099" />);
-    expect(await screen.findByText(/manual · paid/)).toBeTruthy();
+    expect(await screen.findByText('Manual')).toBeTruthy();
+    expect(screen.getByText('Paid')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Record payment' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Refund method' })).toBeNull();
   });
@@ -116,7 +117,7 @@ describe('record payment on an order', () => {
     cleanup();
     detail.refunds = [{ id: 'r2', status: 'requested', source: 'razorpay', amount_paise: 399000 }];
     render(<AdminOrderPage orderNo="CE-2026-000099" />);
-    expect(await screen.findByText(/manual · paid/)).toBeTruthy();
+    expect(await screen.findByText('Paid')).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: 'Refund method' })).toBeNull();
   });
 

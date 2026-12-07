@@ -1,8 +1,11 @@
+import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage, EmptyState } from '../components/admin/AdminBits';
+import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
-import { formatInrFromPaise, formatIst } from '../lib/format';
+import { formatIst } from '../lib/format';
 import { callOrderDesk } from '../lib/orderDesk';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -38,12 +41,15 @@ export function AdminOrdersPage() {
   const [tab, setTab] = useState(initial);
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
-  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const toast = useAdminToast();
   const canCreate = session.status === 'ready' && (session.role === 'owner' || session.role === 'operations');
 
   function load(nextTab = tab, nextSearch = search) {
+    setLoading(true);
     void callOrderDesk({ action: 'list', tab: nextTab, search: nextSearch, limit: 25, offset: 0 }).then((result) => {
-      if (!result.ok) setMessage(result.error ?? 'The list could not be loaded.');
+      setLoading(false);
+      if (!result.ok) toast(result.error ?? 'The list could not be loaded.', 'error');
       else setRows((result.result as Row[]) ?? []);
     });
   }
@@ -59,7 +65,7 @@ export function AdminOrdersPage() {
     from.setMonth(from.getMonth() - 1);
     void callOrderDesk({ action: 'export', from: from.toISOString(), to: new Date().toISOString() }).then((result) => {
       if (!result.ok) {
-        setMessage(result.error ?? 'The export could not be made.');
+        toast(result.error ?? 'The export could not be made.', 'error');
         return;
       }
       const payload = result.result as { rows: Record<string, unknown>[]; row_count: number };
@@ -72,7 +78,7 @@ export function AdminOrdersPage() {
       link.download = 'orders.csv';
       link.click();
       URL.revokeObjectURL(url);
-      setMessage(`Exported ${payload.row_count} orders.`);
+      toast(`Exported ${payload.row_count} orders.`);
     });
   }
 
@@ -83,32 +89,51 @@ export function AdminOrdersPage() {
         help="Quote, phone, and website orders. Twenty-five at a time."
         actions={canCreate ? <a className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white" href="/#/admin/orders/new">New manual order</a> : null}
       >
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-3 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm" role="group" aria-label="Order tabs">
           {TABS.map(([id, label]) => (
-            <button key={id} type="button" className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'bg-sand'}`} onClick={() => setTab(id)}>{label}</button>
+            <button key={id} type="button" aria-pressed={tab === id} className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
-        <label className="mb-4 block text-sm">
-          Search by order, quotation, organisation, mobile, or tracking
-          <input className="mt-1 w-full rounded-xl border px-3 py-2" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <button className="mt-2 text-sm underline" type="button" onClick={() => load(tab, search)}>Search</button>
-        </label>
-        {canCreate && <button className="mb-4 text-sm underline" type="button" onClick={exportOrders}>Export the last month</button>}
-        {message && <p className="mb-3 text-sm">{message}</p>}
-        {rows.length === 0 ? <EmptyState>Nothing in this tab.</EmptyState> : (
-          <div className="grid gap-3">
-            {rows.map((row) => (
-              <a key={row.order_no} href={`/#/admin/orders/${row.order_no}`} className="rounded-2xl border border-ink/10 bg-white p-4 text-sm">
-                <p className="font-heading font-bold">{row.order_no} · {row.status}</p>
-                <p>{row.customer_name} · {row.city}, {row.state}</p>
-                <p>{row.item_summary}</p>
-                <p>Paid {formatInrFromPaise(row.paid)} of {formatInrFromPaise(row.total)} · {row.age_hours} h · {formatIst(row.created_at)}</p>
-                {row.bank_wait && <p>Waiting for the bank.</p>}
-                {row.refund_due && <p>Refund due.</p>}
-              </a>
-            ))}
+        <form className="mb-4 flex min-w-0 flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); load(tab, search); }}>
+          <div className="flex min-w-0 flex-1 items-center rounded-full border border-ink/8 bg-white shadow-sm">
+            <label className="sr-only" htmlFor="order-search">Search by order, quotation, organisation, mobile, or tracking</label>
+            <input id="order-search" className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm" placeholder="Search by order, quotation, organisation, mobile, or tracking" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <button className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink" type="submit" aria-label="Search"><Search className="h-4 w-4" aria-hidden /></button>
           </div>
-        )}
+          {canCreate ? <Button variant="secondary" type="button" onClick={exportOrders}>Export the last month</Button> : null}
+        </form>
+        <DataTable
+          loading={loading}
+          zebra
+          empty={<EmptyState>Nothing in this tab.</EmptyState>}
+          cards={(row) => (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-heading font-semibold">{String(row.order_no)}</span>
+                <StatusBadge code={String(row.status)} />
+              </div>
+              <p className="mt-1">{String(row.customer_name ?? '')} · {String(row.city)}, {String(row.state)}</p>
+              <p className="mt-1 text-right tabular-nums"><Money paise={Number(row.total)} /></p>
+              <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
+            </>
+          )}
+          columns={[
+            { key: 'order', label: 'Order', render: (row) => String(row.order_no) },
+            { key: 'status', label: 'Status', render: (row) => <StatusBadge code={String(row.status)} /> },
+            { key: 'customer', label: 'Customer', render: (row) => `${row.customer_name ?? ''} · ${row.city}, ${row.state}` },
+            { key: 'when', label: 'Created', render: (row) => formatIst(String(row.created_at)) },
+            { key: 'total', label: 'Total', align: 'right', render: (row) => <Money paise={Number(row.total)} /> },
+            { key: 'paid', label: 'Paid', align: 'right', render: (row) => <Money paise={Number(row.paid)} /> },
+            { key: 'flags', label: '', render: (row) => (
+              <>
+                {row.bank_wait ? <span className="block text-xs font-semibold text-ink">Waiting for the bank.</span> : null}
+                {row.refund_due ? <span className="block text-xs font-semibold text-chilli">Refund due.</span> : null}
+                <span className="block text-xs text-ink-60">{String(row.item_summary ?? '')}</span>
+              </>
+            ) },
+          ]}
+          rows={rows.map((row) => ({ ...row, key: row.order_no, href: `/#/admin/orders/${row.order_no}` }))}
+        />
       </AdminPage>
     </AdminLayout>
   );

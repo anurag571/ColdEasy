@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatInrFromPaise, formatIst } from '../../lib/format';
+import { PageHeader } from './ui/primitives';
 
 export function AdminPage({
   title,
@@ -14,13 +15,7 @@ export function AdminPage({
 }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 md:pb-8">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold uppercase text-ink">{title}</h1>
-          {help && <p className="mt-1 max-w-2xl text-sm text-ink-60">{help}</p>}
-        </div>
-        {actions}
-      </div>
+      <PageHeader title={title} help={help} actions={actions} />
       {children}
     </div>
   );
@@ -95,7 +90,7 @@ export function ConfirmDialog({
 }
 
 export function Money({ paise }: { paise: number }) {
-  return <span>{formatInrFromPaise(paise)}</span>;
+  return <span className="tabular-nums">{formatInrFromPaise(paise)}</span>;
 }
 
 export function IstTime({ iso }: { iso: string }) {

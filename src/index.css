@@ -1111,3 +1111,100 @@ html.dark .shadow-2xl {
     scroll-behavior: auto !important;
   }
 }
+
+/* Admin workspace. Light by default, even when the storefront is dark. */
+.admin-shell {
+  --color-ink: #251a10;
+  --color-cream: #fcfbf1;
+  --color-sand: #f5f3ec;
+  --color-ink-60: #5e554e;
+  --color-ink-40: #a39e98;
+  --color-leaf: #487537;
+  --color-sky: #4fb8cc;
+  --color-marigold: #f0a023;
+  --color-olive: #9fa738;
+  --color-chilli: #ec2727;
+  --color-sky-light: #e2f5f8;
+  --color-leaf-light: #e4ede0;
+  --color-marigold-light: #ffebb6;
+  --color-chilli-light: #feeceb;
+  color: #251a10;
+  background: #f5f3ec;
+  color-scheme: light;
+}
+
+.admin-shell .grid > * {
+  min-width: 0;
+}
+
+.admin-shell label {
+  overflow-wrap: anywhere;
+}
+
+.admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.admin-shell select,
+.admin-shell textarea,
+.admin-shell pre {
+  max-width: 100%;
+  min-width: 0;
+}
+
+html.dark .admin-shell .bg-white {
+  background-color: #ffffff !important;
+}
+
+/* Light admin cards stay a small shadow. Storefront dark mode otherwise enlarges .shadow-sm. */
+html.dark .admin-shell[data-admin-theme='light'] .shadow-sm {
+  box-shadow: 0 1px 2px rgba(37, 26, 16, 0.06) !important;
+}
+
+.admin-shell[data-admin-theme='dark'] {
+  --color-ink: #f7f5ee;
+  --color-cream: #14120e;
+  --color-sand: #1d1a14;
+  --color-sky-light: #12282e;
+  --color-leaf-light: #172b15;
+  --color-marigold-light: #33230b;
+  --color-chilli-light: #381515;
+  --color-ink-60: #aca498;
+  --color-ink-40: #787065;
+  --color-leaf: #5ea348;
+  --color-sky: #62cbe0;
+  --color-marigold: #f5ad38;
+  --color-olive: #b4bd40;
+  --color-chilli: #f24646;
+  color: #f7f5ee;
+  background: #1d1a14;
+  color-scheme: dark;
+}
+
+html.dark .admin-shell[data-admin-theme='dark'] .bg-white,
+.admin-shell[data-admin-theme='dark'] .bg-white {
+  background-color: #1e1a14 !important;
+}
+
+/* Storefront dark mode paints every input. The admin theme wins inside the shell. */
+html.dark .admin-shell[data-admin-theme='light'] input:not([type='range']),
+html.dark .admin-shell[data-admin-theme='light'] select,
+html.dark .admin-shell[data-admin-theme='light'] textarea {
+  background-color: #ffffff !important;
+  color: #251a10 !important;
+  border-color: rgba(37, 26, 16, 0.15) !important;
+}
+
+html.dark .admin-shell[data-admin-theme='light'] input::placeholder,
+html.dark .admin-shell[data-admin-theme='light'] textarea::placeholder {
+  color: #5e554e !important;
+}
+
+.admin-shell[data-admin-theme='dark'] input:not([type='range']),
+.admin-shell[data-admin-theme='dark'] select,
+.admin-shell[data-admin-theme='dark'] textarea {
+  background-color: #191611 !important;
+  color: #f7f5ee !important;
+  border-color: rgba(247, 245, 238, 0.18) !important;
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

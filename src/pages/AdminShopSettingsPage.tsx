@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -20,6 +21,9 @@ export function AdminShopSettingsPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  const toast = useAdminToast();
+  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
+  useEffect(() => { if (saved) toast(saved); }, [saved, toast]);
 
   useRememberAdminReturn(session.status);
 
@@ -86,7 +90,7 @@ export function AdminShopSettingsPage() {
   return (
     <AdminLayout>
       <AdminPage title="Shop settings" help="These rules apply to the whole shop. Leave a field at its default unless you mean to change it.">
-        <form onSubmit={save} className="max-w-lg space-y-5">
+        <form onSubmit={save} className="max-w-lg space-y-5 rounded-2xl border border-ink/8 bg-white p-4 shadow-sm">
           <label className="block text-sm">
             Default low-stock level
             <input
@@ -144,8 +148,6 @@ export function AdminShopSettingsPage() {
           >
             Rebuild site now
           </button>
-          {error && <p className="text-sm text-chilli">{error}</p>}
-          {saved && <p className="text-sm text-leaf">{saved}</p>}
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
             <button type="submit" className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
               Save settings

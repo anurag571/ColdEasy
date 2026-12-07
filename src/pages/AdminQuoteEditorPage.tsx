@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { GSTIN_STATE, INDIAN_STATES } from '../lib/indianStates';
@@ -387,14 +388,14 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           <label className="text-sm md:col-span-2">Terms<textarea className="mt-1 w-full rounded-xl border px-3 py-2" rows={3} value={terms} onChange={(event) => setTerms(event.target.value)} /></label>
           <label className="text-sm md:col-span-2">Internal notes<textarea className="mt-1 w-full rounded-xl border px-3 py-2" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
         </div>
-        {versions.length > 1 && <p className="mt-3 text-sm">{versions.map((item) => <a key={item.version} className="mr-3 underline" href={`/#/admin/quotes/${quoteNo}?version=${item.version}`}>v{item.version} {item.status}</a>)}</p>}
+        {versions.length > 1 && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm">{versions.map((item) => <a key={item.version} className="inline-flex items-center gap-2 underline" href={`/#/admin/quotes/${quoteNo}?version=${item.version}`}>v{item.version} <StatusBadge code={item.status} /></a>)}</p>}
         <label className="mt-3 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={useBillTo} onChange={(event) => setUseBillTo(event.target.checked)} />
           Bill-to / ship-to: use the organisation state when it differs from the delivery site
         </label>
         <div id="quote-lines" className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}>
           {lines.map((line, index) => (
-            <div key={index} className="grid gap-2 rounded-2xl border bg-white p-3 md:grid-cols-6">
+            <div key={index} className="grid min-w-0 gap-2 rounded-2xl border border-ink/8 bg-white p-3 shadow-sm md:grid-cols-6 [&>*]:min-w-0 [&>*]:w-full">
               <select value={line.kind} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, kind: event.target.value as Line['kind'] } : item))}>
                 <option value="catalogue">Catalogue</option>
                 <option value="custom_goods">Custom goods</option>
@@ -439,21 +440,21 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           {fieldErrors.lines && <p className="text-xs text-chilli">{fieldErrors.lines}</p>}
         </div>
         <p className="mt-4 text-sm">Total {formatInrFromPaise(totals.total)}. {place === '36' || !place ? `CGST ${formatInrFromPaise(totals.cgst)} · SGST ${formatInrFromPaise(totals.sgst)}` : `IGST ${formatInrFromPaise(totals.igst)}`}. {amountInWords(totals.total)}</p>
-        <div data-testid="quote-actions" className="sticky bottom-0 mt-6 flex flex-wrap items-center gap-2 bg-cream py-3">
-          <button type="button" className="rounded-full bg-ink px-4 py-2 text-sm text-cream" disabled={Boolean(busy)} onClick={() => void run('save', save)}>{busyLabel('save', 'Save')}</button>
-          {quoteId && status === 'draft' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('submit', () => act('submit'))}>{busyLabel('submit', 'Submit', true)}</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm text-white" disabled={Boolean(busy)} onClick={() => void run('approve', () => act('approve'))}>{busyLabel('approve', 'Approve')}</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why is this quotation rejected?'); if (reason) void run('reject', () => act('reject_quote', { reason })); }}>Reject</button>}
-          {quoteId && (status === 'draft' || status === 'approved') && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('send', () => act('send'))}>{busyLabel('send', 'Mark sent', true)}</button>}
-          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('send_email', async () => {
+        <div data-testid="quote-actions" className="sticky bottom-16 z-10 mt-6 flex flex-wrap items-center gap-2 border-t border-ink/8 bg-white px-2 py-3 md:bottom-0">
+          <button type="button" className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" disabled={Boolean(busy)} onClick={() => void run('save', save)}>{busyLabel('save', 'Save')}</button>
+          {quoteId && status === 'draft' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('submit', () => act('submit'))}>{busyLabel('submit', 'Submit', true)}</button>}
+          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="min-h-11 rounded-full bg-leaf px-4 text-sm text-white" disabled={Boolean(busy)} onClick={() => void run('approve', () => act('approve'))}>{busyLabel('approve', 'Approve')}</button>}
+          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why is this quotation rejected?'); if (reason) void run('reject', () => act('reject_quote', { reason })); }}>Reject</button>}
+          {quoteId && (status === 'draft' || status === 'approved') && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('send', () => act('send'))}>{busyLabel('send', 'Mark sent', true)}</button>}
+          {quoteId && status === 'sent' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('send_email', async () => {
             const result = await callQuoteDesk({ action: 'send_email', id: quoteId });
             notice(result.ok ? 'Email sent.' : deskFailure(result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
           })}>{busyLabel('send_email', 'Send email', true)}</button>}
-          {token && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void navigator.clipboard.writeText(`Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`).then(() => notice('WhatsApp message copied.', 'success'))}>Copy WhatsApp</button>}
-          {token && <a className="rounded-full border px-4 py-2 text-sm" href={`/quote/${token}`}>Open customer page</a>}
-          {quoteId && status === 'sent' && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('revise', () => act('revise'))}>Revise</button>}
-          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why was this quotation lost?'); if (reason) void run('lost', () => act('lost', { reason })); }}>Mark lost</button>}
-          {quoteId && <button type="button" className="rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('cancel', () => act('cancel'))}>Cancel</button>}
+          {token && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void navigator.clipboard.writeText(`Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`).then(() => notice('WhatsApp message copied.', 'success'))}>Copy WhatsApp</button>}
+          {token && <a className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm" href={`/quote/${token}`}>Open customer page</a>}
+          {quoteId && status === 'sent' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('revise', () => act('revise'))}>Revise</button>}
+          {quoteId && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why was this quotation lost?'); if (reason) void run('lost', () => act('lost', { reason })); }}>Mark lost</button>}
+          {quoteId && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('cancel', () => act('cancel'))}>Cancel</button>}
           <Status message={message} tone={tone} />
         </div>
       </AdminPage>
