@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRODUCTION_PROJECT_REF,
+  assigneeForTarget,
   dryRunText,
   environmentRefusal,
   isDemoEmail,
   isDemoMobile,
   isDemoName,
   isDemoTagged,
+  keptTable,
   productionUrlRefusal,
+  staffForTarget,
   stagingAnswerMatches,
 } from './demoSeed';
 
@@ -55,5 +58,35 @@ describe('demo seed guards', () => {
     expect(seed).not.toMatch(/service_role/i);
     expect(clear).toMatch(/Nothing will be removed/);
     expect(clear).toMatch(/ledger/);
+    expect(clear).toMatch(/Kept \(append-only by design\)/);
+  });
+
+  it('skips demo staff on staging and assigns to the active owner', () => {
+    expect(staffForTarget('local')).toEqual(['Demo Ops', 'Demo Marketing', 'Demo Support']);
+    expect(staffForTarget('staging')).toEqual([]);
+    expect(assigneeForTarget('local')).toBe('demo-ops');
+    expect(assigneeForTarget('staging')).toBe('active-owner');
+    const staging = dryRunText('seed', 'staging');
+    expect(staging).toMatch(/skip demo staff/);
+    expect(staging).toMatch(/first active owner/);
+    expect(staging).not.toMatch(/Would create staff/);
+    expect(dryRunText('seed', 'local')).toMatch(/Would create staff: Demo Ops, Demo Marketing, Demo Support/);
+  });
+
+  it('prints the append-only rows clear keeps, with counts', () => {
+    expect(keptTable({
+      orders: 14,
+      payments: 12,
+      stockMovements: 8,
+      notedLeads: 6,
+      acceptedQuotes: 2,
+    })).toBe([
+      'Kept (append-only by design)',
+      'orders\t14',
+      'payments\t12',
+      'stock movements\t8',
+      'noted leads\t6',
+      'accepted quotes\t2',
+    ].join('\n'));
   });
 });

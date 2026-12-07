@@ -94,18 +94,55 @@ export function demoPlan(): DemoPlan {
   };
 }
 
-export function dryRunText(action: 'seed' | 'clear'): string {
+export type DemoTarget = 'local' | 'staging';
+
+/** Staging has real staff. Local still creates the three inactive demo accounts. */
+export function staffForTarget(target: DemoTarget): string[] {
+  if (target === 'staging') return [];
+  return demoPlan().staff;
+}
+
+/** Staging assigns leads and quotes to the first active owner. Local assigns leads to Demo Ops. */
+export function assigneeForTarget(target: DemoTarget): 'demo-ops' | 'active-owner' {
+  return target === 'staging' ? 'active-owner' : 'demo-ops';
+}
+
+export type KeptCounts = {
+  orders: number;
+  payments: number;
+  stockMovements: number;
+  notedLeads: number;
+  acceptedQuotes: number;
+};
+
+export function keptTable(counts: KeptCounts): string {
+  const rows: [string, number][] = [
+    ['orders', counts.orders],
+    ['payments', counts.payments],
+    ['stock movements', counts.stockMovements],
+    ['noted leads', counts.notedLeads],
+    ['accepted quotes', counts.acceptedQuotes],
+  ];
+  return ['Kept (append-only by design)', ...rows.map(([label, count]) => `${label}\t${count}`)].join('\n');
+}
+
+export function dryRunText(action: 'seed' | 'clear', target: DemoTarget = 'local'): string {
   const plan = demoPlan();
   if (action === 'clear') {
     return [
       'Dry run. Nothing will be removed.',
       'Would remove only rows tagged Demo, +91 90000 00xxx, @example.com, or demo-seed.',
       'Would reverse demo stock through the ledger.',
+      'Kept (append-only by design): orders, payments, stock movements, noted leads, accepted quotes.',
     ].join('\n');
   }
+  const staff = staffForTarget(target);
+  const staffLine = staff.length === 0
+    ? 'Would skip demo staff. Leads and quotes would be assigned to the first active owner.'
+    : `Would create staff: ${staff.join(', ')}.`;
   return [
     'Dry run. Nothing will be written.',
-    `Would create staff: ${plan.staff.join(', ')}.`,
+    staffLine,
     `Would create organisations: ${plan.organisations.join(', ')}.`,
     `Would create ${plan.leads} leads, ${plan.quotes.length} quotes, ${plan.orders.length} orders.`,
     `Would create payments: ${plan.payments.join(', ')}.`,

@@ -20,10 +20,13 @@ import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  assigneeForTarget,
   dryRunText,
   environmentRefusal,
+  keptTable,
   productionUrlRefusal,
   projectRef,
+  staffForTarget,
   stagingAnswerMatches,
 } from '../src/lib/demoSeed.ts';
 
@@ -118,7 +121,7 @@ if (environmentError) {
   process.exit(1);
 }
 if (dryRun) {
-  console.log(dryRunText(action));
+  console.log(dryRunText(action, target));
   process.exit(0);
 }
 if (target === 'staging') await confirmStaging(url);
@@ -133,8 +136,14 @@ const actor = owner.id as string;
 if (action === 'clear') {
   // Orders, payments and the ledger cannot be deleted. Clear does not cancel
   // them: a cancellation would leave a different status, not remove the row.
-  const result = await call('demo_clear', { p_actor: actor });
-  console.log(JSON.stringify(result, null, 2));
+  const result = await call('demo_clear', { p_actor: actor }) as Record<string, number>;
+  console.log(keptTable({
+    orders: Number(result.kept_orders ?? 0),
+    payments: Number(result.kept_payments ?? 0),
+    stockMovements: Number(result.kept_stock_movements ?? 0),
+    notedLeads: Number(result.kept_noted_leads ?? 0),
+    acceptedQuotes: Number(result.kept_accepted_quotes ?? 0),
+  }));
   process.exit(0);
 }
 
@@ -156,9 +165,13 @@ async function ensureStaff(email: string, name: string, role: 'operations' | 'ma
   return user.id;
 }
 
-const opsId = await ensureStaff('demo-ops@example.com', 'Demo Ops', 'operations');
-await ensureStaff('demo-marketing@example.com', 'Demo Marketing', 'marketing');
-await ensureStaff('demo-support@example.com', 'Demo Support', 'support');
+let leadOwner = actor;
+if (staffForTarget(target).length > 0) {
+  leadOwner = await ensureStaff('demo-ops@example.com', 'Demo Ops', 'operations');
+  await ensureStaff('demo-marketing@example.com', 'Demo Marketing', 'marketing');
+  await ensureStaff('demo-support@example.com', 'Demo Support', 'support');
+}
+if (assigneeForTarget(target) === 'active-owner') leadOwner = actor;
 
 const orgs = [
   { key: 'fpo', name: 'Demo Krishi FPO', type: 'fpo', state: 'Telangana', code: '36', city: 'Nalgonda', pin: '508001', gst: true, person: 'Demo Asha Patil' },
@@ -261,7 +274,7 @@ for (let index = 0; index < 25; index += 1) {
     p_status: status,
     p_lost_reason: status === 'lost' ? 'demo-seed not a fit' : null,
   });
-  if (index < 3) await call('demo_assign_lead', { p_actor: actor, p_lead: leadId, p_owner: opsId });
+  if (index < 3) await call('demo_assign_lead', { p_actor: actor, p_lead: leadId, p_owner: leadOwner });
   if (index >= 6 && index < 10) {
     const when = index < 8 ? new Date() : new Date(Date.now() - 86400000);
     await call('demo_set_follow_up', { p_actor: actor, p_lead: leadId, p_at: when.toISOString() });

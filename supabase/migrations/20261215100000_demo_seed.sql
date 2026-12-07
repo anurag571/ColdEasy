@@ -154,15 +154,17 @@ begin
   perform app.demo_environment_ok();
   perform app.assert_staff(p_actor, array['owner', 'operations']::public.admin_role[]);
   perform app.demo_lead_or_refuse(p_lead);
-  -- The staff desk refuses an inactive person. Demo staff have no login, so this
-  -- path allows only an inactive @example.com user whose name starts with Demo.
+  -- Local assigns to inactive Demo staff, who have no login. Staging skips
+  -- those accounts and assigns to an active owner instead.
   if not exists (
     select 1 from public.admin_users a
     where a.id = p_owner
-      and a.email like '%@example.com'
-      and a.full_name like 'Demo %'
+      and (
+        (a.email like '%@example.com' and a.full_name like 'Demo %')
+        or (a.is_active and a.role = 'owner')
+      )
   ) then
-    raise exception 'Demo leads can only be assigned to demo staff' using errcode = '42501';
+    raise exception 'Demo leads can only be assigned to demo staff or an active owner' using errcode = '42501';
   end if;
   update public.leads set owner_id = p_owner where id = p_lead;
 end;
@@ -386,7 +388,32 @@ begin
     and not exists (select 1 from public.leads l where l.owner_id = a.id);
 
   select count(*) into v_left from public.leads where coalesce(utm ->> 'source', '') = 'demo-seed';
-  return v_removed || jsonb_build_object('ok', true, 'demo_leads_left', v_left);
+  return v_removed || jsonb_build_object(
+    'ok', true,
+    'demo_leads_left', v_left,
+    'kept_orders', (select count(*) from public.orders where ship_line2 = 'demo-seed'),
+    'kept_payments', (
+      select count(*) from public.payments p
+      where p.reference like 'DEMO-%'
+         or p.order_id in (select id from public.orders where ship_line2 = 'demo-seed')
+    ),
+    'kept_stock_movements', (
+      select count(*) from public.stock_movements m
+      left join public.orders o on o.id = m.order_id
+      where coalesce(m.note, '') like '%demo-seed%'
+         or coalesce(o.ship_line2, '') = 'demo-seed'
+    ),
+    'kept_noted_leads', (
+      select count(*) from public.leads l
+      where coalesce(l.utm ->> 'source', '') = 'demo-seed'
+        and exists (select 1 from public.lead_notes n where n.lead_id = l.id)
+    ),
+    'kept_accepted_quotes', (
+      select count(*) from public.quotes q
+      where coalesce(q.internal_notes, '') like '%demo-seed%'
+        and q.status = 'accepted'
+    )
+  );
 end;
 $$;
 revoke all on function public.demo_clear(uuid) from public, anon, authenticated;
