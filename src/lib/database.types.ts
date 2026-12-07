@@ -727,10 +727,61 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"dealer_price_tiers": {
+                  Row: { "discount_bps": number,"id": string,"is_active": boolean,"name": string }
+                  ComputedFields: never
+                  Insert: { "discount_bps": number,"id"?: string,"is_active"?: boolean,"name": string }
+                  Update: { "discount_bps"?: number,"id"?: string,"is_active"?: boolean,"name"?: string }
+                  Relationships: []
+                },"dealer_documents": {
+                  Row: { "created_at": string,"expires_on": string | null,"id": string,"kind": string,"organisation_id": string,"storage_path": string,"uploaded_by": string | null,"verified_at": string | null,"verified_by": string | null }
+                  ComputedFields: never
+                  Insert: { "created_at"?: string,"expires_on"?: string | null,"id"?: string,"kind": string,"organisation_id": string,"storage_path": string,"uploaded_by"?: string | null,"verified_at"?: string | null,"verified_by"?: string | null }
+                  Update: { "created_at"?: string,"expires_on"?: string | null,"id"?: string,"kind"?: string,"organisation_id"?: string,"storage_path"?: string,"uploaded_by"?: string | null,"verified_at"?: string | null,"verified_by"?: string | null }
+                  Relationships: []
+                },"dealer_notes": {
+                  Row: { "body": string,"created_at": string,"created_by": string | null,"id": string,"kind": string,"organisation_id": string }
+                  ComputedFields: never
+                  Insert: { "body": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"organisation_id": string }
+                  Update: { "body"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"organisation_id"?: string }
+                  Relationships: []
+                },"dealer_profiles": {
+                  Row: { "account_manager_id": string | null,"agreement_end": string | null,"agreement_start": string | null,"credit_days": number,"is_exclusive": boolean,"next_follow_up_on": string | null,"organisation_id": string,"price_tier_id": string | null,"security_deposit_paise": number,"source_lead_id": string | null,"status": string,"territory_districts": string[],"territory_state_codes": string[] }
+                  ComputedFields: never
+                  Insert: { "account_manager_id"?: string | null,"agreement_end"?: string | null,"agreement_start"?: string | null,"credit_days"?: number,"is_exclusive"?: boolean,"next_follow_up_on"?: string | null,"organisation_id": string,"price_tier_id"?: string | null,"security_deposit_paise"?: number,"source_lead_id"?: string | null,"status"?: string,"territory_districts"?: string[],"territory_state_codes": string[] }
+                  Update: { "account_manager_id"?: string | null,"agreement_end"?: string | null,"agreement_start"?: string | null,"credit_days"?: number,"is_exclusive"?: boolean,"next_follow_up_on"?: string | null,"organisation_id"?: string,"price_tier_id"?: string | null,"security_deposit_paise"?: number,"source_lead_id"?: string | null,"status"?: string,"territory_districts"?: string[],"territory_state_codes"?: string[] }
+                  Relationships: []
                 }
           }
           Views: {
-            [_ in never]: never
+            "dealer_register": {
+              Row: {
+                organisation_id: string
+                name: string
+                type: string
+                gstin: string | null
+                status: string
+                territory_state_codes: string[]
+                territory_districts: string[]
+                is_exclusive: boolean | null
+                price_tier_id: string | null
+                tier_name: string | null
+                account_manager_id: string | null
+                account_manager_name: string | null
+                security_deposit_paise: number | null
+                agreement_start: string | null
+                agreement_end: string | null
+                credit_days: number | null
+                next_follow_up_on: string | null
+                onboarded_on: string | null
+                source_lead_id: string | null
+                primary_contact_name: string | null
+                primary_contact_mobile: string | null
+                last_order_on: string | null
+                fy_sales_paise: number | null
+              }
+              Relationships: []
+            }
           }
           Functions: {
             "accept_quote":
@@ -741,6 +792,9 @@ isOneToOne: false
                            },
 "admin_adjust_stock":
 { Args: { "p_delta": number,"p_note": string,"p_reason": string,"p_sku": string }; Returns: boolean
+                           },
+"dealer_quote_prices":
+{ Args: { "p_org": string }; Returns: Json
                            },
 "admin_approve_quote":
 { Args: { "p_actor": string,"p_id": string }; Returns: undefined

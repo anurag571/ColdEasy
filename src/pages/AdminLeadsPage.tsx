@@ -3,6 +3,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { callDealerDesk } from '../lib/dealerDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
@@ -463,6 +464,23 @@ export function AdminLeadsPage() {
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
+            {['distributor', 'partner'].includes(selected.type) ? (
+              <button
+                type="button"
+                className="rounded-full border px-3 py-1 text-xs"
+                onClick={() => {
+                  void callDealerDesk({ action: 'convert_lead', lead_id: selected.id }).then((result) => {
+                    if (!result.ok) {
+                      setStatusError(result.error ?? 'That lead could not be converted.');
+                      return;
+                    }
+                    window.location.hash = `#/admin/dealers/${String(result.result)}`;
+                  });
+                }}
+              >
+                Convert to dealer applicant
+              </button>
+            ) : null}
             {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(selected.type) ? (
               <a className="rounded-full border px-3 py-1 text-xs" href={`/#/admin/quotes/new?lead=${selected.id}`}>Create quote</a>
             ) : (

@@ -84,6 +84,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
   const [version, setVersion] = useState(1);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [dealerPrices, setDealerPrices] = useState<Record<string, { pricePaise: number; tierName: string }>>({});
   const [variants, setVariants] = useState<Variant[]>([]);
   const [quoteId, setQuoteId] = useState('');
   const [status, setStatus] = useState('draft');
@@ -105,6 +106,22 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     setState(next);
     setSiteState((current) => current || next);
   }
+
+  useEffect(() => {
+    if (!supabase || !orgId) {
+      setDealerPrices({});
+      return;
+    }
+    if (typeof supabase.rpc !== 'function') return;
+    supabase.rpc('dealer_quote_prices', { p_org: orgId }).then(({ data }) => {
+      const next: Record<string, { pricePaise: number; tierName: string }> = {};
+      const rows = Array.isArray(data) ? data as Array<{ variant_id?: string; price_paise?: number | null; tier_name?: string }> : [];
+      for (const row of rows) {
+        if (row.variant_id && row.price_paise != null && row.tier_name) next[row.variant_id] = { pricePaise: row.price_paise, tierName: row.tier_name };
+      }
+      setDealerPrices(next);
+    });
+  }, [orgId]);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
@@ -405,11 +422,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               {line.kind === 'catalogue' ? (
                 <select value={line.variant_id} onChange={(event) => {
                   const variant = variants.find((item) => item.id === event.target.value);
+                  const dealer = dealerPrices[event.target.value];
+                  const price = dealer?.pricePaise ?? variant?.price_paise ?? 0;
                   setLines(lines.map((item, i) => i === index ? {
                     ...item,
                     variant_id: event.target.value,
-                    unit_price_incl_paise: variant?.price_paise ?? 0,
-                    list_unit_price_incl_paise: variant?.price_paise ?? null,
+                    unit_price_incl_paise: price,
+                    list_unit_price_incl_paise: price,
                     gst_rate_bps: variant?.gst_rate_bps ?? 1800,
                     hsn_sac_code: variant?.hsn_code ?? '',
                     description: variant?.sku ?? '',
@@ -432,7 +451,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
                   const next = Math.max(0, Math.round(list * (100 - percent) / 100));
                   setLines(lines.map((item, i) => i === index ? { ...item, list_unit_price_incl_paise: list, unit_price_incl_paise: next } : item));
                 }} />
-                {line.list_unit_price_incl_paise ? <span>List {formatInrFromPaise(line.list_unit_price_incl_paise)}{(line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000 / line.list_unit_price_incl_paise > discountBand ? ' · over the approval band' : ''}</span> : null}
+                {line.list_unit_price_incl_paise ? <span>{dealerPrices[line.variant_id] ? `Dealer price (${dealerPrices[line.variant_id].tierName})` : 'List'} {formatInrFromPaise(line.list_unit_price_incl_paise)}{(line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000 / line.list_unit_price_incl_paise > discountBand ? ' · over the approval band' : ''}</span> : null}
               </label>
             </div>
           ))}

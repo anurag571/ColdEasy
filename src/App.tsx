@@ -39,6 +39,9 @@ import { AdminManualOrderPage } from './pages/AdminManualOrderPage';
 import { AdminOrderPage } from './pages/AdminOrderPage';
 import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminCustomersPage } from './pages/AdminCustomersPage';
+import { AdminDealerPage } from './pages/AdminDealerPage';
+import { AdminDealersPage } from './pages/AdminDealersPage';
+import { AdminDealerTiersPage } from './pages/AdminDealerTiersPage';
 import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 import { AdminProductsPage } from './pages/AdminProductsPage';
@@ -135,6 +138,9 @@ function AppContent() {
       if (adminPath === '#/admin/settings/shop' || adminPath === '#admin/settings/shop') {
         return <AdminShopSettingsPage />;
       }
+      if (adminPath === '#/admin/settings/dealer-tiers' || adminPath === '#admin/settings/dealer-tiers') {
+        return <AdminDealerTiersPage />;
+      }
       if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
       if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
         const productSlug = decodeURIComponent(adminPath.split('/').pop() ?? '');
@@ -159,6 +165,10 @@ function AppContent() {
       if (adminPath === '#/admin/orders' || adminPath === '#admin/orders') return <AdminOrdersPage />;
       if (adminPath === '#/admin/orders/new') return <AdminManualOrderPage />;
       if (adminPath.startsWith('#/admin/orders/')) return <AdminOrderPage orderNo={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      if (adminPath === '#/admin/dealers' || adminPath === '#admin/dealers') return <AdminDealersPage />;
+      if (adminPath.startsWith('#/admin/dealers/') || adminPath.startsWith('#admin/dealers/')) {
+        return <AdminDealerPage organisationId={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      }
       if (adminPath === '#/admin/customers' || adminPath === '#admin/customers') return <AdminCustomersPage />;
       if (adminPath.startsWith('#/admin/customers/contact/')) return <AdminCustomersPage contactId={adminPath.split('/').pop()} />;
       if (adminPath.startsWith('#/admin/customers/org/')) return <AdminCustomersPage orgId={adminPath.split('/').pop()} />;
