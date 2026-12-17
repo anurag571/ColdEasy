@@ -1,11 +1,47 @@
-import { checkoutSchema } from '../_shared/checkoutSchema.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { checkoutSchema, couponPreviewSchema } from '../_shared/checkoutSchema.ts';
 import { normalizeMobile, serviceClient } from '../_shared/lead.ts';
 import { allowedOrigin, clientIp, corsHeaders, json, limit, readJson, sha256, verifyTurnstile } from '../_shared/http.ts';
 import { createOrder } from '../_shared/razorpay.ts';
 
-Deno.serve((req) => handleCheckout(req));
+const COUPON_GENERIC = "This code can't be used for this order";
+const COUPON_EXPIRED = 'This code has expired';
 
-export async function handleCheckout(req: Request): Promise<Response> {
+type CouponRow = {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+  discount_paise?: number;
+  new_total_paise?: number;
+};
+
+/** The only coupon messages a buyer may see. Anything else stays generic. */
+export function couponCustomerBody(row: CouponRow | null): {
+  ok: boolean;
+  discount_paise: number;
+  new_total_paise: number;
+  message: string;
+} {
+  if (row?.ok === true) {
+    return {
+      ok: true,
+      discount_paise: row.discount_paise ?? 0,
+      new_total_paise: row.new_total_paise ?? 0,
+      message: '',
+    };
+  }
+  if (row?.error === 'expired') {
+    return { ok: false, discount_paise: 0, new_total_paise: 0, message: COUPON_EXPIRED };
+  }
+  if (row?.error === 'min_order' && row.message) {
+    return { ok: false, discount_paise: 0, new_total_paise: 0, message: row.message };
+  }
+  return { ok: false, discount_paise: 0, new_total_paise: 0, message: COUPON_GENERIC };
+}
+
+if (import.meta.main) Deno.serve((req) => handleCheckout(req));
+
+export async function handleCheckout(req: Request, client?: SupabaseClient, saltOverride?: string): Promise<Response> {
   const origin = allowedOrigin(req.headers.get('origin'));
   if (!origin) return json(403, { error: 'origin' }, null);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
@@ -15,6 +51,11 @@ export async function handleCheckout(req: Request): Promise<Response> {
   if (!body.ok) return json(body.status, { error: body.error }, origin);
   if (typeof body.raw.website === 'string' && body.raw.website.trim() !== '') {
     return json(200, { error: 'honeypot' }, origin);
+  }
+
+  const db = client ?? serviceClient();
+  if (body.raw.action === 'coupon_preview') {
+    return previewCoupon(req, body.raw, origin, db, saltOverride);
   }
 
   const turnstileSecret = Deno.env.get('TURNSTILE_SECRET');
@@ -36,16 +77,15 @@ export async function handleCheckout(req: Request): Promise<Response> {
     return json(422, { error: 'invalid' }, origin);
   }
 
-  const client = serviceClient();
   const salt = Deno.env.get('RATE_LIMIT_SALT') ?? '';
   if (!salt) return json(500, { error: 'server' }, origin);
   const ipHash = await sha256(`${clientIp(req)}${salt}`);
   const mobileHash = await sha256(`${mobile}${salt}`);
-  const ipOk = await limit(client, `checkout-ip:${ipHash}`, 10, 600);
-  const mobileOk = await limit(client, `checkout-mobile:${mobileHash}`, 5, 3600);
+  const ipOk = await limit(db, `checkout-ip:${ipHash}`, 10, 600);
+  const mobileOk = await limit(db, `checkout-mobile:${mobileHash}`, 5, 3600);
   if (!ipOk || !mobileOk) return json(429, { error: 'rate_limited' }, origin);
 
-  const { data, error } = await client.rpc('create_checkout_order', {
+  const { data, error } = await db.rpc('create_checkout_order', {
     p: {
       items: parsed.data.items,
       contact: { ...parsed.data.contact, mobile, email: parsed.data.contact.email ?? null },
@@ -53,19 +93,34 @@ export async function handleCheckout(req: Request): Promise<Response> {
       gstin: parsed.data.gstin ?? null,
       utm: parsed.data.utm ?? {},
       notice_version: 'checkout-2026-12',
+      coupon_code: parsed.data.coupon_code ? parsed.data.coupon_code.toUpperCase() : null,
     },
   });
   if (error) return json(500, { error: 'server' }, origin);
-  const result = data as { error?: string; skus?: string[]; prices?: unknown; ok?: boolean; order_id?: string; order_no?: string; public_token?: string; total_paise?: number };
+  const result = data as {
+    error?: string;
+    message?: string;
+    skus?: string[];
+    prices?: unknown;
+    ok?: boolean;
+    order_id?: string;
+    order_no?: string;
+    public_token?: string;
+    total_paise?: number;
+    discount_paise?: number;
+  };
   if (result.error === 'checkout_closed') return json(503, { error: 'checkout_closed' }, origin);
+  if (result.error === 'expired' || result.error === 'min_order' || result.error === 'unusable') {
+    return json(422, { error: 'coupon', message: couponCustomerBody(result).message }, origin);
+  }
   if (result.error) return json(409, result, origin);
 
   const razorpay = await createOrder(result.total_paise ?? 0, result.order_no ?? '');
   if (!razorpay) {
-    await client.rpc('cancel_checkout_order', { p_order: result.order_id, p_reason: 'razorpay_create_failed' });
+    await db.rpc('cancel_checkout_order', { p_order: result.order_id, p_reason: 'razorpay_create_failed' });
     return json(502, { error: 'payment_unavailable' }, origin);
   }
-  await client.rpc('attach_razorpay_order', { p_order: result.order_id, p_razorpay_order_id: razorpay.id });
+  await db.rpc('attach_razorpay_order', { p_order: result.order_id, p_razorpay_order_id: razorpay.id });
   return json(200, {
     order_no: result.order_no,
     order_token: result.public_token,
@@ -74,4 +129,30 @@ export async function handleCheckout(req: Request): Promise<Response> {
     amount_paise: result.total_paise,
     prefill: { name: parsed.data.contact.name, contact: mobile },
   }, origin);
+}
+
+async function previewCoupon(
+  req: Request,
+  raw: Record<string, unknown>,
+  origin: string,
+  db: SupabaseClient,
+  saltOverride?: string,
+): Promise<Response> {
+  const parsed = couponPreviewSchema.safeParse(raw);
+  if (!parsed.success) return json(422, { error: 'invalid' }, origin);
+  const salt = saltOverride ?? Deno.env.get('RATE_LIMIT_SALT') ?? '';
+  if (!salt) return json(500, { error: 'server' }, origin);
+  const ipHash = await sha256(`${clientIp(req)}${salt}`);
+  const allowed = await limit(db, `coupon-preview:${ipHash}`, 20, 3600);
+  if (!allowed) return json(429, { error: 'rate_limited' }, origin);
+  const mobile = parsed.data.mobile ? normalizeMobile(parsed.data.mobile) : null;
+  const { data, error } = await db.rpc('coupon_preview', {
+    p: {
+      items: parsed.data.items,
+      coupon_code: parsed.data.coupon_code.toUpperCase(),
+      mobile,
+    },
+  });
+  if (error) return json(500, { error: 'server' }, origin);
+  return json(200, couponCustomerBody(data as CouponRow), origin);
 }

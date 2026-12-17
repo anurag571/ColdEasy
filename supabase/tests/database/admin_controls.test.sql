@@ -39,6 +39,11 @@ begin
 end $$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
+-- CE-BOX may already have been sold. This unsold variant is what the SKU guard is checked against.
+insert into product_variants (product_id, sku, variant_key, status)
+select id, 'CE-GUARD-SKU', 'guard-sku', 'coming_soon'
+from products where slug = 'coldeasy-box';
+
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b3');
 select throws_ok(
   $$update products set is_published = false where slug = 'coldeasy-box'$$,
@@ -52,7 +57,7 @@ select throws_ok(
 );
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b2');
 select throws_ok(
-  $$update product_variants set gst_rate_bps = 1800 where sku = 'CE-BOX'$$,
+  $$update product_variants set gst_rate_bps = case when gst_rate_bps = 500 then 1800 else 500 end where sku = 'CE-BOX'$$,
   '42501', 'Only the owner can change MRP, GST, HSN or SKU',
   'operations cannot change GST'
 );
@@ -67,7 +72,7 @@ select throws_ok(
   'operations cannot change MRP'
 );
 select throws_ok(
-  $$update product_variants set sku = 'CE-BOX2' where sku = 'CE-BOX'$$,
+  $$update product_variants set sku = 'CE-GUARD-SKU2' where sku = 'CE-GUARD-SKU'$$,
   '42501', 'Only the owner can change MRP, GST, HSN or SKU',
   'operations cannot change SKU'
 );

@@ -7,8 +7,11 @@ import {
   EMI_THRESHOLD,
   INDIAN_STATES_AND_UTS,
 } from '../data/mock';
+import { CheckoutTotals } from '../components/CheckoutTotals';
+import { formatInrFromPaise } from '../lib/format';
 import { quoteTotals, rupeesFromPaise } from '../lib/pricing';
-import { loadRazorpay, startCheckout, verifyCheckout, type CheckoutReady } from '../lib/checkoutClient';
+import { clearCoupon, readCoupon } from '../lib/couponSession';
+import { loadRazorpay, previewCoupon, startCheckout, verifyCheckout, type CheckoutReady } from '../lib/checkoutClient';
 import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
 import { track } from '../lib/track';
 import { waLink, handleWaClick } from '../lib/wa';
@@ -38,6 +41,12 @@ export const CheckoutPage: React.FC = () => {
   const [paying, setPaying] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<CheckoutReady | null>(null);
   const [website, setWebsite] = useState('');
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [couponDraft, setCouponDraft] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [couponNote, setCouponNote] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponTotal, setCouponTotal] = useState<number | null>(null);
 
   // Empty-cart guard
   useEffect(() => {
@@ -163,14 +172,51 @@ export const CheckoutPage: React.FC = () => {
     setActiveStep(3);
   };
 
+  const applyCoupon = async (raw: string) => {
+    const code = raw.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) {
+      setCouponCode('');
+      setCouponNote("This code can't be used for this order");
+      return;
+    }
+    const result = await previewCoupon(
+      items.filter((item) => item.unitPaise != null).map((item) => ({ sku: item.sku, qty: item.quantity })),
+      code,
+      mobile,
+    );
+    if (result.ok === false) {
+      setCouponCode('');
+      setCouponDiscount(0);
+      setCouponTotal(null);
+      setCouponNote(result.message);
+      return;
+    }
+    setCouponCode(code);
+    setCouponDiscount(result.discount_paise);
+    setCouponTotal(result.new_total_paise);
+    setCouponNote('');
+    setCouponOpen(true);
+  };
+
+  const cartKey = items.map((item) => `${item.sku}:${item.quantity}`).join('|');
+  useEffect(() => {
+    const saved = readCoupon();
+    if (!saved || !cartKey) return;
+    setCouponDraft(saved);
+    void applyCoupon(saved);
+    // applyCoupon closes over the cart and mobile that this key represents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartKey, mobile]);
+
   const quote = quoteTotals(
     items
       .filter((item) => item.unitPaise != null)
       .map((item) => ({ pricePaise: item.unitPaise as number, qty: item.quantity })),
   );
-  const displayPaise = pendingOrder?.amount_paise ?? quote.totalPaise;
-  const isFreeShipping = quote.shippingPaise === 0;
-  const shippingAmount = rupeesFromPaise(quote.shippingPaise);
+  const discountPaise = couponCode ? couponDiscount : 0;
+  const shippingPaise =
+    couponCode && couponTotal != null ? couponTotal - (quote.subtotalPaise - discountPaise) : quote.shippingPaise;
+  const displayPaise = pendingOrder?.amount_paise ?? (couponCode && couponTotal != null ? couponTotal : quote.totalPaise);
   const totalAmount = rupeesFromPaise(displayPaise);
   const isEmiAvailable = totalAmount >= EMI_THRESHOLD;
 
@@ -240,6 +286,7 @@ export const CheckoutPage: React.FC = () => {
         consent_order_updates: true,
         turnstile_token: turnstileToken || undefined,
         website,
+        coupon_code: couponCode || undefined,
       });
       if (result.ok === false) {
         const paymentNotLive =
@@ -247,7 +294,12 @@ export const CheckoutPage: React.FC = () => {
           result.error === 'not_configured' ||
           result.status === 0 ||
           result.status === 404;
-        if (paymentNotLive) {
+        if (result.error === 'coupon') {
+          setCouponCode('');
+          setCouponDiscount(0);
+          setCouponTotal(null);
+          setPayError(result.message || "This code can't be used for this order");
+        } else if (paymentNotLive) {
           setCheckoutClosed(true);
           setPayError('checkout.not_open');
         } else if (result.error === 'price_changed') {
@@ -340,10 +392,14 @@ export const CheckoutPage: React.FC = () => {
                 </span>
               </div>
             ))}
-            <div className="pt-2 border-t border-ink/10 flex justify-between">
-              <span className="text-ink-60">{t('checkout.shipping')}</span>
-              <span className="font-semibold text-leaf">{isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}</span>
-            </div>
+            <CheckoutTotals
+              subtotalPaise={quote.subtotalPaise}
+              discountPaise={discountPaise}
+              code={couponCode}
+              shippingPaise={shippingPaise}
+              totalPaise={displayPaise}
+              freeLabel={t('checkout.free_over')}
+            />
             {isEmiAvailable && (
               <div className="p-2 rounded-xl bg-white text-olive text-[11px] font-medium text-center">
                 EMI available at payment
@@ -806,26 +862,56 @@ export const CheckoutPage: React.FC = () => {
                       ))}
                     </div>
 
-                    {/* Subtotal, Shipping, Total */}
-                    <div className="p-4 rounded-2xl bg-sand/60 space-y-2 text-xs font-body">
-                      <div className="flex justify-between text-ink-60">
-                        <span>{t('checkout.subtotal')}</span>
-                        <span className="font-bold text-ink">
-                          ₹{subtotal.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center text-ink-60">
-                        <span>{t('checkout.shipping')}</span>
-                        <span className="font-bold text-leaf">
-                          {isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}
-                        </span>
-                      </div>
-                      <div className="pt-2 border-t border-ink/10 flex justify-between items-center text-sm">
-                        <span className="font-heading font-bold text-ink">{t('checkout.total')}</span>
-                        <span className="font-heading font-extrabold text-lg text-ink">
-                          ₹{totalAmount.toLocaleString('en-IN')}
-                        </span>
-                      </div>
+                    <div className="text-xs">
+                      {couponCode ? (
+                        <p className="mb-2 text-leaf">
+                          {couponCode} applied, you save {formatInrFromPaise(discountPaise)}.
+                          <button
+                            type="button"
+                            className="underline"
+                            onClick={() => {
+                              clearCoupon();
+                              setCouponCode('');
+                              setCouponDraft('');
+                              setCouponDiscount(0);
+                              setCouponTotal(null);
+                              setCouponNote('');
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </p>
+                      ) : (
+                        <div className="mb-2">
+                          <button type="button" className="underline" onClick={() => setCouponOpen((open) => !open)}>
+                            Have a code?
+                          </button>
+                          {couponOpen ? (
+                            <div className="mt-2 flex gap-2">
+                              <input
+                                className="min-h-[44px] w-full rounded-xl border border-ink/15 px-3"
+                                value={couponDraft}
+                                onChange={(event) => setCouponDraft(event.target.value.toUpperCase())}
+                                aria-label="Coupon code"
+                              />
+                              <button type="button" className="min-h-[44px] rounded-full bg-leaf px-4 text-white" onClick={() => void applyCoupon(couponDraft)}>
+                                Apply
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                      {couponNote ? <p className="mb-2 text-chilli">{couponNote}</p> : null}
+                    </div>
+                    <div className="p-4 rounded-2xl bg-sand/60">
+                      <CheckoutTotals
+                        subtotalPaise={quote.subtotalPaise}
+                        discountPaise={discountPaise}
+                        code={couponCode}
+                        shippingPaise={shippingPaise}
+                        totalPaise={displayPaise}
+                        freeLabel={t('checkout.free_over')}
+                      />
                     </div>
 
                     {/* GST Note */}
@@ -911,24 +997,14 @@ export const CheckoutPage: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="space-y-2 text-xs font-body pt-2">
-                  <div className="flex justify-between text-ink-60">
-                    <span>{t('checkout.subtotal')}</span>
-                    <span className="font-bold text-ink">₹{subtotal.toLocaleString('en-IN')}</span>
-                  </div>
-                  <div className="flex justify-between text-ink-60">
-                    <span>{t('checkout.shipping')}</span>
-                    <span className="font-bold text-leaf">
-                      {isFreeShipping ? t('checkout.free_over') : `₹${shippingAmount.toLocaleString('en-IN')}`}
-                    </span>
-                  </div>
-                  <div className="pt-3 border-t border-ink/10 flex justify-between items-center text-sm">
-                    <span className="font-heading font-bold text-ink">{t('checkout.total_short')}</span>
-                    <span className="font-heading font-extrabold text-xl text-ink">
-                      ₹{totalAmount.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
+                <CheckoutTotals
+                  subtotalPaise={quote.subtotalPaise}
+                  discountPaise={discountPaise}
+                  code={couponCode}
+                  shippingPaise={shippingPaise}
+                  totalPaise={displayPaise}
+                  freeLabel={t('checkout.free_over')}
+                />
 
                 {isEmiAvailable && (
                   <div className="p-3 rounded-2xl bg-olive/15 text-ink text-xs font-heading font-semibold text-center">

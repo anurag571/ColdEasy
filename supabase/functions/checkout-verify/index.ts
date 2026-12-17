@@ -3,7 +3,7 @@ import { serviceClient } from '../_shared/lead.ts';
 import { allowedOrigin, clientIp, corsHeaders, json, limit, readJson, sha256 } from '../_shared/http.ts';
 import { fetchOrderPayments, verifyPaymentSignature } from '../_shared/razorpay.ts';
 
-Deno.serve((req) => handleVerify(req));
+if (import.meta.main) Deno.serve((req) => handleVerify(req));
 
 function waitUntil(task: Promise<unknown>) {
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;

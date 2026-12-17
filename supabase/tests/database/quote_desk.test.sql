@@ -99,7 +99,7 @@ select throws_ok(
 select public.admin_save_quote('00000000-0000-0000-0000-0000000000a4', pg_temp.quote_body(399000));
 select public.admin_mark_quote_sent(
   '00000000-0000-0000-0000-0000000000a4',
-  (select id from quotes where status = 'draft' limit 1)
+  (select id from quotes where status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
 );
 select throws_ok(
   $$select public.admin_save_quote(
@@ -112,20 +112,20 @@ select throws_ok(
 
 select public.admin_revise_quote(
   '00000000-0000-0000-0000-0000000000a4',
-  (select id from quotes where status = 'sent' limit 1)
+  (select id from quotes where status = 'sent' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
 );
 select is(
-  (select status::text from quotes where version = 1),
+  (select status::text from quotes where version = 1 and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'superseded',
   'revising a quotation supersedes the sent version'
 );
 select public.admin_mark_quote_sent(
   '00000000-0000-0000-0000-0000000000a4',
-  (select id from quotes where status = 'draft' limit 1)
+  (select id from quotes where status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
 );
 
 select public.accept_quote(
-  (select public_token from quotes where status = 'sent' limit 1),
+  (select public_token from quotes where status = 'sent' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
   jsonb_build_object(
     'name', 'Meera Devi',
     'designation', 'Secretary',
@@ -135,20 +135,22 @@ select public.accept_quote(
 );
 select is(
   (select count(*) from orders o join quotes q on q.order_id = o.id
-    where o.channel = 'quote' and o.total_paise = q.total_paise and o.expires_at is null),
+    where o.channel = 'quote'
+      and o.organisation_id = (select id from organisations where name = 'Nalanda FPO')
+      and o.total_paise = q.total_paise and o.expires_at is null),
   1::bigint,
   'acceptance creates one order for the quotation total and does not start the checkout timer'
 );
 
 select public.report_payment(
-  (select public_token from quotes where status = 'accepted' limit 1),
+  (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
   jsonb_build_object(
     'source', 'upi_direct', 'amount_paise', 200000, 'reference', 'UTR-QUOTE-1',
     'received_on', '2026-12-06', 'payer_name', 'Nalanda FPO'
   )
 );
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'pending_payment',
   'a customer report does not change the order status'
 );
@@ -173,19 +175,19 @@ select public.admin_verify_payment(
   (select id from payments where reference = 'UTR-QUOTE-1')
 );
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'part_paid',
   'the owner verification moves the order to part paid'
 );
 select is(
-  (select count(*) from stock_movements where order_id = (select id from orders where channel = 'quote') and reason = 'sale'),
+  (select count(*) from stock_movements where order_id = (select id from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')) and reason = 'sale'),
   1::bigint,
   'stock is taken once when the order is first part paid'
 );
 
 select throws_ok(
   $$select public.report_payment(
-      (select public_token from quotes where status = 'accepted' limit 1),
+      (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
       jsonb_build_object('source', 'upi_direct', 'amount_paise', 200000, 'reference', 'UTR-OVER', 'received_on', '2026-12-06')
     )$$,
   '42501', null,
@@ -193,7 +195,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.report_payment(
-      (select public_token from quotes where status = 'accepted' limit 1),
+      (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
       jsonb_build_object('source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR-QUOTE-1', 'received_on', '2026-12-06')
     )$$,
   '23505', null,
@@ -201,7 +203,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.report_payment(
-      (select public_token from quotes where status = 'accepted' limit 1),
+      (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
       jsonb_build_object('source', 'bank_transfer', 'amount_paise', 1, 'reference', 'utr-quote-1', 'received_on', '2026-12-06')
     )$$,
   '23505', null,
@@ -209,7 +211,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.report_payment(
-      (select public_token from quotes where status = 'accepted' limit 1),
+      (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
       jsonb_build_object('source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR QUOTE-1', 'received_on', '2026-12-06')
     )$$,
   '23505', null,
@@ -217,7 +219,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.report_payment(
-      (select public_token from quotes where status = 'accepted' limit 1),
+      (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
       jsonb_build_object(
         'source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR-PROOF-BAD',
         'received_on', '2026-12-06', 'proof_path', 'payment-proofs/someone-else/slip.pdf'
@@ -227,38 +229,38 @@ select throws_ok(
   'a customer cannot attach another quotation proof'
 );
 select public.report_payment(
-  (select public_token from quotes where status = 'accepted' limit 1),
+  (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
   jsonb_build_object(
     'source', 'upi_direct', 'amount_paise', 1, 'reference', 'UTR-PROOF-OK',
     'received_on', '2026-12-06',
-    'proof_path', 'payment-proofs/' || (select public_token from quotes where status = 'accepted' limit 1) || '/slip.pdf'
+    'proof_path', 'payment-proofs/' || (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1) || '/slip.pdf'
   )
 );
 select is(
   (select proof_path from payments where reference = 'UTR-PROOF-OK'),
-  'payment-proofs/' || (select public_token from quotes where status = 'accepted' limit 1) || '/slip.pdf',
+  'payment-proofs/' || (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1) || '/slip.pdf',
   'a proof stored under this quotation token is kept'
 );
 savepoint part_paid_cancel;
-update orders set status = 'cancelled' where channel = 'quote' and status = 'part_paid';
+update orders set status = 'cancelled' where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO') and status = 'part_paid';
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'cancelled',
   'a part-paid order with money can be cancelled; the desk opens the refund'
 );
 select is(
-  (select amount_paise from refunds where order_id = (select id from orders where channel = 'quote') and status = 'requested'),
-  (select amount_paid_paise from orders where channel = 'quote'),
+  (select amount_paise from refunds where order_id = (select id from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')) and status = 'requested'),
+  (select amount_paid_paise from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'the cancel opens a refund request for the paid total'
 );
 select is(
-  (select status from refunds where order_id = (select id from orders where channel = 'quote')),
+  (select status from refunds where order_id = (select id from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO'))),
   'requested',
   'the opened refund is requested'
 );
 rollback to savepoint part_paid_cancel;
 select throws_ok(
-  $$update orders set status = 'packed' where channel = 'quote'$$,
+  $$update orders set status = 'packed' where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')$$,
   '23514', null,
   'part paid cannot be packed until dispatch is allowed on an advance'
 );
@@ -270,23 +272,23 @@ begin
 end $$;
 grant execute on function pg_temp.act(uuid) to authenticated;
 select pg_temp.act('00000000-0000-0000-0000-0000000000a4');
-update orders set status = 'paid' where channel = 'quote';
+update orders set status = 'paid' where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO');
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'part_paid',
   'operations cannot set a money status from the browser'
 );
 select set_config('app.money_change', 'on', true);
-update orders set status = 'paid' where channel = 'quote';
+update orders set status = 'paid' where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO');
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'part_paid',
   'operations cannot set a money status even with the money flag'
 );
 select pg_temp.act('00000000-0000-0000-0000-0000000000a5');
-update orders set status = 'paid' where channel = 'quote';
+update orders set status = 'paid' where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO');
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'part_paid',
   'support cannot move an order to paid'
 );
@@ -294,7 +296,7 @@ reset role;
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
 
 select public.report_payment(
-  (select public_token from quotes where status = 'accepted' limit 1),
+  (select public_token from quotes where status = 'accepted' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1),
   jsonb_build_object(
     'source', 'upi_direct', 'amount_paise', 199000, 'reference', 'FAKE-FULL',
     'received_on', '2026-12-06'
@@ -304,7 +306,7 @@ select lives_ok(
   $$select public.admin_record_payment(
       '00000000-0000-0000-0000-0000000000a4',
       jsonb_build_object(
-        'order_id', (select id from orders where channel = 'quote' and status = 'part_paid'),
+        'order_id', (select id from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO') and status = 'part_paid'),
         'source', 'bank_transfer',
         'amount_paise', 199000,
         'reference', 'NEFT-QUOTE-1',
@@ -318,12 +320,12 @@ select public.admin_verify_payment(
   (select id from payments where reference = 'NEFT-QUOTE-1')
 );
 select is(
-  (select status::text from orders where channel = 'quote'),
+  (select status::text from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'paid',
   'the remaining verified amount marks the order paid'
 );
 select is(
-  (select count(*) from stock_movements where order_id = (select id from orders where channel = 'quote') and reason = 'sale'),
+  (select count(*) from stock_movements where order_id = (select id from orders where channel = 'quote' and organisation_id = (select id from organisations where name = 'Nalanda FPO')) and reason = 'sale'),
   1::bigint,
   'paying the balance does not take stock again'
 );
@@ -349,10 +351,11 @@ insert into orders (
   ('00000000-0000-0000-0000-0000000000c3', 'pending_payment', 'quote', 'Ada', '1 Road', 'Hyderabad', 'Telangana', '500001', 100, 0, 100, now() - interval '1 hour'),
   ('00000000-0000-0000-0000-0000000000c3', 'pending_payment', 'manual', 'Ada', '1 Road', 'Hyderabad', 'Telangana', '500001', 100, 0, 100, now() - interval '1 hour'),
   ('00000000-0000-0000-0000-0000000000c3', 'pending_payment', 'web', 'Ada', '1 Road', 'Hyderabad', 'Telangana', '500001', 100, 0, 100, now() - interval '1 hour');
-update orders set razorpay_order_id = 'order_expire_web' where channel = 'web' and expires_at < now() and razorpay_order_id is null;
+update orders set razorpay_order_id = 'order_expire_web'
+where channel = 'web' and contact_id = '00000000-0000-0000-0000-0000000000c3' and expires_at < now() and razorpay_order_id is null;
 select public.expire_unpaid_orders();
-select is((select status::text from orders where channel = 'quote' and expires_at < now()), 'pending_payment', 'a quote order is not expired by the checkout window');
-select is((select status::text from orders where channel = 'manual' and expires_at < now()), 'pending_payment', 'a manual order is not expired by the checkout window');
+select is((select status::text from orders where channel = 'quote' and contact_id = '00000000-0000-0000-0000-0000000000c3' and expires_at < now()), 'pending_payment', 'a quote order is not expired by the checkout window');
+select is((select status::text from orders where channel = 'manual' and contact_id = '00000000-0000-0000-0000-0000000000c3' and expires_at < now()), 'pending_payment', 'a manual order is not expired by the checkout window');
 select is((select status::text from orders where razorpay_order_id = 'order_expire_web'), 'expired', 'a web order past its window does expire');
 
 insert into orders (
@@ -379,10 +382,12 @@ insert into orders (
   '00000000-0000-0000-0000-0000000000c3', 'pending_payment', 'manual', 'Ada', '1 Road', 'Hyderabad', 'Telangana', '500001',
   100, 0, 100, 'advance'
 );
-update orders set status = 'part_paid', amount_paid_paise = 50 where dispatch_after = 'advance' and status = 'pending_payment';
-update orders set status = 'packed' where dispatch_after = 'advance' and status = 'part_paid';
+update orders set status = 'part_paid', amount_paid_paise = 50
+where dispatch_after = 'advance' and status = 'pending_payment' and contact_id = '00000000-0000-0000-0000-0000000000c3';
+update orders set status = 'packed'
+where dispatch_after = 'advance' and status = 'part_paid' and contact_id = '00000000-0000-0000-0000-0000000000c3';
 select is(
-  (select status::text from orders where dispatch_after = 'advance'),
+  (select status::text from orders where dispatch_after = 'advance' and contact_id = '00000000-0000-0000-0000-0000000000c3'),
   'packed',
   'part paid can be packed when dispatch is allowed after the advance'
 );
@@ -420,7 +425,7 @@ select public.admin_submit_quote(
 select throws_ok(
   $$select public.admin_mark_quote_sent(
       '00000000-0000-0000-0000-0000000000a4',
-      (select id from quotes where status = 'pending_approval' order by created_at desc limit 1)
+      (select id from quotes where status = 'pending_approval' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
     )$$,
   '42501', null,
   'a quotation waiting for the owner cannot be sent'
@@ -428,21 +433,21 @@ select throws_ok(
 select throws_ok(
   $$select public.admin_approve_quote(
       '00000000-0000-0000-0000-0000000000a4',
-      (select id from quotes where status = 'pending_approval' limit 1)
+      (select id from quotes where status = 'pending_approval' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
     )$$,
   '42501', null,
   'operations cannot approve a quotation'
 );
 select public.admin_approve_quote(
   '00000000-0000-0000-0000-0000000000a3',
-  (select id from quotes where status = 'pending_approval' limit 1)
+  (select id from quotes where status = 'pending_approval' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
 );
 select public.admin_mark_quote_sent(
   '00000000-0000-0000-0000-0000000000a4',
-  (select id from quotes where status = 'approved' limit 1)
+  (select id from quotes where status = 'approved' and organisation_id = (select id from organisations where name = 'Nalanda FPO') order by created_at desc limit 1)
 );
 select is(
-  (select status::text from quotes where total_paise > 50000000),
+  (select status::text from quotes where total_paise > 50000000 and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'sent',
   'the owner approval lets the large quotation be sent'
 );
@@ -535,19 +540,19 @@ select public.admin_save_quote(
   )
 );
 select is(
-  (select place_of_supply_state_code::text from quotes where site_id is not null and status = 'draft'),
+  (select place_of_supply_state_code::text from quotes where site_id is not null and status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   '36',
   'place of supply defaults to the ship-to site'
 );
 select is(
-  (select place_of_supply_rule from quotes where site_id is not null and status = 'draft'),
+  (select place_of_supply_rule from quotes where site_id is not null and status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'ship_to',
   'the ship-to rule is stored'
 );
 select public.admin_save_quote(
   '00000000-0000-0000-0000-0000000000a4',
   jsonb_build_object(
-    'id', (select id from quotes where site_id is not null and status = 'draft'),
+    'id', (select id from quotes where site_id is not null and status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
     'organisation_id', (select id from organisations where name = 'Nalanda FPO'),
     'contact_id', '00000000-0000-0000-0000-0000000000c3',
     'site_id', (select id from organisation_sites where label = 'Cold store'),
@@ -559,12 +564,12 @@ select public.admin_save_quote(
   )
 );
 select is(
-  (select place_of_supply_state_code::text from quotes where site_id is not null and status = 'draft'),
+  (select place_of_supply_state_code::text from quotes where site_id is not null and status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   '10',
   'a bill-to tick uses the organisation state when it differs from the site'
 );
 select is(
-  (select place_of_supply_rule from quotes where site_id is not null and status = 'draft'),
+  (select place_of_supply_rule from quotes where site_id is not null and status = 'draft' and organisation_id = (select id from organisations where name = 'Nalanda FPO')),
   'bill_to',
   'the bill-to rule is stored'
 );

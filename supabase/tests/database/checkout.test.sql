@@ -96,7 +96,7 @@ select is(
 select is((select status from orders where razorpay_order_id = 'order_test_1'), 'paid', 'the second capture leaves the order paid');
 select is((select count(*)::int from payments where razorpay_payment_id = 'pay_test_1'), 1, 'the payment row is written once');
 select is(
-  (select count(*)::int from stock_movements where reason = 'sale' and note = 'CE-BOX'),
+  (select count(*)::int from stock_movements where reason = 'sale' and order_id = (select id from orders where razorpay_order_id = 'order_test_1')),
   1,
   'stock is decremented once'
 );
@@ -121,13 +121,20 @@ select ok(
   )), 'order_id'),
   'a second order can be created'
 );
-update orders set razorpay_order_id = 'order_mismatch' where status = 'pending_payment';
+update orders set razorpay_order_id = 'order_ck_mismatch'
+where id = (
+  select id from orders
+  where status = 'pending_payment'
+    and contact_id = (select id from contacts where mobile_e164 = '+919000000002')
+  order by created_at desc
+  limit 1
+);
 select is(
-  public.mark_order_paid('order_mismatch', jsonb_build_object('id', 'pay_bad', 'amount', 1)) ->> 'error',
+  public.mark_order_paid('order_ck_mismatch', jsonb_build_object('id', 'pay_bad', 'amount', 1)) ->> 'error',
   'amount_mismatch',
   'a wrong amount does not mark the order paid'
 );
-select is((select status from orders where razorpay_order_id = 'order_mismatch'), 'pending_payment', 'the mismatched order stays unpaid');
+select is((select status from orders where razorpay_order_id = 'order_ck_mismatch'), 'pending_payment', 'the mismatched order stays unpaid');
 
 select app.adjust_stock((select id from product_variants where sku = 'CE-BOX'), 3, 'received', null, 'refund stock');
 
@@ -226,15 +233,15 @@ select is(
 );
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
-update orders set status = 'paid' where razorpay_order_id = 'order_mismatch';
+update orders set status = 'paid' where razorpay_order_id = 'order_ck_mismatch';
 select is(
-  (select status::text from orders where razorpay_order_id = 'order_mismatch'),
+  (select status::text from orders where razorpay_order_id = 'order_ck_mismatch'),
   'pending_payment',
   'staff cannot set paid'
 );
-update orders set total_paise = 1 where razorpay_order_id = 'order_mismatch';
+update orders set total_paise = 1 where razorpay_order_id = 'order_ck_mismatch';
 select is(
-  (select total_paise > 1 from orders where razorpay_order_id = 'order_mismatch'),
+  (select total_paise > 1 from orders where razorpay_order_id = 'order_ck_mismatch'),
   true,
   'staff cannot change amounts'
 );

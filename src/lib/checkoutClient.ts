@@ -13,6 +13,7 @@ export interface CheckoutPayload {
   consent_order_updates: true;
   turnstile_token?: string;
   website?: string;
+  coupon_code?: string;
 }
 
 export interface CheckoutReady {
@@ -33,6 +34,7 @@ export type CheckoutResult =
       error: string;
       skus?: string[];
       prices?: { sku: string; price_paise: number }[];
+      message?: string;
     };
 
 async function postFunction(name: string, body: unknown): Promise<{ status: number; data: Record<string, unknown> }> {
@@ -64,6 +66,28 @@ export async function startCheckout(body: CheckoutPayload): Promise<CheckoutResu
     error: typeof data.error === 'string' ? data.error : 'server',
     skus: Array.isArray(data.skus) ? (data.skus as string[]) : undefined,
     prices: Array.isArray(data.prices) ? (data.prices as { sku: string; price_paise: number }[]) : undefined,
+    message: typeof data.message === 'string' ? data.message : undefined,
+  };
+}
+
+export async function previewCoupon(
+  items: { sku: string; qty: number }[],
+  couponCode: string,
+  mobile?: string,
+): Promise<{ ok: true; discount_paise: number; new_total_paise: number } | { ok: false; message: string }> {
+  const { status, data } = await postFunction('checkout', {
+    action: 'coupon_preview',
+    items,
+    coupon_code: couponCode,
+    mobile,
+  });
+  if (status === 429) return { ok: false, message: 'Too many tries. Wait a while and try the code again.' };
+  if (data.ok === true && typeof data.discount_paise === 'number' && typeof data.new_total_paise === 'number') {
+    return { ok: true, discount_paise: data.discount_paise, new_total_paise: data.new_total_paise };
+  }
+  return {
+    ok: false,
+    message: typeof data.message === 'string' ? data.message : "This code can't be used for this order",
   };
 }
 
