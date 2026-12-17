@@ -4,6 +4,7 @@ import { AdminPage, EmptyState, plainStaffError } from '../components/admin/Admi
 import { FieldHint } from '../components/admin/ui/FieldHint';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Field } from '../components/admin/ui/primitives';
+import { CODE_TAKEN_ERROR } from '../content/adminErrors';
 import { COUPON_LIMIT_COPY } from '../content/adminHelp';
 import {
   campaignLink,
@@ -395,7 +396,11 @@ function CouponEditor({
       .select('id')
       .single();
     if (insertError || !data) {
-      setError(plainStaffError(insertError?.message ?? 'Could not save', insertError?.code));
+      setError(
+        insertError?.code === '23505'
+          ? CODE_TAKEN_ERROR
+          : plainStaffError(insertError?.message ?? 'Could not save', insertError?.code),
+      );
       return;
     }
     setCreatedId(data.id);

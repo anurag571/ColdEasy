@@ -2,6 +2,7 @@
 
 export const CAMPAIGN_ERROR = 'Campaign name is needed (2 to 80 characters).';
 export const CODE_TAKEN_ERROR = 'That code is already used. Pick another.';
+export const DUPLICATE_ERROR = 'That already exists. Check for a duplicate and try again.';
 export const CODE_FORMAT_ERROR = 'Code must be 4 to 20 capital letters or numbers, no spaces.';
 export const END_AFTER_START_ERROR = 'The end date must be after the start date.';
 export const NINETY_DAYS_ERROR = 'A code can run for at most 90 days.';
@@ -28,9 +29,8 @@ function isPlainStaffMessage(message: string): boolean {
 }
 
 function knownFailure(message: string, code?: string): string {
-  if (code === '23505' || /coupons_code_upper_idx|duplicate key/i.test(message)) {
-    return CODE_TAKEN_ERROR;
-  }
+  if (message.includes('coupons_code_upper_idx')) return CODE_TAKEN_ERROR;
+  if (code === '23505' || /duplicate key/i.test(message)) return DUPLICATE_ERROR;
   if (message.includes('coupons_campaign_check')) return CAMPAIGN_ERROR;
   if (message.includes('coupons_code_check')) return CODE_FORMAT_ERROR;
   if (message.includes('coupons_check2')) return DISCOUNT_SHAPE_ERROR;

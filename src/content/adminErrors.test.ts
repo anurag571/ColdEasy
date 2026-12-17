@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAMPAIGN_ERROR,
   CODE_TAKEN_ERROR,
+  DUPLICATE_ERROR,
   END_AFTER_START_ERROR,
   GENERIC_SAVE_ERROR,
   NINETY_DAYS_ERROR,
@@ -19,7 +20,13 @@ describe('plainStaffError', () => {
     expect(plainStaffError(staging, '23514')).toBe(CAMPAIGN_ERROR);
   });
 
-  it('turns a duplicate code into the code sentence', () => {
+  it('turns a duplicate on another table into the duplicate sentence', () => {
+    expect(
+      plainStaffError('duplicate key value violates unique constraint "products_sku_key"', '23505'),
+    ).toBe(DUPLICATE_ERROR);
+  });
+
+  it('turns the coupon index into the code sentence', () => {
     expect(
       plainStaffError(
         'duplicate key value violates unique constraint "coupons_code_upper_idx"',
