@@ -1,5 +1,14 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { PaymentProofInput } from '../PaymentProofInput';
+import { Field } from './ui/primitives';
 import { callQuoteDesk } from '../../lib/quoteDesk';
 import { supabase } from '../../lib/supabase';
 
@@ -14,7 +23,12 @@ const METHODS = [
 const FORM_ID = 'record-payment';
 
 function todayIst(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
 }
 
 function rupeesInput(paise: number): string {
@@ -70,11 +84,12 @@ export function RecordPaymentProvider({
   const today = todayIst();
   const amountPaise = Math.round(Number(amount) * 100);
   const needsReference = source !== 'cash';
-  const canSubmit = !saving
-    && amountPaise > 0
-    && received !== ''
-    && received <= today
-    && (!needsReference || reference.trim() !== '');
+  const canSubmit =
+    !saving &&
+    amountPaise > 0 &&
+    received !== '' &&
+    received <= today &&
+    (!needsReference || reference.trim() !== '');
 
   const seenPayments = useRef<string | null>(null);
 
@@ -105,7 +120,9 @@ export function RecordPaymentProvider({
     }
     const safe = file.name.replace(/[^A-Za-z0-9._-]/g, '') || 'proof';
     const objectPath = `${orderNo}/${crypto.randomUUID()}-${safe}`;
-    const { error } = await supabase.storage.from('payment-proofs').upload(objectPath, file, { contentType: file.type });
+    const { error } = await supabase.storage
+      .from('payment-proofs')
+      .upload(objectPath, file, { contentType: file.type });
     if (error) {
       setProofPath('');
       setProofNote('');
@@ -153,10 +170,26 @@ export function RecordPaymentProvider({
   }
 
   return (
-    <PanelContext.Provider value={{
-      source, setSource, amount, setAmount, reference, setReference, received, setReceived,
-      today, needsReference, proofNote, saving, message, canSubmit, uploadProof, reject: setMessage, submit,
-    }}
+    <PanelContext.Provider
+      value={{
+        source,
+        setSource,
+        amount,
+        setAmount,
+        reference,
+        setReference,
+        received,
+        setReceived,
+        today,
+        needsReference,
+        proofNote,
+        saving,
+        message,
+        canSubmit,
+        uploadProof,
+        reject: setMessage,
+        submit,
+      }}
     >
       {children}
     </PanelContext.Provider>
@@ -169,26 +202,55 @@ export function RecordPaymentFields() {
   return (
     <form id={FORM_ID} className="grid gap-2" onSubmit={(event) => void panel.submit(event)}>
       <h2 className="font-heading text-sm font-bold">Record payment</h2>
-      <label>Method
-        <select className="mt-1 w-full rounded-xl border px-3 py-2" value={panel.source} onChange={(event) => panel.setSource(event.target.value as (typeof METHODS)[number][0])}>
-          {METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      <label>
+        Method
+        <select
+          className="mt-1 w-full rounded-xl border px-3 py-2"
+          value={panel.source}
+          onChange={(event) => panel.setSource(event.target.value as (typeof METHODS)[number][0])}
+        >
+          {METHODS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
       </label>
-      <label>Amount (Rs)
-        <input className="mt-1 w-full rounded-xl border px-3 py-2" inputMode="decimal" value={panel.amount} onChange={(event) => panel.setAmount(event.target.value)} />
+      <label>
+        Amount (Rs)
+        <input
+          className="mt-1 w-full rounded-xl border px-3 py-2"
+          inputMode="decimal"
+          value={panel.amount}
+          onChange={(event) => panel.setAmount(event.target.value)}
+        />
       </label>
-      <label>Reference / UTR
-        <input className="mt-1 w-full rounded-xl border px-3 py-2" value={panel.reference} onChange={(event) => panel.setReference(event.target.value)} required={panel.needsReference} />
-        {panel.source === 'cash' ? <span className="text-ink-60">Not needed for cash.</span> : null}
+      <Field label="Reference / UTR" helpKey="orders.utr">
+        <input
+          className="w-full rounded-xl border px-3 py-2"
+          value={panel.reference}
+          onChange={(event) => panel.setReference(event.target.value)}
+          required={panel.needsReference}
+        />
+      </Field>
+      {panel.source === 'cash' ? <p className="text-xs text-ink-60">Not needed for cash.</p> : null}
+      <label>
+        Date received
+        <input
+          className="mt-1 w-full rounded-xl border px-3 py-2"
+          type="date"
+          max={panel.today}
+          value={panel.received}
+          onChange={(event) => panel.setReceived(event.target.value)}
+        />
       </label>
-      <label>Date received
-        <input className="mt-1 w-full rounded-xl border px-3 py-2" type="date" max={panel.today} value={panel.received} onChange={(event) => panel.setReceived(event.target.value)} />
-      </label>
-      <label className="grid gap-1">
-        <span>Proof</span>
-        <PaymentProofInput onFile={(file) => void panel.uploadProof(file)} onReject={panel.reject} />
-        {panel.proofNote ? <span className="text-ink-60">{panel.proofNote}</span> : null}
-      </label>
+      <Field label="Proof" helpKey="orders.proof">
+        <PaymentProofInput
+          onFile={(file) => void panel.uploadProof(file)}
+          onReject={panel.reject}
+        />
+      </Field>
+      {panel.proofNote ? <p className="text-xs text-ink-60">{panel.proofNote}</p> : null}
     </form>
   );
 }
@@ -198,7 +260,12 @@ export function RecordPaymentSubmit() {
   if (!panel) return null;
   return (
     <>
-      <button className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream disabled:opacity-50" form={FORM_ID} type="submit" disabled={panel.saving || !panel.canSubmit}>
+      <button
+        className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream disabled:opacity-50"
+        form={FORM_ID}
+        type="submit"
+        disabled={panel.saving || !panel.canSubmit}
+      >
         Record payment
       </button>
       {panel.message ? <p className="text-sm">{panel.message}</p> : null}

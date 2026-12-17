@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
+import { AdminPage, ConfirmDialog, plainStaffError } from '../components/admin/AdminBits';
+import { FieldHint } from '../components/admin/ui/FieldHint';
+import { InfoTip } from '../components/admin/ui/InfoTip';
+import { Field } from '../components/admin/ui/primitives';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
@@ -12,9 +15,17 @@ type Settings = {
   pack_sla_hours: number;
   data_request_days: number;
   quote_discount_percent: number;
+  checkout_enabled: boolean;
 };
 
-const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24, data_request_days: 30, quote_discount_percent: 10 };
+const DEFAULTS: Settings = {
+  low_stock_default: 2,
+  lead_response_hours: 24,
+  pack_sla_hours: 24,
+  data_request_days: 30,
+  quote_discount_percent: 10,
+  checkout_enabled: false,
+};
 
 export function AdminShopSettingsPage() {
   const session = useAdminSession();
@@ -22,9 +33,14 @@ export function AdminShopSettingsPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmCheckout, setConfirmCheckout] = useState(false);
   const toast = useAdminToast();
-  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
-  useEffect(() => { if (saved) toast(saved); }, [saved, toast]);
+  useEffect(() => {
+    if (error) toast(error, 'error');
+  }, [error, toast]);
+  useEffect(() => {
+    if (saved) toast(saved);
+  }, [saved, toast]);
 
   useRememberAdminReturn(session.status);
 
@@ -32,7 +48,9 @@ export function AdminShopSettingsPage() {
     if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;
     supabase
       .from('shop_settings')
-      .select('low_stock_default, lead_response_hours, pack_sla_hours, data_request_days, quote_discount_band_bps')
+      .select(
+        'low_stock_default, lead_response_hours, pack_sla_hours, data_request_days, quote_discount_band_bps, checkout_enabled',
+      )
       .eq('id', 1)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
@@ -47,6 +65,7 @@ export function AdminShopSettingsPage() {
             pack_sla_hours: data.pack_sla_hours,
             data_request_days: data.data_request_days,
             quote_discount_percent: Math.round(data.quote_discount_band_bps / 100),
+            checkout_enabled: data.checkout_enabled,
           });
         }
       });
@@ -65,6 +84,7 @@ export function AdminShopSettingsPage() {
         pack_sla_hours: form.pack_sla_hours,
         data_request_days: form.data_request_days,
         quote_discount_band_bps: form.quote_discount_percent * 100,
+        checkout_enabled: form.checkout_enabled,
       },
     });
     setBusy(false);
@@ -87,7 +107,11 @@ export function AdminShopSettingsPage() {
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <p className="text-sm text-ink">{message}</p>
-        <a href="/#/admin" className="mt-4 inline-block text-sm font-semibold text-leaf underline" onClick={rememberAdminReturn}>
+        <a
+          href="/#/admin"
+          className="mt-4 inline-block text-sm font-semibold text-leaf underline"
+          onClick={rememberAdminReturn}
+        >
           Go to staff sign-in
         </a>
       </main>
@@ -106,17 +130,29 @@ export function AdminShopSettingsPage() {
 
   return (
     <AdminLayout>
-      <AdminPage title="Shop settings" help="These rules apply to the whole shop. Leave a field at its default unless you mean to change it.">
-        <form onSubmit={save} className="max-w-lg space-y-5 rounded-2xl border border-ink/8 bg-white p-4 shadow-sm">
+      <AdminPage
+        title="Shop settings"
+        pageKey="settings"
+        help="These rules apply to the whole shop. Leave a field at its default unless you mean to change it."
+      >
+        <form
+          onSubmit={save}
+          className="max-w-lg space-y-5 rounded-2xl border border-ink/8 bg-white p-4 shadow-sm"
+        >
           <label className="block text-sm">
             Default low-stock level
             <input
               className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
               inputMode="numeric"
               value={form.low_stock_default}
-              onChange={(event) => setForm({ ...form, low_stock_default: Number(event.target.value) })}
+              onChange={(event) =>
+                setForm({ ...form, low_stock_default: Number(event.target.value) })
+              }
             />
-            <span className="mt-1 block text-xs text-ink-60">Used as the starting warning level. Default {DEFAULTS.low_stock_default}. Allowed 0 to 10000. Changing this does not rewrite existing variants.</span>
+            <span className="mt-1 block text-xs text-ink-60">
+              Used as the starting warning level. Default {DEFAULTS.low_stock_default}. Allowed 0 to
+              10000. Changing this does not rewrite existing variants.
+            </span>
           </label>
           <label className="block text-sm">
             Lead response time (hours)
@@ -124,9 +160,14 @@ export function AdminShopSettingsPage() {
               className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
               inputMode="numeric"
               value={form.lead_response_hours}
-              onChange={(event) => setForm({ ...form, lead_response_hours: Number(event.target.value) })}
+              onChange={(event) =>
+                setForm({ ...form, lead_response_hours: Number(event.target.value) })
+              }
             />
-            <span className="mt-1 block text-xs text-ink-60">A new lead older than this shows on Home. Default {DEFAULTS.lead_response_hours} hours. Allowed 1 to 168.</span>
+            <span className="mt-1 block text-xs text-ink-60">
+              A new lead older than this shows on Home. Default {DEFAULTS.lead_response_hours}{' '}
+              hours. Allowed 1 to 168.
+            </span>
           </label>
           <label className="block text-sm">
             Pack time (hours)
@@ -136,18 +177,30 @@ export function AdminShopSettingsPage() {
               value={form.pack_sla_hours}
               onChange={(event) => setForm({ ...form, pack_sla_hours: Number(event.target.value) })}
             />
-            <span className="mt-1 block text-xs text-ink-60">How long a paid order may wait before it is packed. Default {DEFAULTS.pack_sla_hours} hours. The order desk uses this later.</span>
+            <span className="mt-1 block text-xs text-ink-60">
+              How long a paid order may wait before it is packed. Default {DEFAULTS.pack_sla_hours}{' '}
+              hours. The order desk uses this later.
+            </span>
           </label>
-          <label className="block text-sm">
-            Data request days
+          <div className="text-sm">
+            <span className="flex items-center gap-1">
+              Data request days
+              <InfoTip helpKey="settings.privacyDays" />
+            </span>
             <input
               className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
               inputMode="numeric"
+              aria-label="Data request days"
               value={form.data_request_days}
-              onChange={(event) => setForm({ ...form, data_request_days: Number(event.target.value) })}
+              onChange={(event) =>
+                setForm({ ...form, data_request_days: Number(event.target.value) })
+              }
             />
-            <span className="mt-1 block text-xs text-ink-60">Days until a privacy request is due. Default {DEFAULTS.data_request_days}. Allowed 1 to 90.</span>
-          </label>
+            <span className="mt-1 block text-xs text-ink-60">
+              Days until a privacy request is due. Default {DEFAULTS.data_request_days}. Allowed 1
+              to 90.
+            </span>
+          </div>
           <label className="block text-sm">
             Quote discount before the owner must approve (%)
             <input
@@ -155,33 +208,81 @@ export function AdminShopSettingsPage() {
               className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
               inputMode="numeric"
               value={form.quote_discount_percent}
-              onChange={(event) => setForm({ ...form, quote_discount_percent: Number(event.target.value) })}
-            />
-            <span className="mt-1 block text-xs text-ink-60">A quotation line discounted more than this, measured from the dealer price when the buyer is a dealer, waits for the owner. Default {DEFAULTS.quote_discount_percent}%. Allowed 0 to 100.</span>
-          </label>
-          <button
-            type="button"
-            className="rounded-full border border-ink/15 px-4 py-2 text-sm"
-            onClick={async () => {
-              if (!supabase) return;
-              const { error: insertError } = await supabase.from('site_rebuilds').insert({ reason: 'manual' });
-              if (insertError) {
-                setError(plainStaffError(insertError.message));
-                return;
+              onChange={(event) =>
+                setForm({ ...form, quote_discount_percent: Number(event.target.value) })
               }
-              const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', { headers: { 'x-rebuild-now': '1' } });
-              const hookMessage = data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
-              setSaved(hookError ? plainStaffError(hookError.message) : hookMessage || 'Search listing updates in about 10 minutes.');
-            }}
-          >
-            Rebuild site now
-          </button>
+            />
+            <span className="mt-1 block text-xs text-ink-60">
+              A quotation line discounted more than this, measured from the dealer price when the
+              buyer is a dealer, waits for the owner. Default {DEFAULTS.quote_discount_percent}%.
+              Allowed 0 to 100.
+            </span>
+          </label>
+          <Field label="Online checkout" helpKey="settings.checkout">
+            <input
+              type="checkbox"
+              role="switch"
+              className="h-4 w-4"
+              checked={form.checkout_enabled}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setConfirmCheckout(true);
+                  return;
+                }
+                setForm({ ...form, checkout_enabled: false });
+              }}
+            />
+          </Field>
+          <div>
+            <button
+              type="button"
+              className="rounded-full border border-ink/15 px-4 py-2 text-sm"
+              onClick={async () => {
+                if (!supabase) return;
+                const { error: insertError } = await supabase
+                  .from('site_rebuilds')
+                  .insert({ reason: 'manual' });
+                if (insertError) {
+                  setError(plainStaffError(insertError.message));
+                  return;
+                }
+                const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', {
+                  headers: { 'x-rebuild-now': '1' },
+                });
+                const hookMessage =
+                  data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
+                if (hookMessage || hookError) {
+                  setError(plainStaffError(hookMessage || hookError?.message || 'That did not save. Try again.'));
+                  return;
+                }
+                setSaved('Search listing updates in about 10 minutes.');
+              }}
+            >
+              Update Google & share previews now
+            </button>
+            <FieldHint helpKey="settings.rebuild" />
+          </div>
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
-            <button type="submit" className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
+            <button
+              type="submit"
+              className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={busy}
+            >
               Save settings
             </button>
           </div>
         </form>
+        <ConfirmDialog
+          open={confirmCheckout}
+          title="Turn online checkout on?"
+          body="Customers will be able to pay on the site. Save settings after you confirm."
+          confirmLabel="Turn on"
+          onConfirm={() => {
+            setForm({ ...form, checkout_enabled: true });
+            setConfirmCheckout(false);
+          }}
+          onCancel={() => setConfirmCheckout(false)}
+        />
       </AdminPage>
     </AdminLayout>
   );

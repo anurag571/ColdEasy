@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
-import { Button, DataTable } from '../components/admin/ui/primitives';
+import { InfoTip } from '../components/admin/ui/InfoTip';
+import { Button, DataTable, Field } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -29,7 +30,9 @@ export function AdminTeamPage() {
 
   async function load() {
     if (!supabase) return;
-    const { data, error: invokeError } = await supabase.functions.invoke('admin-team', { body: { action: 'list' } });
+    const { data, error: invokeError } = await supabase.functions.invoke('admin-team', {
+      body: { action: 'list' },
+    });
     if (invokeError) {
       toast(invokeError.message, 'error');
       return;
@@ -67,15 +70,45 @@ export function AdminTeamPage() {
 
   return (
     <AdminLayout>
-      <AdminPage title="Team" help="Invites use the existing password and two-step setup. Deactivating someone signs them out.">
+      <AdminPage
+        title="Team"
+        pageKey="team"
+        help="Invites use the existing password and two-step setup. Deactivating someone signs them out."
+      >
         <form onSubmit={invite} className="mb-6 grid min-w-0 gap-2 sm:grid-cols-4">
-          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
-          <input className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          <select className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={role} onChange={(event) => setRole(event.target.value)}>
-            {['owner', 'operations', 'marketing', 'support', 'reviewer', 'developer'].map((item) => <option key={item}>{item}</option>)}
-          </select>
-          <Button variant="primary" type="submit">Invite</Button>
+          <input
+            className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm"
+            placeholder="Name"
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+          />
+          <input
+            className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm"
+            placeholder="Email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <Field label="Role" helpKey="team.role">
+            <select
+              className="w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm"
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+            >
+              {['owner', 'operations', 'marketing', 'support', 'reviewer', 'developer'].map(
+                (item) => (
+                  <option key={item}>{item}</option>
+                ),
+              )}
+            </select>
+          </Field>
+          <Button variant="primary" type="submit">
+            Invite
+          </Button>
         </form>
+        <p className="mb-4 flex items-center gap-1 text-sm text-ink-60">
+          Two-step sign-in
+          <InfoTip helpKey="team.signin" />
+        </p>
         <DataTable
           columns={[
             { key: 'name', label: 'Name', render: (row) => String(row.full_name) },
@@ -84,7 +117,22 @@ export function AdminTeamPage() {
             { key: 'mfa', label: 'MFA', render: (row) => String(row.mfa) },
             { key: 'active', label: 'Active', render: (row) => String(row.active) },
             { key: 'expiry', label: 'Access expiry', render: (row) => String(row.expiry) },
-            { key: 'act', label: '', render: (row) => row.active === 'Yes' ? <button type="button" className="underline" onClick={() => setPending(members.find((member) => member.id === row.key) ?? null)}>Deactivate</button> : null },
+            {
+              key: 'act',
+              label: '',
+              render: (row) =>
+                row.active === 'Yes' ? (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() =>
+                      setPending(members.find((member) => member.id === row.key) ?? null)
+                    }
+                  >
+                    Deactivate
+                  </button>
+                ) : null,
+            },
           ]}
           rows={members.map((member) => ({
             key: member.id,
@@ -99,7 +147,11 @@ export function AdminTeamPage() {
         <ConfirmDialog
           open={pending != null}
           title={pending ? `Deactivate ${pending.full_name}` : ''}
-          body={pending ? `${pending.full_name} will be signed out and cannot open the admin until you reactivate them.` : ''}
+          body={
+            pending
+              ? `${pending.full_name} will be signed out and cannot open the admin until you reactivate them.`
+              : ''
+          }
           confirmLabel="Deactivate"
           onConfirm={deactivate}
           onCancel={() => setPending(null)}

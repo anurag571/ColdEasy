@@ -52,6 +52,7 @@ export function AdminProductsPage() {
     <AdminLayout>
       <AdminPage
         title="Products"
+        pageKey="products"
         help="Published products are on the site. Hidden and archived products are not for sale."
         actions={
           <span className="flex gap-2">

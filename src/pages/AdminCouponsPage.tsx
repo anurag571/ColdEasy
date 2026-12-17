@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, plainStaffError } from '../components/admin/AdminBits';
-import { campaignLink, CAMPAIGN_SOURCES, couponNeedsOwner, type CampaignSource } from '../lib/campaignLink';
+import { FieldHint } from '../components/admin/ui/FieldHint';
+import { InfoTip } from '../components/admin/ui/InfoTip';
+import { Field } from '../components/admin/ui/primitives';
+import { COUPON_LIMIT_COPY } from '../content/adminHelp';
+import {
+  campaignLink,
+  CAMPAIGN_SOURCES,
+  couponNeedsOwner,
+  couponOwnerReasonKeys,
+  type CampaignSource,
+} from '../lib/campaignLink';
+import {
+  addDays,
+  couponSummary,
+  dateToIso,
+  daysBetween,
+  isoToDateInput,
+  isoToDateTimeLocal,
+  todayInput,
+} from '../lib/couponForm';
 import { formatInrFromPaise, formatIst } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -32,19 +51,36 @@ type CouponRow = {
 type Detail = {
   coupon: CouponRow;
   products: string[];
-  orders: { order_no: string; created_at: string; total_paise: number; discount_paise: number; status: string }[];
+  orders: {
+    order_no: string;
+    created_at: string;
+    total_paise: number;
+    discount_paise: number;
+    status: string;
+  }[];
   by_source: { source: string; uses: number }[];
 };
 
-function couponPath(): string {
-  return (window.location.hash.split('?')[0] || '').replace(/^#\/?/, '/');
+type ProductOption = { id: string; slug: string; name: string };
+
+const control = 'w-full rounded-xl border border-ink/15 bg-white px-3 py-2';
+
+function rupees(paise: number): string {
+  const value = paise / 100;
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
 export function AdminCouponsPage() {
   const session = useAdminSession();
+  const [hash, setHash] = useState(() => window.location.hash);
   const role = session.status === 'ready' ? session.role : '';
   const canWrite = role === 'owner' || role === 'marketing' || role === 'developer';
-  const path = couponPath();
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const path = (hash.split('?')[0] || '').replace(/^#\/?/, '/');
   const id = path.startsWith('/admin/coupons/') ? path.slice('/admin/coupons/'.length) : '';
 
   return (
@@ -76,10 +112,14 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
   return (
     <AdminPage
       title="Coupons"
+      pageKey="coupons"
       help="Codes for social campaigns. The buyer sends the code. The discount is worked out on the server."
       actions={
         canWrite ? (
-          <a href="#/admin/coupons/new" className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white">
+          <a
+            href="#/admin/coupons/new"
+            className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+          >
             New code
           </a>
         ) : null
@@ -126,11 +166,20 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
   );
 }
 
-function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boolean; role: string }) {
+function CouponEditor({
+  id,
+  canWrite,
+  role,
+}: {
+  id: string | null;
+  canWrite: boolean;
+  role: string;
+}) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [products, setProducts] = useState<{ id: string; slug: string; name: string }[]>([]);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [products, setProducts] = useState<ProductOption[]>([]);
   const [code, setCode] = useState('');
   const [campaign, setCampaign] = useState('');
   const [notes, setNotes] = useState('');
@@ -140,19 +189,52 @@ function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boo
   const [flatRupees, setFlatRupees] = useState('100');
   const [uses, setUses] = useState('100');
   const [days, setDays] = useState('30');
+  const [starts, setStarts] = useState(todayInput);
+  const [ends, setEnds] = useState(() => addDays(todayInput(), 30));
   const [endsAt, setEndsAt] = useState('');
+  const [minOrder, setMinOrder] = useState('0');
+  const [perCustomer, setPerCustomer] = useState('1');
+  const [appliesTo, setAppliesTo] = useState<'all' | 'products'>('all');
+  const [productIds, setProductIds] = useState<string[]>([]);
+  const [firstOrder, setFirstOrder] = useState(false);
   const [page, setPage] = useState('home');
   const [source, setSource] = useState<CampaignSource>('instagram');
   const [utmCampaign, setUtmCampaign] = useState('test');
   const [copied, setCopied] = useState(false);
 
-  const locked = detail?.coupon.status === 'active' || detail?.coupon.status === 'paused' || detail?.coupon.status === 'ended';
+  const recordId = id ?? createdId;
+  const locked =
+    detail?.coupon.status === 'active' ||
+    detail?.coupon.status === 'paused' ||
+    detail?.coupon.status === 'ended';
+  const readOnly = !canWrite || Boolean(locked);
+  const limitKeys = couponOwnerReasonKeys({
+    kind,
+    percent: Number(percent) || 0,
+    flatRupees: Number(flatRupees) || 0,
+    maxRedemptions: Number(uses) || 0,
+  });
+  const limitText = limitKeys.map((key) => COUPON_LIMIT_COPY[key]).join(' ');
   const needsOwner = couponNeedsOwner({
     kind,
     percent: Number(percent) || 0,
     flatRupees: Number(flatRupees) || 0,
     maxRedemptions: Number(uses) || 0,
   });
+  const sendToOwner = role === 'marketing' && needsOwner;
+  const dayCount = Number(days);
+  const daysError =
+    locked || (Number.isInteger(dayCount) && dayCount >= 1 && dayCount <= 90)
+      ? ''
+      : 'Use 1 to 90 days.';
+  const perCount = Number(perCustomer);
+  const perError =
+    Number.isInteger(perCount) && perCount >= 1 && perCount <= 100 ? '' : 'Use 1 to 100.';
+  const minValue = Number(minOrder);
+  const minError = Number.isFinite(minValue) && minValue >= 0 ? '' : 'Use Rs 0 or more.';
+  const pickedNames = products
+    .filter((item) => productIds.includes(item.id))
+    .map((item) => item.name);
 
   useEffect(() => {
     if (!supabase) return;
@@ -161,7 +243,7 @@ function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boo
       .select('id, slug, name')
       .eq('is_published', true)
       .order('name')
-      .then(({ data }) => setProducts((data ?? []) as { id: string; slug: string; name: string }[]));
+      .then(({ data }) => setProducts((data ?? []) as ProductOption[]));
     if (!id) return;
     supabase.rpc('admin_coupon_detail', { p_id: id }).then(({ data, error: rpcError }) => {
       if (rpcError || !data) {
@@ -171,25 +253,72 @@ function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boo
       const next = data as unknown as Detail;
       setDetail(next);
       const coupon = next.coupon;
+      const startDate = isoToDateInput(coupon.starts_at);
+      const endDate = isoToDateInput(coupon.ends_at);
       setCode(coupon.code);
       setCampaign(coupon.campaign);
       setNotes(coupon.notes ?? '');
       setKind(coupon.kind);
       setPercent(coupon.percent_bps ? String(coupon.percent_bps / 100) : '10');
-      setCapRupees(coupon.max_discount_paise ? String(coupon.max_discount_paise / 100) : '500');
-      setFlatRupees(coupon.flat_paise ? String(coupon.flat_paise / 100) : '100');
+      setCapRupees(coupon.max_discount_paise ? rupees(coupon.max_discount_paise) : '500');
+      setFlatRupees(coupon.flat_paise ? rupees(coupon.flat_paise) : '100');
       setUses(String(coupon.max_redemptions));
-      setEndsAt(coupon.ends_at.slice(0, 16));
+      setStarts(startDate);
+      setEnds(endDate);
+      setDays(String(Math.max(daysBetween(startDate, endDate), 1)));
+      setEndsAt(isoToDateTimeLocal(coupon.ends_at));
+      setMinOrder(rupees(coupon.min_order_paise ?? 0));
+      setPerCustomer(String(coupon.max_per_mobile ?? 1));
+      setAppliesTo(coupon.applies_to === 'products' ? 'products' : 'all');
+      setProductIds(next.products ?? []);
+      setFirstOrder(Boolean(coupon.first_order_only));
     });
   }, [id]);
 
-  async function save(activate: boolean) {
+  async function syncProducts(couponId: string): Promise<string> {
+    if (!supabase) return '';
+    const removed = await supabase.from('coupon_products').delete().eq('coupon_id', couponId);
+    if (removed.error) return plainStaffError(removed.error.message);
+    if (appliesTo !== 'products') return '';
+    const added = await supabase
+      .from('coupon_products')
+      .insert(productIds.map((productId) => ({ coupon_id: couponId, product_id: productId })));
+    return added.error ? plainStaffError(added.error.message) : '';
+  }
+
+  async function save(mode: 'draft' | 'activate' | 'owner') {
     if (!supabase || !canWrite) return;
     setError('');
     setSaved('');
+    if (!locked && (daysError || perError || minError)) {
+      setError(daysError || perError || minError);
+      return;
+    }
+    if (!locked && appliesTo === 'products' && productIds.length === 0) {
+      setError('Pick at least one product.');
+      return;
+    }
+    const activate = mode === 'activate';
+    if (activate && needsOwner && role !== 'owner' && role !== 'developer') {
+      setError(limitText);
+      return;
+    }
     const maxRedemptions = Number(uses);
-    const start = new Date();
-    const end = new Date(start.getTime() + Number(days) * 86400000);
+    if (recordId && locked) {
+      const { error: updateError } = await supabase
+        .from('coupons')
+        .update({
+          ends_at: new Date(endsAt).toISOString(),
+          max_redemptions: maxRedemptions,
+        })
+        .eq('id', recordId);
+      if (updateError) {
+        setError(plainStaffError(updateError.message));
+        return;
+      }
+      setSaved('Saved');
+      return;
+    }
     const row = {
       code: code.trim().toUpperCase(),
       campaign: campaign.trim(),
@@ -198,54 +327,81 @@ function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boo
       percent_bps: kind === 'percent' ? Math.round(Number(percent) * 100) : null,
       flat_paise: kind === 'flat' ? Math.round(Number(flatRupees) * 100) : null,
       max_discount_paise: kind === 'percent' ? Math.round(Number(capRupees) * 100) : null,
-      starts_at: start.toISOString(),
-      ends_at: locked && endsAt ? new Date(endsAt).toISOString() : end.toISOString(),
+      min_order_paise: Math.round(Number(minOrder) * 100),
+      max_per_mobile: Number(perCustomer),
+      applies_to: appliesTo,
+      first_order_only: firstOrder,
+      starts_at: dateToIso(starts),
+      ends_at: dateToIso(ends),
       max_redemptions: maxRedemptions,
       status: (activate ? 'active' : 'draft') as 'active' | 'draft',
     };
-    if (activate && needsOwner && role !== 'owner' && role !== 'developer') {
-      setError('The owner activates a discount this large');
-      return;
-    }
-    if (id && locked) {
-      const { error: updateError } = await supabase
-        .from('coupons')
-        .update({
-          ends_at: new Date(endsAt).toISOString(),
-          max_redemptions: maxRedemptions,
-        })
-        .eq('id', id);
+    const rememberSaved = () => {
+      setDetail((current) =>
+        current
+          ? {
+              ...current,
+              coupon: {
+                ...current.coupon,
+                ...row,
+                min_order_paise: row.min_order_paise,
+                max_per_mobile: row.max_per_mobile,
+              },
+              products: appliesTo === 'products' ? productIds : [],
+            }
+          : current,
+      );
+    };
+    if (recordId) {
+      const { error: updateError } = await supabase.from('coupons').update(row).eq('id', recordId);
       if (updateError) {
         setError(plainStaffError(updateError.message));
         return;
       }
-      setSaved('Saved');
-      return;
-    }
-    if (id) {
-      const { error: updateError } = await supabase.from('coupons').update(row).eq('id', id);
-      if (updateError) {
-        setError(plainStaffError(updateError.message));
+      const productError = await syncProducts(recordId);
+      if (productError) {
+        setError(productError);
         return;
       }
-      setSaved(activate ? 'Active' : 'Saved');
+      rememberSaved();
+      setSaved(
+        mode === 'owner'
+          ? `${limitText} Saved as a draft for the owner.`
+          : activate
+            ? 'Active'
+            : 'Saved',
+      );
       return;
     }
-    const { data, error: insertError } = await supabase.from('coupons').insert(row).select('id').single();
+    const { data, error: insertError } = await supabase
+      .from('coupons')
+      .insert(row)
+      .select('id')
+      .single();
     if (insertError || !data) {
       setError(plainStaffError(insertError?.message ?? 'Could not save'));
       return;
     }
+    setCreatedId(data.id);
+    const productError = await syncProducts(data.id);
+    if (productError) {
+      setError(productError);
+      return;
+    }
     window.location.hash = `#/admin/coupons/${data.id}`;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
 
   async function setStatus(status: 'active' | 'paused' | 'ended') {
-    if (!supabase || !id) return;
+    if (!supabase || !recordId) return;
     if (status === 'active' && needsOwner && role !== 'owner' && role !== 'developer') {
-      setError('The owner activates a discount this large');
+      setError(limitText || 'The owner activates a discount this large');
       return;
     }
-    const { error: updateError } = await supabase.from('coupons').update({ status }).eq('id', id);
+    const { error: updateError } = await supabase
+      .from('coupons')
+      .update({ status })
+      .eq('id', recordId);
     if (updateError) {
       setError(plainStaffError(updateError.message));
       return;
@@ -253,149 +409,404 @@ function CouponEditor({ id, canWrite, role }: { id: string | null; canWrite: boo
     window.location.reload();
   }
 
+  function toggleProduct(productId: string) {
+    setProductIds((current) =>
+      current.includes(productId)
+        ? current.filter((item) => item !== productId)
+        : [...current, productId],
+    );
+  }
+
   const link = code
     ? campaignLink({ code, page, source, campaign: utmCampaign || campaign || 'campaign' })
     : '';
+  const summary = couponSummary({
+    code,
+    kind,
+    percent,
+    capRupees,
+    flatRupees,
+    uses,
+    starts,
+    ends: locked ? isoToDateInput(endsAt || detail?.coupon.ends_at || '') : ends,
+    minOrder,
+    perCustomer,
+    appliesTo,
+    productNames: pickedNames,
+    firstOrder,
+  });
+  const savedNames =
+    detail == null
+      ? ''
+      : detail.coupon.applies_to !== 'products'
+        ? 'All products'
+        : products
+            .filter((item) => detail.products.includes(item.id))
+            .map((item) => item.name)
+            .join(', ') || 'Picked products';
 
   return (
-    <AdminPage title={id ? code || 'Coupon' : 'New coupon'} help="A live code can only change its end date or its use limit.">
+    <AdminPage
+      title={id ? code || 'Coupon' : 'New coupon'}
+      pageKey="coupons"
+      help="A live code can only change its end date or its use limit."
+    >
       <a href="#/admin/coupons" className="mb-4 inline-block text-sm text-leaf">
         All codes
       </a>
       {error ? <p className="mb-3 text-sm text-chilli">{error}</p> : null}
       {saved ? <p className="mb-3 text-sm text-leaf">{saved}</p> : null}
-      {needsOwner ? <p className="mb-3 text-sm text-ink">The owner activates a discount this large.</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">
-          Code
-          <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={code} disabled={!canWrite || Boolean(locked)} onChange={(event) => setCode(event.target.value.toUpperCase())} />
-        </label>
-        <label className="text-sm">
-          Campaign
-          <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={campaign} disabled={!canWrite || Boolean(locked)} onChange={(event) => setCampaign(event.target.value)} />
-        </label>
-        <label className="text-sm">
-          Kind
-          <select className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={kind} disabled={!canWrite || Boolean(locked)} onChange={(event) => setKind(event.target.value as 'percent' | 'flat')}>
+        <Field label="Code" helpKey="coupons.code" role={role}>
+          <input
+            className={control}
+            value={code}
+            disabled={readOnly}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
+          />
+        </Field>
+        <Field label="Campaign" helpKey="coupons.campaign" role={role}>
+          <input
+            className={control}
+            value={campaign}
+            disabled={readOnly}
+            onChange={(event) => setCampaign(event.target.value)}
+          />
+        </Field>
+        <Field label="Kind" helpKey="coupons.kind" role={role}>
+          <select
+            className={control}
+            value={kind}
+            disabled={readOnly}
+            onChange={(event) => setKind(event.target.value as 'percent' | 'flat')}
+          >
             <option value="percent">Percent</option>
             <option value="flat">Flat rupees</option>
           </select>
-        </label>
+        </Field>
         {kind === 'percent' ? (
           <>
-            <label className="text-sm">
-              Percent
-              <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={percent} disabled={!canWrite || Boolean(locked)} onChange={(event) => setPercent(event.target.value)} />
-            </label>
-            <label className="text-sm">
-              Cap (Rs)
-              <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={capRupees} disabled={!canWrite || Boolean(locked)} onChange={(event) => setCapRupees(event.target.value)} />
-            </label>
+            <Field label="Percent" helpKey="coupons.percent" role={role}>
+              <input
+                className={control}
+                inputMode="decimal"
+                value={percent}
+                disabled={readOnly}
+                onChange={(event) => setPercent(event.target.value)}
+              />
+            </Field>
+            <Field label="Cap (Rs)" helpKey="coupons.cap" role={role}>
+              <input
+                className={control}
+                inputMode="decimal"
+                value={capRupees}
+                disabled={readOnly}
+                onChange={(event) => setCapRupees(event.target.value)}
+              />
+            </Field>
           </>
         ) : (
-          <label className="text-sm">
-            Flat (Rs)
-            <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={flatRupees} disabled={!canWrite || Boolean(locked)} onChange={(event) => setFlatRupees(event.target.value)} />
-          </label>
+          <Field label="Flat amount (Rs)" helpKey="coupons.flat" role={role}>
+            <input
+              className={control}
+              inputMode="decimal"
+              value={flatRupees}
+              disabled={readOnly}
+              onChange={(event) => setFlatRupees(event.target.value)}
+            />
+          </Field>
         )}
-        <label className="text-sm">
-          Uses
-          <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={uses} disabled={!canWrite} onChange={(event) => setUses(event.target.value)} />
-        </label>
+        <Field label="Uses" helpKey="coupons.uses" role={role}>
+          <input
+            className={control}
+            inputMode="numeric"
+            value={uses}
+            disabled={!canWrite}
+            onChange={(event) => setUses(event.target.value)}
+          />
+        </Field>
         {locked ? (
-          <label className="text-sm">
-            Ends
-            <input type="datetime-local" className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={endsAt} disabled={!canWrite} onChange={(event) => setEndsAt(event.target.value)} />
-          </label>
+          <Field label="Ends" helpKey="coupons.ends" role={role}>
+            <input
+              type="datetime-local"
+              className={control}
+              value={endsAt}
+              disabled={!canWrite}
+              onChange={(event) => setEndsAt(event.target.value)}
+            />
+          </Field>
         ) : (
-          <label className="text-sm">
-            Days
-            <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={days} disabled={!canWrite} onChange={(event) => setDays(event.target.value)} />
-          </label>
+          <Field label="Days" helpKey="coupons.days" role={role} error={daysError}>
+            <input
+              className={control}
+              inputMode="numeric"
+              value={days}
+              disabled={!canWrite}
+              onChange={(event) => {
+                const next = event.target.value;
+                setDays(next);
+                const count = Number(next);
+                if (Number.isInteger(count)) setEnds(addDays(starts, count));
+              }}
+            />
+          </Field>
         )}
-        <label className="text-sm sm:col-span-2">
-          Notes
-          <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={notes} disabled={!canWrite || Boolean(locked)} onChange={(event) => setNotes(event.target.value)} />
-        </label>
+        <Field label="Notes" helpKey="coupons.notes" role={role} className="sm:col-span-2">
+          <input
+            className={control}
+            value={notes}
+            disabled={readOnly}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </Field>
       </div>
-      {canWrite ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {!locked ? (
-            <>
-              <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => void save(false)}>
-                Save draft
-              </button>
-              <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white" onClick={() => void save(true)}>
-                Activate
-              </button>
-            </>
-          ) : (
-            <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white" onClick={() => void save(false)}>
-              Save end date and uses
-            </button>
-          )}
-          {detail?.coupon.status === 'active' ? (
-            <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => void setStatus('paused')}>
-              Pause
-            </button>
-          ) : null}
-          {detail?.coupon.status === 'paused' ? (
-            <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => void setStatus('active')}>
-              Resume
-            </button>
-          ) : null}
-          {detail && detail.coupon.status !== 'ended' ? (
-            <button type="button" className="rounded-full border border-ink/15 px-4 py-2 text-sm" onClick={() => void setStatus('ended')}>
-              End
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <p className="mt-4 text-sm text-ink-60">You can read codes. Creating one needs marketing or the owner.</p>
-      )}
 
-      {code ? (
-        <div className="mt-8 rounded-2xl border border-ink/10 p-4">
-          <h2 className="font-heading text-sm font-bold uppercase">Campaign link</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className="text-sm">
-              Page
-              <select className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={page} onChange={(event) => setPage(event.target.value)}>
-                <option value="home">Home</option>
-                {products.map((product) => (
-                  <option key={product.id} value={product.slug}>
-                    {product.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm">
-              Source
-              <select className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={source} onChange={(event) => setSource(event.target.value as CampaignSource)}>
-                {CAMPAIGN_SOURCES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm">
-              Campaign name
-              <input className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2" value={utmCampaign} onChange={(event) => setUtmCampaign(event.target.value)} />
-            </label>
-          </div>
-          <p className="mt-3 break-all text-sm">{link}</p>
-          <button
-            type="button"
-            className="mt-2 rounded-full border border-ink/15 px-4 py-2 text-sm"
-            onClick={() => {
-              void navigator.clipboard.writeText(link).then(() => setCopied(true));
-            }}
+      <details open className="mt-4 rounded-2xl border border-ink/10 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">More rules</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field label="Minimum order (Rs)" helpKey="coupons.minOrder" role={role} error={minError}>
+            <input
+              className={control}
+              inputMode="decimal"
+              value={minOrder}
+              disabled={readOnly}
+              onChange={(event) => setMinOrder(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Uses per customer"
+            helpKey="coupons.perCustomer"
+            role={role}
+            error={perError}
           >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
+            <input
+              className={control}
+              inputMode="numeric"
+              value={perCustomer}
+              disabled={readOnly}
+              onChange={(event) => setPerCustomer(event.target.value)}
+            />
+          </Field>
+          <Field label="Starts" helpKey="coupons.starts" role={role}>
+            <input
+              type="date"
+              className={control}
+              value={starts}
+              disabled={readOnly}
+              onChange={(event) => {
+                const next = event.target.value;
+                setStarts(next);
+                const count = Number(days);
+                if (next && Number.isInteger(count)) setEnds(addDays(next, count));
+              }}
+            />
+          </Field>
+          {locked ? null : (
+            <Field label="Ends" helpKey="coupons.ends" role={role}>
+              <input
+                type="date"
+                className={control}
+                value={ends}
+                disabled={!canWrite}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setEnds(next);
+                  if (starts && next) setDays(String(daysBetween(starts, next)));
+                }}
+              />
+            </Field>
+          )}
+          <Field
+            label="Applies to"
+            helpKey="coupons.products"
+            role={role}
+            className="sm:col-span-2"
+          >
+            <select
+              className={control}
+              value={appliesTo}
+              disabled={readOnly}
+              onChange={(event) => setAppliesTo(event.target.value as 'all' | 'products')}
+            >
+              <option value="all">All products</option>
+              <option value="products">Pick products</option>
+            </select>
+          </Field>
+          {appliesTo === 'products' ? (
+            <fieldset className="grid gap-2 sm:col-span-2" disabled={readOnly}>
+              <legend className="text-sm text-ink">Products</legend>
+              {products.length === 0 ? (
+                <p className="text-sm text-ink-60">Published products show here once they load.</p>
+              ) : null}
+              {products.map((product) => (
+                <label key={product.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={productIds.includes(product.id)}
+                    onChange={() => toggleProduct(product.id)}
+                  />
+                  {product.name}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          <Field label="First order only" helpKey="coupons.firstOrder" role={role}>
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={firstOrder}
+              disabled={readOnly}
+              onChange={(event) => setFirstOrder(event.target.checked)}
+            />
+          </Field>
         </div>
+      </details>
+
+      <p className="mt-4 rounded-2xl bg-sand px-4 py-3 text-sm text-ink" aria-live="polite">
+        {summary}
+      </p>
+
+      {detail ? (
+        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-ink-60">Minimum order</dt>
+            <dd>Rs {rupees(detail.coupon.min_order_paise ?? 0)}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-60">Uses per customer</dt>
+            <dd>{detail.coupon.max_per_mobile}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-60">Applies to</dt>
+            <dd>{savedNames}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-60">First order only</dt>
+            <dd>{detail.coupon.first_order_only ? 'Yes' : 'No'}</dd>
+          </div>
+        </dl>
       ) : null}
+
+      <div className="mt-4">
+        <div className="flex items-center gap-1">
+          <span className="text-sm font-semibold text-ink">Status</span>
+          <InfoTip helpKey="coupons.status" role={role} />
+        </div>
+        <FieldHint helpKey="coupons.status" role={role} />
+        {limitText ? <p className="mt-2 text-sm text-ink">{limitText}</p> : null}
+        {canWrite ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!locked ? (
+              <>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+                  onClick={() => void save('draft')}
+                >
+                  Save draft
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+                  onClick={() => void save(sendToOwner ? 'owner' : 'activate')}
+                >
+                  {sendToOwner ? 'Send to owner' : 'Activate'}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="min-h-11 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+                onClick={() => void save('draft')}
+              >
+                Save end date and uses
+              </button>
+            )}
+            {detail?.coupon.status === 'active' ? (
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+                onClick={() => void setStatus('paused')}
+              >
+                Pause
+              </button>
+            ) : null}
+            {detail?.coupon.status === 'paused' ? (
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+                onClick={() => void setStatus('active')}
+              >
+                Resume
+              </button>
+            ) : null}
+            {detail && detail.coupon.status !== 'ended' ? (
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+                onClick={() => void setStatus('ended')}
+              >
+                End
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-ink-60">
+            You can read codes. Creating one needs marketing or the owner.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-8 rounded-2xl border border-ink/10 p-4">
+        <h2 className="font-heading text-sm font-bold uppercase">Campaign link</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <Field label="Page" helpKey="coupons.page" role={role}>
+            <select
+              className={control}
+              value={page}
+              onChange={(event) => setPage(event.target.value)}
+            >
+              <option value="home">Home</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.slug}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Source" helpKey="coupons.source" role={role}>
+            <select
+              className={control}
+              value={source}
+              onChange={(event) => setSource(event.target.value as CampaignSource)}
+            >
+              {CAMPAIGN_SOURCES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Campaign name" helpKey="coupons.linkCampaign" role={role}>
+            <input
+              className={control}
+              value={utmCampaign}
+              onChange={(event) => setUtmCampaign(event.target.value)}
+            />
+          </Field>
+        </div>
+        <p className="mt-3 break-all text-sm">{link || 'Add a code to build the link.'}</p>
+        <button
+          type="button"
+          className="mt-2 min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+          disabled={!link}
+          onClick={() => {
+            void navigator.clipboard.writeText(link).then(() => setCopied(true));
+          }}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
 
       {detail ? (
         <div className="mt-8">
