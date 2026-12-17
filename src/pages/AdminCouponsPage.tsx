@@ -14,12 +14,17 @@ import {
 } from '../lib/campaignLink';
 import {
   addDays,
+  COUPON_FIELD_IDS,
+  couponFieldErrors,
+  couponFixSummary,
   couponSummary,
   dateToIso,
   daysBetween,
+  firstCouponField,
   isoToDateInput,
   isoToDateTimeLocal,
   todayInput,
+  type CouponDraft,
 } from '../lib/couponForm';
 import { formatInrFromPaise, formatIst } from '../lib/format';
 import { supabase } from '../lib/supabase';
@@ -102,7 +107,7 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
     if (!supabase) return;
     supabase.rpc('admin_coupon_list').then(({ data, error: rpcError }) => {
       if (rpcError) {
-        setError(plainStaffError(rpcError.message));
+        setError(plainStaffError(rpcError.message, rpcError.code));
         return;
       }
       setRows((data ?? []) as CouponRow[]);
@@ -201,6 +206,7 @@ function CouponEditor({
   const [source, setSource] = useState<CampaignSource>('instagram');
   const [utmCampaign, setUtmCampaign] = useState('test');
   const [copied, setCopied] = useState(false);
+  const [revealErrors, setRevealErrors] = useState(false);
 
   const recordId = id ?? createdId;
   const locked =
@@ -222,16 +228,23 @@ function CouponEditor({
     maxRedemptions: Number(uses) || 0,
   });
   const sendToOwner = role === 'marketing' && needsOwner;
-  const dayCount = Number(days);
-  const daysError =
-    locked || (Number.isInteger(dayCount) && dayCount >= 1 && dayCount <= 90)
-      ? ''
-      : 'Use 1 to 90 days.';
-  const perCount = Number(perCustomer);
-  const perError =
-    Number.isInteger(perCount) && perCount >= 1 && perCount <= 100 ? '' : 'Use 1 to 100.';
-  const minValue = Number(minOrder);
-  const minError = Number.isFinite(minValue) && minValue >= 0 ? '' : 'Use Rs 0 or more.';
+  const draft: CouponDraft = {
+    code,
+    campaign,
+    kind,
+    percent,
+    capRupees,
+    flatRupees,
+    uses,
+    days,
+    perCustomer,
+    minOrder,
+    locked,
+    starts,
+    endsAt,
+  };
+  const fieldErrors = revealErrors ? couponFieldErrors(draft) : {};
+  const problemCount = Object.keys(fieldErrors).length;
   const pickedNames = products
     .filter((item) => productIds.includes(item.id))
     .map((item) => item.name);
@@ -247,7 +260,7 @@ function CouponEditor({
     if (!id) return;
     supabase.rpc('admin_coupon_detail', { p_id: id }).then(({ data, error: rpcError }) => {
       if (rpcError || !data) {
-        setError(plainStaffError(rpcError?.message ?? 'Missing code'));
+        setError(plainStaffError(rpcError?.message ?? 'Missing code', rpcError?.code));
         return;
       }
       const next = data as unknown as Detail;
@@ -278,20 +291,23 @@ function CouponEditor({
   async function syncProducts(couponId: string): Promise<string> {
     if (!supabase) return '';
     const removed = await supabase.from('coupon_products').delete().eq('coupon_id', couponId);
-    if (removed.error) return plainStaffError(removed.error.message);
+    if (removed.error) return plainStaffError(removed.error.message, removed.error.code);
     if (appliesTo !== 'products') return '';
     const added = await supabase
       .from('coupon_products')
       .insert(productIds.map((productId) => ({ coupon_id: couponId, product_id: productId })));
-    return added.error ? plainStaffError(added.error.message) : '';
+    return added.error ? plainStaffError(added.error.message, added.error.code) : '';
   }
 
   async function save(mode: 'draft' | 'activate' | 'owner') {
     if (!supabase || !canWrite) return;
     setError('');
     setSaved('');
-    if (!locked && (daysError || perError || minError)) {
-      setError(daysError || perError || minError);
+    const problems = couponFieldErrors(draft);
+    if (Object.keys(problems).length > 0) {
+      setRevealErrors(true);
+      const first = firstCouponField(problems);
+      if (first) document.getElementById(COUPON_FIELD_IDS[first])?.focus();
       return;
     }
     if (!locked && appliesTo === 'products' && productIds.length === 0) {
@@ -313,7 +329,7 @@ function CouponEditor({
         })
         .eq('id', recordId);
       if (updateError) {
-        setError(plainStaffError(updateError.message));
+        setError(plainStaffError(updateError.message, updateError.code));
         return;
       }
       setSaved('Saved');
@@ -355,7 +371,7 @@ function CouponEditor({
     if (recordId) {
       const { error: updateError } = await supabase.from('coupons').update(row).eq('id', recordId);
       if (updateError) {
-        setError(plainStaffError(updateError.message));
+        setError(plainStaffError(updateError.message, updateError.code));
         return;
       }
       const productError = await syncProducts(recordId);
@@ -379,7 +395,7 @@ function CouponEditor({
       .select('id')
       .single();
     if (insertError || !data) {
-      setError(plainStaffError(insertError?.message ?? 'Could not save'));
+      setError(plainStaffError(insertError?.message ?? 'Could not save', insertError?.code));
       return;
     }
     setCreatedId(data.id);
@@ -403,7 +419,7 @@ function CouponEditor({
       .update({ status })
       .eq('id', recordId);
     if (updateError) {
-      setError(plainStaffError(updateError.message));
+      setError(plainStaffError(updateError.message, updateError.code));
       return;
     }
     window.location.reload();
@@ -457,24 +473,33 @@ function CouponEditor({
       {error ? <p className="mb-3 text-sm text-chilli">{error}</p> : null}
       {saved ? <p className="mb-3 text-sm text-leaf">{saved}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Code" helpKey="coupons.code" role={role}>
+        <Field label="Code" helpKey="coupons.code" role={role} required error={fieldErrors.code}>
           <input
+            id={COUPON_FIELD_IDS.code}
             className={control}
             value={code}
             disabled={readOnly}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
           />
         </Field>
-        <Field label="Campaign" helpKey="coupons.campaign" role={role}>
+        <Field
+          label="Campaign"
+          helpKey="coupons.campaign"
+          role={role}
+          required
+          error={fieldErrors.campaign}
+        >
           <input
+            id={COUPON_FIELD_IDS.campaign}
             className={control}
             value={campaign}
             disabled={readOnly}
             onChange={(event) => setCampaign(event.target.value)}
           />
         </Field>
-        <Field label="Kind" helpKey="coupons.kind" role={role}>
+        <Field label="Kind" helpKey="coupons.kind" role={role} required error={fieldErrors.kind}>
           <select
+            id={COUPON_FIELD_IDS.kind}
             className={control}
             value={kind}
             disabled={readOnly}
@@ -486,8 +511,15 @@ function CouponEditor({
         </Field>
         {kind === 'percent' ? (
           <>
-            <Field label="Percent" helpKey="coupons.percent" role={role}>
+            <Field
+              label="Percent"
+              helpKey="coupons.percent"
+              role={role}
+              required
+              error={fieldErrors.percent}
+            >
               <input
+                id={COUPON_FIELD_IDS.percent}
                 className={control}
                 inputMode="decimal"
                 value={percent}
@@ -495,8 +527,15 @@ function CouponEditor({
                 onChange={(event) => setPercent(event.target.value)}
               />
             </Field>
-            <Field label="Cap (Rs)" helpKey="coupons.cap" role={role}>
+            <Field
+              label="Cap (Rs)"
+              helpKey="coupons.cap"
+              role={role}
+              required
+              error={fieldErrors.cap}
+            >
               <input
+                id={COUPON_FIELD_IDS.cap}
                 className={control}
                 inputMode="decimal"
                 value={capRupees}
@@ -506,8 +545,15 @@ function CouponEditor({
             </Field>
           </>
         ) : (
-          <Field label="Flat amount (Rs)" helpKey="coupons.flat" role={role}>
+          <Field
+            label="Flat amount (Rs)"
+            helpKey="coupons.flat"
+            role={role}
+            required
+            error={fieldErrors.flat}
+          >
             <input
+              id={COUPON_FIELD_IDS.flat}
               className={control}
               inputMode="decimal"
               value={flatRupees}
@@ -516,8 +562,9 @@ function CouponEditor({
             />
           </Field>
         )}
-        <Field label="Uses" helpKey="coupons.uses" role={role}>
+        <Field label="Uses" helpKey="coupons.uses" role={role} required error={fieldErrors.uses}>
           <input
+            id={COUPON_FIELD_IDS.uses}
             className={control}
             inputMode="numeric"
             value={uses}
@@ -526,8 +573,9 @@ function CouponEditor({
           />
         </Field>
         {locked ? (
-          <Field label="Ends" helpKey="coupons.ends" role={role}>
+          <Field label="Ends" helpKey="coupons.ends" role={role} error={fieldErrors.ends}>
             <input
+              id={COUPON_FIELD_IDS.ends}
               type="datetime-local"
               className={control}
               value={endsAt}
@@ -536,8 +584,9 @@ function CouponEditor({
             />
           </Field>
         ) : (
-          <Field label="Days" helpKey="coupons.days" role={role} error={daysError}>
+          <Field label="Days" helpKey="coupons.days" role={role} required error={fieldErrors.days}>
             <input
+              id={COUPON_FIELD_IDS.days}
               className={control}
               inputMode="numeric"
               value={days}
@@ -564,8 +613,14 @@ function CouponEditor({
       <details open className="mt-4 rounded-2xl border border-ink/10 bg-white p-4">
         <summary className="cursor-pointer text-sm font-semibold text-ink">More rules</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Minimum order (Rs)" helpKey="coupons.minOrder" role={role} error={minError}>
+          <Field
+            label="Minimum order (Rs)"
+            helpKey="coupons.minOrder"
+            role={role}
+            error={fieldErrors.minOrder}
+          >
             <input
+              id={COUPON_FIELD_IDS.minOrder}
               className={control}
               inputMode="decimal"
               value={minOrder}
@@ -577,9 +632,10 @@ function CouponEditor({
             label="Uses per customer"
             helpKey="coupons.perCustomer"
             role={role}
-            error={perError}
+            error={fieldErrors.perCustomer}
           >
             <input
+              id={COUPON_FIELD_IDS.perCustomer}
               className={control}
               inputMode="numeric"
               value={perCustomer}
@@ -694,6 +750,11 @@ function CouponEditor({
         </div>
         <FieldHint helpKey="coupons.status" role={role} />
         {limitText ? <p className="mt-2 text-sm text-ink">{limitText}</p> : null}
+        {problemCount > 0 ? (
+          <p className="mt-3 text-sm text-chilli" role="alert">
+            {couponFixSummary(problemCount)}
+          </p>
+        ) : null}
         {canWrite ? (
           <div className="mt-3 flex flex-wrap gap-2">
             {!locked ? (

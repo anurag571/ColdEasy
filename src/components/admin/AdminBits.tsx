@@ -140,7 +140,4 @@ export function IstTime({ iso }: { iso: string }) {
   return <time dateTime={iso}>{formatIst(iso)}</time>;
 }
 
-export function plainStaffError(message: string): string {
-  const cleaned = message.replace(/^.*ERROR:\s*/i, '').replace(/\s+$/, '');
-  return cleaned || 'That did not save. Try again.';
-}
+export { plainStaffError } from '../../content/adminErrors';

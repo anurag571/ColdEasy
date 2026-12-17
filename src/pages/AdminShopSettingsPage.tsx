@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog, plainStaffError } from '../components/admin/AdminBits';
 import { FieldHint } from '../components/admin/ui/FieldHint';
@@ -30,10 +30,14 @@ const DEFAULTS: Settings = {
 export function AdminShopSettingsPage() {
   const session = useAdminSession();
   const [form, setForm] = useState<Settings>(DEFAULTS);
+  const [savedCheckout, setSavedCheckout] = useState(DEFAULTS.checkout_enabled);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rebuildBusy, setRebuildBusy] = useState(false);
+  const [rebuildNote, setRebuildNote] = useState('');
   const [confirmCheckout, setConfirmCheckout] = useState(false);
+  const rebuildLock = useRef(false);
   const toast = useAdminToast();
   useEffect(() => {
     if (error) toast(error, 'error');
@@ -67,6 +71,7 @@ export function AdminShopSettingsPage() {
             quote_discount_percent: Math.round(data.quote_discount_band_bps / 100),
             checkout_enabled: data.checkout_enabled,
           });
+          setSavedCheckout(data.checkout_enabled);
         }
       });
   }, [session]);
@@ -92,7 +97,42 @@ export function AdminShopSettingsPage() {
       setError(plainStaffError(rpcError.message));
       return;
     }
+    setSavedCheckout(form.checkout_enabled);
     setSaved('Saved. Home and inventory use these numbers from now on.');
+  }
+
+  async function queueRebuild() {
+    if (rebuildLock.current || !supabase) return;
+    rebuildLock.current = true;
+    setRebuildBusy(true);
+    setRebuildNote('');
+    setError('');
+    try {
+      const { error: insertError } = await supabase
+        .from('site_rebuilds')
+        .insert({ reason: 'manual' });
+      if (insertError) {
+        setError(plainStaffError(insertError.message));
+        return;
+      }
+      const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', {
+        headers: { 'x-rebuild-now': '1' },
+      });
+      const hookMessage =
+        data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
+      if (hookMessage || hookError) {
+        setError(
+          plainStaffError(hookMessage || hookError?.message || 'That did not save. Try again.'),
+        );
+        return;
+      }
+      const note = 'Search listing updates in about 10 minutes.';
+      setRebuildNote(note);
+      setSaved(note);
+    } finally {
+      rebuildLock.current = false;
+      setRebuildBusy(false);
+    }
   }
 
   if (session.status !== 'ready') {
@@ -219,47 +259,51 @@ export function AdminShopSettingsPage() {
             </span>
           </label>
           <Field label="Online checkout" helpKey="settings.checkout">
-            <input
-              type="checkbox"
-              role="switch"
-              className="h-4 w-4"
-              checked={form.checkout_enabled}
-              onChange={(event) => {
-                if (event.target.checked) {
-                  setConfirmCheckout(true);
-                  return;
-                }
-                setForm({ ...form, checkout_enabled: false });
-              }}
-            />
-          </Field>
-          <div>
             <button
+              id="online-checkout"
               type="button"
-              className="rounded-full border border-ink/15 px-4 py-2 text-sm"
-              onClick={async () => {
-                if (!supabase) return;
-                const { error: insertError } = await supabase
-                  .from('site_rebuilds')
-                  .insert({ reason: 'manual' });
-                if (insertError) {
-                  setError(plainStaffError(insertError.message));
+              role="switch"
+              aria-checked={form.checkout_enabled}
+              aria-label="Online checkout"
+              className="flex min-h-11 items-center gap-3 text-left"
+              onClick={() => {
+                if (form.checkout_enabled) {
+                  setForm({ ...form, checkout_enabled: false });
                   return;
                 }
-                const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', {
-                  headers: { 'x-rebuild-now': '1' },
-                });
-                const hookMessage =
-                  data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
-                if (hookMessage || hookError) {
-                  setError(plainStaffError(hookMessage || hookError?.message || 'That did not save. Try again.'));
-                  return;
-                }
-                setSaved('Search listing updates in about 10 minutes.');
+                setConfirmCheckout(true);
               }}
             >
-              Update Google & share previews now
+              <span
+                aria-hidden="true"
+                className={`relative h-7 w-12 shrink-0 rounded-full ${form.checkout_enabled ? 'bg-leaf' : 'bg-ink/25'}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-sm ${form.checkout_enabled ? 'left-5' : 'left-0.5'}`}
+                />
+              </span>
+              <span className="text-sm text-ink">
+                {form.checkout_enabled
+                  ? 'On: customers can pay on the site'
+                  : 'Off: customers see enquiry only'}
+              </span>
             </button>
+          </Field>
+          {form.checkout_enabled !== savedCheckout ? (
+            <p className="text-sm text-marigold">Not saved yet</p>
+          ) : null}
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="rounded-full border border-leaf px-6 py-3 text-sm font-semibold text-leaf disabled:opacity-50"
+                disabled={rebuildBusy}
+                onClick={() => void queueRebuild()}
+              >
+                {rebuildBusy ? 'Queuing update...' : 'Update Google & share previews now'}
+              </button>
+              {rebuildNote ? <p className="text-sm text-leaf">{rebuildNote}</p> : null}
+            </div>
             <FieldHint helpKey="settings.rebuild" />
           </div>
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">

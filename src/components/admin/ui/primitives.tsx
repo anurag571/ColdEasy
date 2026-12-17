@@ -194,19 +194,23 @@ export function Field({
   const generatedId = useId();
   let controlId = generatedId;
   let control = children;
-  if (isValidElement<{ id?: string }>(children)) {
+  if (isValidElement<{ id?: string; 'aria-required'?: boolean }>(children)) {
     controlId = children.props.id || generatedId;
-    control = children.props.id
-      ? children
-      : cloneElement(children as ReactElement<{ id?: string }>, { id: controlId });
+    const extra: { id?: string; 'aria-required'?: boolean } = {};
+    if (!children.props.id) extra.id = controlId;
+    if (required) extra['aria-required'] = true;
+    if (Object.keys(extra).length > 0) {
+      control = cloneElement(
+        children as ReactElement<{ id?: string; 'aria-required'?: boolean }>,
+        extra,
+      );
+    }
   }
   return (
     <div className={`block text-sm text-ink ${className}`}>
       <div className="flex items-center gap-1">
-        <label htmlFor={controlId}>
-          {label}
-          {required ? <span className="text-chilli"> *</span> : null}
-        </label>
+        <label htmlFor={controlId}>{label}</label>
+        {required ? <span className="text-xs font-normal text-chilli">Required</span> : null}
         {helpKey ? <InfoTip helpKey={helpKey} role={role} /> : null}
       </div>
       <div className="mt-1">{control}</div>
