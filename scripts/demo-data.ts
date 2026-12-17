@@ -227,49 +227,17 @@ async function ensureStaff(email: string, name: string, role: 'operations' | 'ma
 }
 
 async function ensureDemoCooler(): Promise<{ variantId: string; pricePaise: number }> {
-  const found = await db.from('products').select('id').eq('slug', 'demo-cooler').maybeSingle();
-  let productId = found.data?.id as string | undefined;
-  if (!productId) {
-    const created = await db.from('products').insert({
-      slug: 'demo-cooler',
-      name: 'Demo Cooler',
-      range_group: 'other',
-      is_published: false,
-      short_description: 'demo-seed',
-    }).select('id').single();
-    if (created.error || !created.data) throw new Error(created.error?.message ?? 'product');
-    productId = created.data.id;
-    add('products');
-  }
-  const existing = await db.from('product_variants').select('id, price_paise, gst_rate_bps, hsn_code').eq('sku', 'DEMO-COOLER').maybeSingle();
-  let variantId = existing.data?.id as string | undefined;
-  const money = {
-    mrp_paise: DEMO_COOLER_MRP_PAISE,
-    price_paise: DEMO_COOLER_PRICE_PAISE,
-    price_floor_paise: DEMO_COOLER_FLOOR_PAISE,
-    gst_rate_bps: DEMO_COOLER_GST_BPS,
-    hsn_code: DEMO_COOLER_HSN,
-    status: 'in_stock' as const,
-  };
-  if (!variantId) {
-    const variant = await db.from('product_variants').insert({
-      product_id: productId,
-      sku: 'DEMO-COOLER',
-      variant_key: 'default',
-      variant_label: 'Demo',
-      is_default: true,
-      ...money,
-    }).select('id').single();
-    if (variant.error || !variant.data) throw new Error(variant.error?.message ?? 'variant');
-    variantId = variant.data.id;
-  } else if (
-    existing.data?.price_paise !== DEMO_COOLER_PRICE_PAISE
-    || existing.data?.gst_rate_bps !== DEMO_COOLER_GST_BPS
-    || existing.data?.hsn_code !== DEMO_COOLER_HSN
-  ) {
-    const updated = await db.from('product_variants').update(money).eq('sku', 'DEMO-COOLER');
-    if (updated.error) throw new Error(updated.error.message);
-  }
+  const prepared = await call('demo_upsert_cooler', {
+    p_actor: actor,
+    p_price: DEMO_COOLER_PRICE_PAISE,
+    p_mrp: DEMO_COOLER_MRP_PAISE,
+    p_floor: DEMO_COOLER_FLOOR_PAISE,
+    p_gst: DEMO_COOLER_GST_BPS,
+    p_hsn: DEMO_COOLER_HSN,
+  }) as { variant_id: string; created: boolean };
+  if (!prepared?.variant_id) throw new Error('Demo Cooler was not created');
+  if (prepared.created) add('products');
+  const variantId = prepared.variant_id;
   const opening = await db.from('stock_movements').select('id').eq('variant_id', variantId).eq('note', 'demo-seed opening').limit(1);
   if (!opening.data?.length) {
     await call('demo_ledger_adjust', {

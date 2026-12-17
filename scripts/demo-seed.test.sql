@@ -45,14 +45,19 @@ select throws_ok(
   null,
   'skip refuses a lead that is not demo data');
 
+-- A seeded database already has this tier. Reuse it; an empty one gets the row.
+insert into dealer_price_tiers (id, name, discount_bps)
+select '00000000-0000-0000-0000-000000000d31', 'Demo Dealer Standard', 1000
+where not exists (
+  select 1 from dealer_price_tiers where name = 'Demo Dealer Standard'
+);
 insert into dealer_price_tiers (id, name, discount_bps) values
-  ('00000000-0000-0000-0000-000000000d31', 'Demo Dealer Standard', 1000),
   ('00000000-0000-0000-0000-000000000d32', 'Kept Dealer Tier', 500);
 insert into organisations (id, name, type, state, state_code) values
   ('00000000-0000-0000-0000-000000000d21', 'Demo Clear Traders', 'dealer', 'Kerala', '32'),
   ('00000000-0000-0000-0000-000000000d22', 'Kept Cold Stores', 'dealer', 'Kerala', '32');
 insert into dealer_profiles (organisation_id, territory_state_codes, price_tier_id) values
-  ('00000000-0000-0000-0000-000000000d21', '{32}', '00000000-0000-0000-0000-000000000d31'),
+  ('00000000-0000-0000-0000-000000000d21', '{32}', (select id from dealer_price_tiers where name = 'Demo Dealer Standard')),
   ('00000000-0000-0000-0000-000000000d22', '{32}', '00000000-0000-0000-0000-000000000d32');
 insert into dealer_notes (organisation_id, body, kind) values
   ('00000000-0000-0000-0000-000000000d21', 'demo-seed clear me', 'note'),
