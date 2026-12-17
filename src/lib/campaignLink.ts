@@ -16,13 +16,27 @@ export function campaignLink(input: {
   return url.toString();
 }
 
+export type CouponOwnerReason = 'percent' | 'flat' | 'uses';
+
+/** Same bands the database enforces before a code can go live. */
+export function couponOwnerReasonKeys(input: {
+  kind: 'percent' | 'flat';
+  percent: number;
+  flatRupees: number;
+  maxRedemptions: number;
+}): CouponOwnerReason[] {
+  const reasons: CouponOwnerReason[] = [];
+  if (input.kind === 'percent' && input.percent > 15) reasons.push('percent');
+  if (input.kind === 'flat' && input.flatRupees > 2000) reasons.push('flat');
+  if (input.maxRedemptions > 500) reasons.push('uses');
+  return reasons;
+}
+
 export function couponNeedsOwner(input: {
   kind: 'percent' | 'flat';
   percent: number;
   flatRupees: number;
   maxRedemptions: number;
 }): boolean {
-  if (input.kind === 'percent' && input.percent > 15) return true;
-  if (input.kind === 'flat' && input.flatRupees > 2000) return true;
-  return input.maxRedemptions > 500;
+  return couponOwnerReasonKeys(input).length > 0;
 }

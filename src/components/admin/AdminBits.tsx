@@ -1,21 +1,25 @@
 import type { ReactNode } from 'react';
 import { formatInrFromPaise, formatIst } from '../../lib/format';
+import { PageHelp } from './ui/PageHelp';
 import { PageHeader } from './ui/primitives';
 
 export function AdminPage({
   title,
   help,
+  pageKey,
   actions,
   children,
 }: {
   title: string;
   help?: string;
+  pageKey?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 md:pb-8">
       <PageHeader title={title} help={help} actions={actions} />
+      {pageKey ? <PageHelp pageKey={pageKey} /> : null}
       {children}
     </div>
   );
@@ -45,7 +49,11 @@ export function StatCard({
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-ink/15 bg-cream px-4 py-8 text-sm text-ink-60">{children}</p>;
+  return (
+    <p className="rounded-2xl border border-dashed border-ink/15 bg-cream px-4 py-8 text-sm text-ink-60">
+      {children}
+    </p>
+  );
 }
 
 export function ConfirmDialog({
@@ -77,18 +85,37 @@ export function ConfirmDialog({
   const reasonShort = onReason ? (reason ?? '').trim().length < reasonMin : false;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center">
-      <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-md rounded-t-3xl bg-cream p-5 sm:rounded-3xl">
-        <h2 id="confirm-title" className="font-heading text-lg font-bold text-ink">{title}</h2>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        className="w-full max-w-md rounded-t-3xl bg-cream p-5 sm:rounded-3xl"
+      >
+        <h2 id="confirm-title" className="font-heading text-lg font-bold text-ink">
+          {title}
+        </h2>
         <p className="mt-2 text-sm text-ink">{body}</p>
         {onReason && (
           <label className="mt-3 block text-sm">
             Reason
-            <textarea className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2" value={reason ?? ''} onChange={(event) => onReason(event.target.value)} />
-            {reasonMin > 0 && <span className="mt-1 block text-xs text-ink-60">At least {reasonMin} characters.</span>}
+            <textarea
+              className="mt-1 w-full min-w-0 rounded-xl border border-ink/15 bg-white px-3 py-2"
+              value={reason ?? ''}
+              onChange={(event) => onReason(event.target.value)}
+            />
+            {reasonMin > 0 && (
+              <span className="mt-1 block text-xs text-ink-60">
+                At least {reasonMin} characters.
+              </span>
+            )}
           </label>
         )}
         <div className="sticky bottom-0 mt-4 flex gap-2 bg-cream pt-2">
-          <button type="button" className="flex-1 rounded-full border border-ink/15 px-4 py-3 text-sm" onClick={onCancel}>
+          <button
+            type="button"
+            className="flex-1 rounded-full border border-ink/15 px-4 py-3 text-sm"
+            onClick={onCancel}
+          >
             Cancel
           </button>
           <button

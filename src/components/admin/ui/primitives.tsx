@@ -1,6 +1,15 @@
 import { Loader2 } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  type ButtonHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { STATUS_TONE_CLASS, statusLabel, statusTone } from '../../../lib/statusStyle';
+import { FieldHint } from './FieldHint';
+import { InfoTip } from './InfoTip';
 
 export function BrandBar({ className = '' }: { className?: string }) {
   return (
@@ -31,7 +40,9 @@ export function Card({
               <BrandBar />
               {title}
             </h2>
-          ) : <span />}
+          ) : (
+            <span />
+          )}
           {actions}
         </header>
       ) : null}
@@ -59,7 +70,13 @@ export function PageHeader({
             {breadcrumbs.map((crumb, index) => (
               <span key={`${crumb.label}-${index}`}>
                 {index > 0 ? <span aria-hidden> / </span> : null}
-                {crumb.href ? <a className="underline" href={crumb.href}>{crumb.label}</a> : <span>{crumb.label}</span>}
+                {crumb.href ? (
+                  <a className="underline" href={crumb.href}>
+                    {crumb.label}
+                  </a>
+                ) : (
+                  <span>{crumb.label}</span>
+                )}
               </span>
             ))}
           </nav>
@@ -97,9 +114,20 @@ export function StatTile({
     olive: 'bg-olive',
   }[accent];
   return (
-    <a href={href} className="block rounded-2xl border border-ink/8 bg-white p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf">
-      {quiet ? <span className="mb-3 block h-1 w-10" aria-hidden /> : <span className={`mb-3 block h-1 w-10 rounded-full ${bar}`} aria-hidden />}
-      <p className={`font-heading text-3xl font-bold tabular-nums ${quiet ? 'text-ink-40' : 'text-ink'}`}>{value}</p>
+    <a
+      href={href}
+      className="block rounded-2xl border border-ink/8 bg-white p-4 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
+    >
+      {quiet ? (
+        <span className="mb-3 block h-1 w-10" aria-hidden />
+      ) : (
+        <span className={`mb-3 block h-1 w-10 rounded-full ${bar}`} aria-hidden />
+      )}
+      <p
+        className={`font-heading text-3xl font-bold tabular-nums ${quiet ? 'text-ink-40' : 'text-ink'}`}
+      >
+        {value}
+      </p>
       <p className="mt-1 text-sm font-semibold text-ink">{label}</p>
       {sub ? <p className="mt-1 text-xs text-ink-60">{sub}</p> : null}
     </a>
@@ -109,7 +137,9 @@ export function StatTile({
 export function StatusBadge({ code }: { code: string }) {
   const label = statusLabel(code);
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_TONE_CLASS[statusTone(code)]}`}>
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_TONE_CLASS[statusTone(code)]}`}
+    >
       {label || code}
     </span>
   );
@@ -121,7 +151,10 @@ export function Button({
   className = '',
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; loading?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  loading?: boolean;
+}) {
   const look = {
     primary: 'bg-leaf text-white',
     secondary: 'border border-ink/20 bg-white text-ink',
@@ -142,26 +175,48 @@ export function Button({
 export function Field({
   label,
   help,
+  helpKey,
+  role = '',
   error,
   required,
+  className = '',
   children,
 }: {
   label: string;
   help?: string;
+  helpKey?: string;
+  role?: string;
   error?: string;
   required?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
+  const generatedId = useId();
+  let controlId = generatedId;
+  let control = children;
+  if (isValidElement<{ id?: string }>(children)) {
+    controlId = children.props.id || generatedId;
+    control = children.props.id
+      ? children
+      : cloneElement(children as ReactElement<{ id?: string }>, { id: controlId });
+  }
   return (
-    <label className="block text-sm text-ink">
-      <span>
-        {label}
-        {required ? <span className="text-chilli"> *</span> : null}
-      </span>
-      <span className="mt-1 block">{children}</span>
-      {help ? <span className="mt-1 block text-xs text-ink-60">{help}</span> : null}
+    <div className={`block text-sm text-ink ${className}`}>
+      <div className="flex items-center gap-1">
+        <label htmlFor={controlId}>
+          {label}
+          {required ? <span className="text-chilli"> *</span> : null}
+        </label>
+        {helpKey ? <InfoTip helpKey={helpKey} role={role} /> : null}
+      </div>
+      <div className="mt-1">{control}</div>
+      {helpKey ? (
+        <FieldHint helpKey={helpKey} role={role} />
+      ) : help ? (
+        <FieldHint>{help}</FieldHint>
+      ) : null}
       {error ? <span className="mt-1 block text-xs text-chilli">{error}</span> : null}
-    </label>
+    </div>
   );
 }
 
@@ -196,11 +251,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <div className={`animate-pulse rounded-xl bg-ink/10 ${className}`} aria-hidden />;
 }
 
-export function Timeline({
-  items,
-}: {
-  items: { title: string; actor?: string; time?: string }[];
-}) {
+export function Timeline({ items }: { items: { title: string; actor?: string; time?: string }[] }) {
   if (items.length === 0) return null;
   return (
     <ol className="space-y-3">
@@ -209,7 +260,9 @@ export function Timeline({
           <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-leaf" aria-hidden />
           <span>
             <span className="block font-semibold text-ink">{item.title}</span>
-            <span className="text-xs text-ink-60">{[item.actor, item.time].filter(Boolean).join(' · ')}</span>
+            <span className="text-xs text-ink-60">
+              {[item.actor, item.time].filter(Boolean).join(' · ')}
+            </span>
           </span>
         </li>
       ))}
@@ -225,7 +278,12 @@ export function DataTable({
   zebra = false,
   cards,
 }: {
-  columns: { key: string; label: string; align?: 'left' | 'right'; render: (row: Record<string, unknown>) => ReactNode }[];
+  columns: {
+    key: string;
+    label: string;
+    align?: 'left' | 'right';
+    render: (row: Record<string, unknown>) => ReactNode;
+  }[];
   rows: Record<string, unknown>[];
   loading?: boolean;
   empty?: ReactNode;
@@ -244,58 +302,83 @@ export function DataTable({
       {cards ? (
         <div className="space-y-2 sm:hidden">
           {loading
-            ? Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-28 w-full" />)
+            ? Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className="h-28 w-full" />
+              ))
             : rows.map((row, index) => (
-              <article
-                key={String(row.key ?? index)}
-                className={`rounded-2xl border border-ink/8 bg-white p-3 text-sm shadow-sm ${typeof row.href === 'string' || typeof row.onClick === 'function' ? 'cursor-pointer' : ''}`}
-                onClick={() => openRow(row)}
-              >
-                {cards(row)}
-              </article>
-            ))}
-          {!loading && rows.length === 0 ? <div className="rounded-2xl border border-ink/8 bg-white px-4 py-8 shadow-sm">{empty}</div> : null}
-        </div>
-      ) : null}
-    <div className={`${cards ? 'hidden sm:block' : ''} min-w-0 max-w-full overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm`}>
-      <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 bg-sand text-xs text-ink-60">
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} className={`px-3 py-2 font-semibold ${column.align === 'right' ? 'text-right' : ''}`}>{column.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {loading
-            ? Array.from({ length: 6 }, (_, index) => (
-              <tr key={index}>
-                {columns.map((column) => (
-                  <td key={column.key} className="px-3 py-3"><Skeleton className="h-4 w-full" /></td>
-                ))}
-              </tr>
-            ))
-            : rows.map((row, index) => {
-              const href = typeof row.href === 'string' ? row.href : '';
-              const onClick = typeof row.onClick === 'function' ? (row.onClick as () => void) : undefined;
-              return (
-                <tr
+                <article
                   key={String(row.key ?? index)}
-                  className={`${zebra && index % 2 === 1 ? 'bg-sand/60' : ''} ${href || onClick ? 'cursor-pointer hover:bg-leaf-light/40' : 'hover:bg-sand/80'} ${String(row.rowClass ?? '')}`}
+                  className={`rounded-2xl border border-ink/8 bg-white p-3 text-sm shadow-sm ${typeof row.href === 'string' || typeof row.onClick === 'function' ? 'cursor-pointer' : ''}`}
                   onClick={() => openRow(row)}
                 >
-                  {columns.map((column) => (
-                    <td key={column.key} className={`border-t border-ink/8 px-3 py-2 break-words ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}>
-                      {href && column.key === columns[0]?.key ? <a className="font-semibold" href={href}>{column.render(row)}</a> : column.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-        </tbody>
-      </table>
-      {!loading && rows.length === 0 ? <div className="px-4 py-8">{empty}</div> : null}
-    </div>
+                  {cards(row)}
+                </article>
+              ))}
+          {!loading && rows.length === 0 ? (
+            <div className="rounded-2xl border border-ink/8 bg-white px-4 py-8 shadow-sm">
+              {empty}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <div
+        className={`${cards ? 'hidden sm:block' : ''} min-w-0 max-w-full overflow-x-auto rounded-2xl border border-ink/8 bg-white shadow-sm`}
+      >
+        <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 bg-sand text-xs text-ink-60">
+            <tr>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  className={`px-3 py-2 font-semibold ${column.align === 'right' ? 'text-right' : ''}`}
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading
+              ? Array.from({ length: 6 }, (_, index) => (
+                  <tr key={index}>
+                    {columns.map((column) => (
+                      <td key={column.key} className="px-3 py-3">
+                        <Skeleton className="h-4 w-full" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : rows.map((row, index) => {
+                  const href = typeof row.href === 'string' ? row.href : '';
+                  const onClick =
+                    typeof row.onClick === 'function' ? (row.onClick as () => void) : undefined;
+                  return (
+                    <tr
+                      key={String(row.key ?? index)}
+                      className={`${zebra && index % 2 === 1 ? 'bg-sand/60' : ''} ${href || onClick ? 'cursor-pointer hover:bg-leaf-light/40' : 'hover:bg-sand/80'} ${String(row.rowClass ?? '')}`}
+                      onClick={() => openRow(row)}
+                    >
+                      {columns.map((column) => (
+                        <td
+                          key={column.key}
+                          className={`border-t border-ink/8 px-3 py-2 break-words ${column.align === 'right' ? 'text-right tabular-nums' : ''}`}
+                        >
+                          {href && column.key === columns[0]?.key ? (
+                            <a className="font-semibold" href={href}>
+                              {column.render(row)}
+                            </a>
+                          ) : (
+                            column.render(row)
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+          </tbody>
+        </table>
+        {!loading && rows.length === 0 ? <div className="px-4 py-8">{empty}</div> : null}
+      </div>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
+import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, Card, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { guardMessage } from '../lib/staffCopy';
@@ -40,7 +41,10 @@ export function AdminPrivacyPage() {
 
   async function load() {
     if (!supabase) return;
-    const { data, error: queryError } = await supabase.from('data_requests').select('id, ref_no, contact_id, type, status, due_at, identity_verified_at, outcome_note').order('due_at');
+    const { data, error: queryError } = await supabase
+      .from('data_requests')
+      .select('id, ref_no, contact_id, type, status, due_at, identity_verified_at, outcome_note')
+      .order('due_at');
     if (queryError) toast(guardMessage(queryError.message), 'error');
     setRows((data ?? []) as RequestRow[]);
   }
@@ -51,18 +55,23 @@ export function AdminPrivacyPage() {
 
   async function verify() {
     if (!supabase || !selected) return;
-    const { error: updateError } = await supabase.from('data_requests').update({
-      identity_verified_at: new Date().toISOString(),
-      status: 'in_progress',
-      outcome_note: note || 'Identity checked',
-    }).eq('id', selected.id);
+    const { error: updateError } = await supabase
+      .from('data_requests')
+      .update({
+        identity_verified_at: new Date().toISOString(),
+        status: 'in_progress',
+        outcome_note: note || 'Identity checked',
+      })
+      .eq('id', selected.id);
     if (updateError) toast(guardMessage(updateError.message), 'error');
     await load();
   }
 
   async function download() {
     if (!supabase || !selected) return;
-    const { data, error: rpcError } = await supabase.rpc('admin_export_contact_data', { p_contact_id: selected.contact_id });
+    const { data, error: rpcError } = await supabase.rpc('admin_export_contact_data', {
+      p_contact_id: selected.contact_id,
+    });
     if (rpcError || !data) {
       toast(rpcError ? guardMessage(rpcError.message) : 'No data', 'error');
       return;
@@ -78,7 +87,10 @@ export function AdminPrivacyPage() {
 
   async function erase() {
     if (!supabase || !selected) return;
-    const { error: rpcError } = await supabase.rpc('admin_erase_contact', { p_contact_id: selected.contact_id, p_request_id: selected.id });
+    const { error: rpcError } = await supabase.rpc('admin_erase_contact', {
+      p_contact_id: selected.contact_id,
+      p_request_id: selected.id,
+    });
     setConfirmErase(false);
     if (rpcError) toast(guardMessage(rpcError.message), 'error');
     await load();
@@ -86,31 +98,63 @@ export function AdminPrivacyPage() {
 
   async function showLog() {
     if (!supabase) return;
-    const { data } = await supabase.from('export_log').select('export_kind, row_count, at').order('at', { ascending: false }).limit(50);
+    const { data } = await supabase
+      .from('export_log')
+      .select('export_kind, row_count, at')
+      .order('at', { ascending: false })
+      .limit(50);
     setLog((data ?? []) as typeof log);
     setTab('log');
   }
 
   return (
     <AdminLayout>
-      <AdminPage title="Privacy" help="Data requests are due on the date shown. Green is more than 7 days, amber is inside 7, red is overdue.">
+      <AdminPage
+        title="Privacy"
+        pageKey="privacy"
+        help="Data requests are due on the date shown. Green is more than 7 days, amber is inside 7, red is overdue."
+      >
+        <div className="mb-3 flex items-center gap-1 text-sm">
+          <span className="font-semibold">Due date</span>
+          <InfoTip helpKey="privacy.due" />
+        </div>
         <div className="mb-4 flex gap-2">
-          <Button variant={tab === 'requests' ? 'primary' : 'secondary'} type="button" onClick={() => setTab('requests')}>Requests</Button>
-          <Button variant={tab === 'log' ? 'primary' : 'secondary'} type="button" onClick={showLog}>Export log</Button>
+          <Button
+            variant={tab === 'requests' ? 'primary' : 'secondary'}
+            type="button"
+            onClick={() => setTab('requests')}
+          >
+            Requests
+          </Button>
+          <Button variant={tab === 'log' ? 'primary' : 'secondary'} type="button" onClick={showLog}>
+            Export log
+          </Button>
         </div>
         {tab === 'log' ? (
           <Card title="Export log">
-            <ul className="space-y-1 text-sm">{log.map((row) => <li key={row.at}>{row.at} · {row.export_kind} · {row.row_count} rows</li>)}</ul>
+            <ul className="space-y-1 text-sm">
+              {log.map((row) => (
+                <li key={row.at}>
+                  {row.at} · {row.export_kind} · {row.row_count} rows
+                </li>
+              ))}
+            </ul>
           </Card>
         ) : (
           <ul className="space-y-2">
             {rows.map((row) => (
               <li key={row.id}>
-                <button type="button" className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-ink/8 bg-white p-3 text-left text-sm shadow-sm" onClick={() => setSelected(row)}>
+                <button
+                  type="button"
+                  className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-ink/8 bg-white p-3 text-left text-sm shadow-sm"
+                  onClick={() => setSelected(row)}
+                >
                   <span className="font-semibold">{row.ref_no}</span>
                   <span>{row.type}</span>
                   <StatusBadge code={row.status} />
-                  <span className={dueClass(row.due_at, row.status)}>{row.due_at.slice(0, 10)}</span>
+                  <span className={dueClass(row.due_at, row.status)}>
+                    {row.due_at.slice(0, 10)}
+                  </span>
                 </button>
               </li>
             ))}
@@ -118,15 +162,41 @@ export function AdminPrivacyPage() {
         )}
         {selected && tab === 'requests' && (
           <Card title={selected.ref_no} className="mt-4">
-            <p className="flex flex-wrap items-center gap-2">Type {selected.type}. <StatusBadge code={selected.status} /></p>
-            <label className="mt-2 block">How identity was checked
-              <input className="mt-1 w-full rounded-xl border px-3 py-2" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Called the registered mobile" />
+            <p className="flex flex-wrap items-center gap-2">
+              Type {selected.type}. <StatusBadge code={selected.status} />
+            </p>
+            <label className="mt-2 block">
+              How identity was checked
+              <input
+                className="mt-1 w-full rounded-xl border px-3 py-2"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Called the registered mobile"
+              />
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="rounded-full border px-3 py-1" onClick={verify}>Verify identity</button>
-              {selected.type === 'access' && <button type="button" className="rounded-full border px-3 py-1" onClick={download}>Download data</button>}
-              {selected.type === 'erasure' && <button type="button" className="rounded-full border px-3 py-1" onClick={() => setConfirmErase(true)}>Erase personal data</button>}
-              {selected.type === 'correction' && <a className="rounded-full border px-3 py-1" href="/#/admin/leads">Open the contact on the lead</a>}
+              <button type="button" className="rounded-full border px-3 py-1" onClick={verify}>
+                Verify identity
+              </button>
+              {selected.type === 'access' && (
+                <button type="button" className="rounded-full border px-3 py-1" onClick={download}>
+                  Download data
+                </button>
+              )}
+              {selected.type === 'erasure' && (
+                <button
+                  type="button"
+                  className="rounded-full border px-3 py-1"
+                  onClick={() => setConfirmErase(true)}
+                >
+                  Erase personal data
+                </button>
+              )}
+              {selected.type === 'correction' && (
+                <a className="rounded-full border px-3 py-1" href="/#/admin/leads">
+                  Open the contact on the lead
+                </a>
+              )}
             </div>
             {selected.outcome_note && <p className="mt-3">{selected.outcome_note}</p>}
           </Card>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
+import { InfoTip } from '../components/admin/ui/InfoTip';
 import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
 import { callDealerDesk } from '../lib/dealerDesk';
 import { supabase } from '../lib/supabase';
@@ -94,7 +95,8 @@ function LeadMessages({ error, statusError }: { error: string; statusError: stri
 
 function alertCopy(row: AlertRow | null): string {
   if (!row || row.status === 'skipped') return 'No alert for this type';
-  if (row.status === 'sent') return `Team alerted ${row.sent_at ? formatIst(row.sent_at) : ''}`.trim();
+  if (row.status === 'sent')
+    return `Team alerted ${row.sent_at ? formatIst(row.sent_at) : ''}`.trim();
   if (row.status === 'throttled') return 'Alert held during a spike';
   return 'Alert failed (will retry)';
 }
@@ -149,7 +151,10 @@ export function AdminLeadsPage() {
     else query = query.eq('status', status);
     if (desk === 'mine' && session.status === 'ready') query = query.eq('owner_id', session.userId);
     if (desk === 'unassigned') query = query.is('owner_id', null);
-    if (desk === 'due') query = query.lte('next_follow_up_at', new Date().toISOString()).not('status', 'in', '("won","lost","spam")');
+    if (desk === 'due')
+      query = query
+        .lte('next_follow_up_at', new Date().toISOString())
+        .not('status', 'in', '("won","lost","spam")');
     if (refQuery) query = query.eq('ref_no', search.trim().toUpperCase());
     if (mobileQuery) query = query.ilike('contact.mobile_e164', `%${digits}%`);
     const { data, error: queryError, count: total } = await query;
@@ -199,10 +204,24 @@ export function AdminLeadsPage() {
   }, [selected]);
 
   useEffect(() => {
-    if (!supabase || session.status !== 'ready' || session.role === 'support' || session.role === 'marketing') return;
-    supabase.from('admin_users').select('id, full_name, role').eq('is_active', true).then(({ data }) => {
-      setStaff((data ?? []).filter((row) => ['owner', 'operations', 'support'].includes(row.role)) as StaffName[]);
-    });
+    if (
+      !supabase ||
+      session.status !== 'ready' ||
+      session.role === 'support' ||
+      session.role === 'marketing'
+    )
+      return;
+    supabase
+      .from('admin_users')
+      .select('id, full_name, role')
+      .eq('is_active', true)
+      .then(({ data }) => {
+        setStaff(
+          (data ?? []).filter((row) =>
+            ['owner', 'operations', 'support'].includes(row.role),
+          ) as StaffName[],
+        );
+      });
   }, [session]);
 
   useEffect(() => {
@@ -210,9 +229,14 @@ export function AdminLeadsPage() {
       setNotes([]);
       return;
     }
-    supabase.from('lead_notes').select('id, body, kind, created_at, actor_id').eq('lead_id', selected.id).order('created_at', { ascending: false }).then(({ data }) => {
-      setNotes((data ?? []) as unknown as NoteRow[]);
-    });
+    supabase
+      .from('lead_notes')
+      .select('id, body, kind, created_at, actor_id')
+      .eq('lead_id', selected.id)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        setNotes((data ?? []) as unknown as NoteRow[]);
+      });
   }, [selected]);
 
   async function changeStatus(id: string, next: LeadStatus) {
@@ -234,7 +258,9 @@ export function AdminLeadsPage() {
       return;
     }
     await load();
-    setSelected((current) => (current && current.id === id ? { ...current, status: next } : current));
+    setSelected((current) =>
+      current && current.id === id ? { ...current, status: next } : current,
+    );
   }
 
   if (session.status !== 'ready') {
@@ -262,306 +288,546 @@ export function AdminLeadsPage() {
 
   return (
     <AdminLayout>
-    <LeadMessages error={error} statusError={statusError} />
-    <AdminPage title="Leads" help={`${count} matching`}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {(['all', 'mine', 'due', 'unassigned'] as const).map((item) => (
-          <button key={item} type="button" className={`rounded-full px-3 py-1 text-sm ${desk === item ? 'bg-ink text-cream' : 'border border-ink/15'}`} onClick={() => { setPage(0); setDesk(item); }}>
-            {item === 'all' ? 'All' : item === 'mine' ? 'My leads' : item === 'due' ? 'Follow-ups due' : 'Unassigned'}
-          </button>
-        ))}
-      </div>
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={type} onChange={(event) => { setPage(0); setType(event.target.value as LeadType | 'all'); }}>
-          <option value="all">All types</option>
-          {TYPES.map((item) => <option key={item} value={item}>{leadTypeLabel(item)}</option>)}
-        </select>
-        <select className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm" value={status} onChange={(event) => { setPage(0); setOverdueOnly(false); setStatus(event.target.value as LeadStatus | 'all'); }}>
-          <option value="all">All except spam</option>
-          {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <input
-          className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm"
-          placeholder="Ref or mobile"
-          value={search}
-          onChange={(event) => { setPage(0); setSearch(event.target.value); }}
-        />
-        <button
-          type="button"
-          aria-pressed={overdueOnly}
-          className={`rounded-full border px-3 py-2 text-sm ${overdueOnly ? 'border-leaf bg-leaf/10' : 'border-ink/15 bg-white'}`}
-          onClick={() => {
-            setPage(0);
-            setOverdueOnly((value) => !value);
-          }}
-        >
-          Waiting over 24h
-        </button>
-      </div>
-      <DataTable
-        zebra
-        empty={error ? null : (
-          <p className="text-sm text-ink-60">
-            {session.role === 'support' || session.role === 'marketing'
-              ? 'No leads are assigned to you.'
-              : 'No leads yet.'}
-          </p>
-        )}
-        columns={[
-          { key: 'ref', label: 'Ref', render: (row) => String(row.ref_no) },
-          { key: 'received', label: 'Received', render: (row) => formatIst(String(row.created_at)) },
-          { key: 'type', label: 'Type', render: (row) => leadTypeLabel(String(row.type)) },
-          { key: 'status', label: 'Status', render: (row) => (
-            <span className="inline-flex items-center gap-2">
-              <StatusBadge code={String(row.status)} />
-              {row.overdue ? <span className="text-xs font-semibold text-chilli">Overdue</span> : null}
-            </span>
-          ) },
-          { key: 'owner', label: 'Owner', render: (row) => <span className={row.followDue ? 'text-chilli' : ''}>{String(row.ownerLabel)}</span> },
-          { key: 'name', label: 'Name', render: (row) => String(row.nameLabel) },
-          { key: 'mobile', label: 'Mobile', render: (row) => String(row.mobileLabel) },
-          { key: 'place', label: 'Place', render: (row) => String(row.place) },
-          { key: 'product', label: 'Product', render: (row) => String(row.productName) },
-        ]}
-        cards={(row) => (
-          <>
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-heading font-semibold">{String(row.ref_no)}</span>
-              <StatusBadge code={String(row.status)} />
-            </div>
-            <p className="mt-1">{String(row.nameLabel)}</p>
-            <p className="text-ink-60">{leadTypeLabel(String(row.type))}</p>
-            <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
-          </>
-        )}
-        rows={rows.map((row) => {
-          const overdue = row.status === 'new' && new Date(row.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000;
-          return {
-            key: row.id,
-            ref_no: row.ref_no,
-            created_at: row.created_at,
-            type: row.type,
-            status: row.status,
-            overdue,
-            followDue: Boolean(row.next_follow_up_at && new Date(row.next_follow_up_at).getTime() <= Date.now()),
-            ownerLabel: row.owner_id && row.owner_id === session.userId ? 'You' : staff.find((person) => person.id === row.owner_id)?.full_name ?? 'Unassigned',
-            nameLabel: row.contact ? row.contact.name || '—' : 'Hidden for your role',
-            mobileLabel: row.contact?.mobile_e164 ?? (row.contact ? '—' : 'Hidden for your role'),
-            place: [row.district, row.state].filter(Boolean).join(', ') || '—',
-            productName: row.product?.name ?? '—',
-            rowClass: overdue ? 'bg-chilli-light' : '',
-            onClick: () => setSelected(row),
-          };
-        })}
-      />
-      <div className="mt-4 flex gap-2">
-        <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button>
-        <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled={(page + 1) * 25 >= count} onClick={() => setPage((value) => value + 1)}>Next</button>
-      </div>
-      {selected && (
-        <section className="mt-6 rounded-3xl border border-ink/10 bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-heading text-lg font-bold">{selected.ref_no}</h2>
-            <select
-              className="rounded-full border px-3 py-2 text-sm"
-              value={selected.status}
-              onChange={(event) => changeStatus(selected.id, event.target.value as LeadStatus)}
+      <LeadMessages error={error} statusError={statusError} />
+      <AdminPage title="Leads" pageKey="leads" help={`${count} matching`}>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {(['all', 'mine', 'due', 'unassigned'] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`rounded-full px-3 py-1 text-sm ${desk === item ? 'bg-ink text-cream' : 'border border-ink/15'}`}
+              onClick={() => {
+                setPage(0);
+                setDesk(item);
+              }}
             >
-              {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
+              {item === 'all'
+                ? 'All'
+                : item === 'mine'
+                  ? 'My leads'
+                  : item === 'due'
+                    ? 'Follow-ups due'
+                    : 'Unassigned'}
+            </button>
+          ))}
+        </div>
+        <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <select
+            className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm"
+            value={type}
+            onChange={(event) => {
+              setPage(0);
+              setType(event.target.value as LeadType | 'all');
+            }}
+          >
+            <option value="all">All types</option>
+            {TYPES.map((item) => (
+              <option key={item} value={item}>
+                {leadTypeLabel(item)}
+              </option>
+            ))}
+          </select>
+          <div className="flex items-center gap-1">
+            <InfoTip helpKey="leads.status" />
+            <select
+              aria-label="Lead status"
+              className="min-w-0 flex-1 rounded-full border border-ink/15 bg-white px-3 py-2 text-sm"
+              value={status}
+              onChange={(event) => {
+                setPage(0);
+                setOverdueOnly(false);
+                setStatus(event.target.value as LeadStatus | 'all');
+              }}
+            >
+              <option value="all">All except spam</option>
+              {STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
             </select>
           </div>
-          <label className="mt-2 block text-sm">Lost reason
-            <input className="mt-1 w-full rounded-xl border px-3 py-2" maxLength={300} value={lostDraft} onChange={(event) => setLostDraft(event.target.value)} />
-          </label>
-          <button type="button" className="mt-2 rounded-full border px-3 py-1 text-xs" onClick={() => changeStatus(selected.id, 'lost')}>Mark lost</button>
-          {session.status === 'ready' && session.role !== 'support' && session.role !== 'marketing' && (
-            <label className="mt-3 block text-sm">Owner
-              <select
-                className="mt-1 rounded-full border px-3 py-2"
-                value={selected.owner_id ?? ''}
-                onChange={async (event) => {
-                  if (!supabase) return;
-                  const ownerId = event.target.value;
-                  const { error: rpcError } = await supabase.rpc('admin_assign_lead', { p_lead_id: selected.id, p_owner_id: ownerId });
-                  if (rpcError) setStatusError(guardMessage(rpcError.message));
-                  else setSelected({ ...selected, owner_id: ownerId });
-                }}
-              >
-                <option value="">Unassigned</option>
-                {staff.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
-              </select>
-            </label>
+          <input
+            className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm"
+            placeholder="Ref or mobile"
+            value={search}
+            onChange={(event) => {
+              setPage(0);
+              setSearch(event.target.value);
+            }}
+          />
+          <button
+            type="button"
+            aria-pressed={overdueOnly}
+            className={`rounded-full border px-3 py-2 text-sm ${overdueOnly ? 'border-leaf bg-leaf/10' : 'border-ink/15 bg-white'}`}
+            onClick={() => {
+              setPage(0);
+              setOverdueOnly((value) => !value);
+            }}
+          >
+            Waiting over 24h
+          </button>
+        </div>
+        <DataTable
+          zebra
+          empty={
+            error ? null : (
+              <p className="text-sm text-ink-60">
+                {session.role === 'support' || session.role === 'marketing'
+                  ? 'No leads are assigned to you.'
+                  : 'No leads yet.'}
+              </p>
+            )
+          }
+          columns={[
+            { key: 'ref', label: 'Ref', render: (row) => String(row.ref_no) },
+            {
+              key: 'received',
+              label: 'Received',
+              render: (row) => formatIst(String(row.created_at)),
+            },
+            { key: 'type', label: 'Type', render: (row) => leadTypeLabel(String(row.type)) },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (row) => (
+                <span className="inline-flex items-center gap-2">
+                  <StatusBadge code={String(row.status)} />
+                  {row.overdue ? (
+                    <span className="text-xs font-semibold text-chilli">Overdue</span>
+                  ) : null}
+                </span>
+              ),
+            },
+            {
+              key: 'owner',
+              label: 'Owner',
+              render: (row) => (
+                <span className={row.followDue ? 'text-chilli' : ''}>{String(row.ownerLabel)}</span>
+              ),
+            },
+            { key: 'name', label: 'Name', render: (row) => String(row.nameLabel) },
+            { key: 'mobile', label: 'Mobile', render: (row) => String(row.mobileLabel) },
+            { key: 'place', label: 'Place', render: (row) => String(row.place) },
+            { key: 'product', label: 'Product', render: (row) => String(row.productName) },
+          ]}
+          cards={(row) => (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-heading font-semibold">{String(row.ref_no)}</span>
+                <StatusBadge code={String(row.status)} />
+              </div>
+              <p className="mt-1">{String(row.nameLabel)}</p>
+              <p className="text-ink-60">{leadTypeLabel(String(row.type))}</p>
+              <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
+            </>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(['Tomorrow 10:00', 'In 3 days', 'Next Monday 10:00'] as const).map((label) => (
-              <button
-                key={label}
-                type="button"
-                className="rounded-full border px-3 py-1 text-xs"
-                onClick={async () => {
-                  if (!supabase) return;
-                  const picks = followUpQuickPicks(new Date());
-                  const when = label === 'Tomorrow 10:00' ? picks.tomorrow : label === 'In 3 days' ? picks.in3Days : picks.nextMonday;
-                  const { error: rpcError } = await supabase.rpc('admin_set_follow_up', { p_lead_id: selected.id, p_at: when.toISOString() });
-                  setStatusError(rpcError ? guardMessage(rpcError.message) : '');
-                  if (!rpcError) setSelected({ ...selected, next_follow_up_at: when.toISOString() });
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <input
-              aria-label="Follow-up time"
-              className="rounded-full border px-3 py-1 text-xs"
-              type="datetime-local"
-              onChange={async (event) => {
-                if (!supabase || !event.target.value) return;
-                const when = new Date(event.target.value);
-                const { error: rpcError } = await supabase.rpc('admin_set_follow_up', { p_lead_id: selected.id, p_at: when.toISOString() });
-                setStatusError(rpcError ? guardMessage(rpcError.message) : '');
-                if (!rpcError) setSelected({ ...selected, next_follow_up_at: when.toISOString() });
-              }}
-            />
-          </div>
-          {selected.next_follow_up_at && (
-            <p className={`mt-2 text-sm ${new Date(selected.next_follow_up_at).getTime() <= Date.now() ? 'text-chilli' : ''}`}>Follow-up {formatIst(selected.next_follow_up_at)}</p>
-          )}
-          <div className="mt-4 space-y-2">
-            {notes.map((note) => (
-              <article key={note.id} className="rounded-2xl bg-sand p-3 text-sm">
-                <p className="text-xs uppercase text-ink-60">{note.kind} · {staff.find((person) => person.id === note.actor_id)?.full_name ?? 'Staff'} · <span title={formatIst(note.created_at)}>{relativeTime(note.created_at)}</span></p>
-                <p>{note.body}</p>
-              </article>
-            ))}
-            <textarea className="w-full rounded-xl border px-3 py-2 text-sm" maxLength={2000} value={noteBody} onChange={(event) => setNoteBody(event.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <select className="rounded-full border px-3 py-1 text-xs" value={noteKind} onChange={(event) => setNoteKind(event.target.value)}>
-                {['note', 'call', 'whatsapp', 'email', 'visit'].map((kind) => <option key={kind}>{kind}</option>)}
-              </select>
-              <button type="button" className="rounded-full border px-3 py-1 text-xs" onClick={() => { setNoteKind('call'); }}>Log call</button>
-              <button type="button" className="rounded-full border px-3 py-1 text-xs" onClick={() => { setNoteKind('whatsapp'); }}>Log WhatsApp</button>
-              <button
-                type="button"
-                className="rounded-full bg-leaf px-3 py-1 text-xs font-semibold text-white"
-                onClick={async () => {
-                  if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1) return;
-                  const actorId = session.userId;
-                  const { error: insertError } = await supabase.from('lead_notes').insert({ lead_id: selected.id, body: noteBody.trim(), kind: noteKind, actor_id: actorId });
-                  if (insertError) {
-                    setStatusError(guardMessage(insertError.message));
-                    return;
-                  }
-                  setNoteBody('');
-                  await load();
-                  const { data } = await supabase.from('lead_notes').select('id, body, kind, created_at, actor_id').eq('lead_id', selected.id).order('created_at', { ascending: false });
-                  setNotes((data ?? []) as unknown as NoteRow[]);
-                  const { data: fresh } = await supabase.from('leads').select('status').eq('id', selected.id).single();
-                  if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
-                }}
-              >
-                Save note
-              </button>
+          rows={rows.map((row) => {
+            const overdue =
+              row.status === 'new' &&
+              new Date(row.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000;
+            return {
+              key: row.id,
+              ref_no: row.ref_no,
+              created_at: row.created_at,
+              type: row.type,
+              status: row.status,
+              overdue,
+              followDue: Boolean(
+                row.next_follow_up_at && new Date(row.next_follow_up_at).getTime() <= Date.now(),
+              ),
+              ownerLabel:
+                row.owner_id && row.owner_id === session.userId
+                  ? 'You'
+                  : (staff.find((person) => person.id === row.owner_id)?.full_name ?? 'Unassigned'),
+              nameLabel: row.contact ? row.contact.name || '—' : 'Hidden for your role',
+              mobileLabel: row.contact?.mobile_e164 ?? (row.contact ? '—' : 'Hidden for your role'),
+              place: [row.district, row.state].filter(Boolean).join(', ') || '—',
+              productName: row.product?.name ?? '—',
+              rowClass: overdue ? 'bg-chilli-light' : '',
+              onClick: () => setSelected(row),
+            };
+          })}
+        />
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            className="rounded-full border px-3 py-1 text-xs"
+            disabled={page === 0}
+            onClick={() => setPage((value) => value - 1)}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            className="rounded-full border px-3 py-1 text-xs"
+            disabled={(page + 1) * 25 >= count}
+            onClick={() => setPage((value) => value + 1)}
+          >
+            Next
+          </button>
+        </div>
+        {selected && (
+          <section className="mt-6 rounded-3xl border border-ink/10 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-heading text-lg font-bold">{selected.ref_no}</h2>
+              <div className="flex items-center gap-1">
+                <InfoTip helpKey="leads.status" />
+                <select
+                  className="rounded-full border px-3 py-2 text-sm"
+                  value={selected.status}
+                  onChange={(event) => changeStatus(selected.id, event.target.value as LeadStatus)}
+                >
+                  {STATUSES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {['distributor', 'partner'].includes(selected.type) ? (
-              <button
-                type="button"
-                className="rounded-full border px-3 py-1 text-xs"
-                onClick={() => {
-                  void callDealerDesk({ action: 'convert_lead', lead_id: selected.id }).then((result) => {
-                    if (!result.ok) {
-                      setStatusError(result.error ?? 'That lead could not be converted.');
-                      return;
-                    }
-                    window.location.hash = `#/admin/dealers/${String(result.result)}`;
-                  });
-                }}
-              >
-                Convert to dealer applicant
-              </button>
-            ) : null}
-            {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(selected.type) ? (
-              <a className="rounded-full border px-3 py-1 text-xs" href={`/#/admin/quotes/new?lead=${selected.id}`}>Create quote</a>
-            ) : (
-              <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>Create quote</button>
-            )}
+            <label className="mt-2 block text-sm">
+              Lost reason
+              <input
+                className="mt-1 w-full rounded-xl border px-3 py-2"
+                maxLength={300}
+                value={lostDraft}
+                onChange={(event) => setLostDraft(event.target.value)}
+              />
+            </label>
             <button
               type="button"
-              className="rounded-full border px-3 py-1 text-xs"
-              onClick={async () => {
-                if (!supabase) return;
-                const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {
-                  p_from: null,
-                  p_to: null,
-                  p_type: null,
-                });
-                if (rpcError || !Array.isArray(data)) {
-                  setStatusError(rpcError ? guardMessage(rpcError.message) : 'Export failed');
-                  return;
-                }
-                const rows = data as Record<string, unknown>[];
-                const keys = rows[0] ? Object.keys(rows[0]) : [];
-                const csv = [keys.join(','), ...rows.map((row) => keys.map((key) => JSON.stringify(row[key] ?? '')).join(','))].join('\n');
-                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = 'leads.csv';
-                link.click();
-                URL.revokeObjectURL(url);
-                setStatusError('Export logged');
-              }}
+              className="mt-2 rounded-full border px-3 py-1 text-xs"
+              onClick={() => changeStatus(selected.id, 'lost')}
             >
-              Export CSV
+              Mark lost
             </button>
-          </div>
-          <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
-          <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-            <div><dt className="text-ink-60">Type</dt><dd>{leadTypeLabel(selected.type)}</dd></div>
-            <div><dt className="text-ink-60">Received</dt><dd>{formatIst(selected.created_at)}</dd></div>
-            <div><dt className="text-ink-60">Name</dt><dd>{selected.contact ? selected.contact.name || '—' : 'Hidden for your role'}</dd></div>
-            <div>
-              <dt className="text-ink-60">Mobile</dt>
-              <dd>
-                {selected.contact?.mobile_e164 ? (
-                  <>
-                    <a className="underline" href={`tel:${selected.contact.mobile_e164}`}>{selected.contact.mobile_e164}</a>
-                    {' · '}
-                    <a className="underline" href={waLink({ type: 'custom', message: `Hi, about ${selected.ref_no}` })}>WhatsApp</a>
-                  </>
-                ) : selected.contact ? '—' : 'Hidden for your role'}
-              </dd>
+            {session.status === 'ready' &&
+              session.role !== 'support' &&
+              session.role !== 'marketing' && (
+                <>
+                  <div className="mt-3 flex items-center gap-1">
+                    <span className="text-sm">Owner</span>
+                    <InfoTip helpKey="leads.owner" />
+                  </div>
+                  <label className="block text-sm">
+                    Owner
+                    <select
+                      className="mt-1 rounded-full border px-3 py-2"
+                      value={selected.owner_id ?? ''}
+                      onChange={async (event) => {
+                        if (!supabase) return;
+                        const ownerId = event.target.value;
+                        const { error: rpcError } = await supabase.rpc('admin_assign_lead', {
+                          p_lead_id: selected.id,
+                          p_owner_id: ownerId,
+                        });
+                        if (rpcError) setStatusError(guardMessage(rpcError.message));
+                        else setSelected({ ...selected, owner_id: ownerId });
+                      }}
+                    >
+                      <option value="">Unassigned</option>
+                      {staff.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.full_name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+            <div className="mt-3 flex items-center gap-1">
+              <span className="text-sm font-semibold">Follow-up</span>
+              <InfoTip helpKey="leads.followUp" />
             </div>
-            <div><dt className="text-ink-60">Place</dt><dd>{[selected.district, selected.state].filter(Boolean).join(', ') || '—'}</dd></div>
-            <div><dt className="text-ink-60">Product</dt><dd>{selected.product?.name ?? '—'}</dd></div>
-            <div><dt className="text-ink-60">Organisation</dt><dd>{selected.organisation || '—'}</dd></div>
-            <div><dt className="text-ink-60">Quantity</dt><dd>{selected.quantity ?? '—'}</dd></div>
-            <div><dt className="text-ink-60">Source</dt><dd>{selected.source_page || '—'}</dd></div>
-          </dl>
-          {selected.message && <p className="mt-4 text-sm">{selected.message}</p>}
-          <h3 className="mt-4 text-xs font-bold uppercase">Answers</h3>
-          <dl className="text-sm">
-            {Object.entries(selected.answers ?? {}).map(([key, value]) => (
-              <div key={key} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
-                <dt>{humanKey(key)}</dt>
-                <dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(['Tomorrow 10:00', 'In 3 days', 'Next Monday 10:00'] as const).map((label) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="rounded-full border px-3 py-1 text-xs"
+                  onClick={async () => {
+                    if (!supabase) return;
+                    const picks = followUpQuickPicks(new Date());
+                    const when =
+                      label === 'Tomorrow 10:00'
+                        ? picks.tomorrow
+                        : label === 'In 3 days'
+                          ? picks.in3Days
+                          : picks.nextMonday;
+                    const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
+                      p_lead_id: selected.id,
+                      p_at: when.toISOString(),
+                    });
+                    setStatusError(rpcError ? guardMessage(rpcError.message) : '');
+                    if (!rpcError)
+                      setSelected({ ...selected, next_follow_up_at: when.toISOString() });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <input
+                aria-label="Follow-up time"
+                className="rounded-full border px-3 py-1 text-xs"
+                type="datetime-local"
+                onChange={async (event) => {
+                  if (!supabase || !event.target.value) return;
+                  const when = new Date(event.target.value);
+                  const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
+                    p_lead_id: selected.id,
+                    p_at: when.toISOString(),
+                  });
+                  setStatusError(rpcError ? guardMessage(rpcError.message) : '');
+                  if (!rpcError)
+                    setSelected({ ...selected, next_follow_up_at: when.toISOString() });
+                }}
+              />
+            </div>
+            {selected.next_follow_up_at && (
+              <p
+                className={`mt-2 text-sm ${new Date(selected.next_follow_up_at).getTime() <= Date.now() ? 'text-chilli' : ''}`}
+              >
+                Follow-up {formatIst(selected.next_follow_up_at)}
+              </p>
+            )}
+            <div className="mt-4 space-y-2">
+              {notes.map((note) => (
+                <article key={note.id} className="rounded-2xl bg-sand p-3 text-sm">
+                  <p className="text-xs uppercase text-ink-60">
+                    {note.kind} ·{' '}
+                    {staff.find((person) => person.id === note.actor_id)?.full_name ?? 'Staff'} ·{' '}
+                    <span title={formatIst(note.created_at)}>{relativeTime(note.created_at)}</span>
+                  </p>
+                  <p>{note.body}</p>
+                </article>
+              ))}
+              <textarea
+                className="w-full rounded-xl border px-3 py-2 text-sm"
+                maxLength={2000}
+                value={noteBody}
+                onChange={(event) => setNoteBody(event.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <select
+                  className="rounded-full border px-3 py-1 text-xs"
+                  value={noteKind}
+                  onChange={(event) => setNoteKind(event.target.value)}
+                >
+                  {['note', 'call', 'whatsapp', 'email', 'visit'].map((kind) => (
+                    <option key={kind}>{kind}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="rounded-full border px-3 py-1 text-xs"
+                  onClick={() => {
+                    setNoteKind('call');
+                  }}
+                >
+                  Log call
+                </button>
+                <button
+                  type="button"
+                  className="rounded-full border px-3 py-1 text-xs"
+                  onClick={() => {
+                    setNoteKind('whatsapp');
+                  }}
+                >
+                  Log WhatsApp
+                </button>
+                <button
+                  type="button"
+                  className="rounded-full bg-leaf px-3 py-1 text-xs font-semibold text-white"
+                  onClick={async () => {
+                    if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
+                      return;
+                    const actorId = session.userId;
+                    const { error: insertError } = await supabase
+                      .from('lead_notes')
+                      .insert({
+                        lead_id: selected.id,
+                        body: noteBody.trim(),
+                        kind: noteKind,
+                        actor_id: actorId,
+                      });
+                    if (insertError) {
+                      setStatusError(guardMessage(insertError.message));
+                      return;
+                    }
+                    setNoteBody('');
+                    await load();
+                    const { data } = await supabase
+                      .from('lead_notes')
+                      .select('id, body, kind, created_at, actor_id')
+                      .eq('lead_id', selected.id)
+                      .order('created_at', { ascending: false });
+                    setNotes((data ?? []) as unknown as NoteRow[]);
+                    const { data: fresh } = await supabase
+                      .from('leads')
+                      .select('status')
+                      .eq('id', selected.id)
+                      .single();
+                    if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
+                  }}
+                >
+                  Save note
+                </button>
               </div>
-            ))}
-          </dl>
-          <h3 className="mt-4 text-xs font-bold uppercase">UTM</h3>
-          <pre className="text-xs">{JSON.stringify(selected.utm ?? {}, null, 2)}</pre>
-          <h3 className="mt-4 text-xs font-bold uppercase">Consents</h3>
-          <ul className="text-sm">
-            {consents.map((consent) => (
-              <li key={`${consent.purpose}-${consent.captured_at}`}>
-                {consent.purpose}: {consent.granted ? 'granted' : 'not granted'} · {consent.notice_version} · {formatIst(consent.captured_at)}
-              </li>
-            ))}
-            {consents.length === 0 && <li className="text-ink-60">None visible.</li>}
-          </ul>
-        </section>
-      )}
-    </AdminPage>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <InfoTip helpKey="leads.convert" />
+              <InfoTip helpKey="leads.quote" />
+              {['distributor', 'partner'].includes(selected.type) ? (
+                <button
+                  type="button"
+                  className="rounded-full border px-3 py-1 text-xs"
+                  onClick={() => {
+                    void callDealerDesk({ action: 'convert_lead', lead_id: selected.id }).then(
+                      (result) => {
+                        if (!result.ok) {
+                          setStatusError(result.error ?? 'That lead could not be converted.');
+                          return;
+                        }
+                        window.location.hash = `#/admin/dealers/${String(result.result)}`;
+                      },
+                    );
+                  }}
+                >
+                  Convert to dealer applicant
+                </button>
+              ) : null}
+              {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
+                selected.type,
+              ) ? (
+                <a
+                  className="rounded-full border px-3 py-1 text-xs"
+                  href={`/#/admin/quotes/new?lead=${selected.id}`}
+                >
+                  Create quote
+                </a>
+              ) : (
+                <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>
+                  Create quote
+                </button>
+              )}
+              <button
+                type="button"
+                className="rounded-full border px-3 py-1 text-xs"
+                onClick={async () => {
+                  if (!supabase) return;
+                  const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {
+                    p_from: null,
+                    p_to: null,
+                    p_type: null,
+                  });
+                  if (rpcError || !Array.isArray(data)) {
+                    setStatusError(rpcError ? guardMessage(rpcError.message) : 'Export failed');
+                    return;
+                  }
+                  const rows = data as Record<string, unknown>[];
+                  const keys = rows[0] ? Object.keys(rows[0]) : [];
+                  const csv = [
+                    keys.join(','),
+                    ...rows.map((row) =>
+                      keys.map((key) => JSON.stringify(row[key] ?? '')).join(','),
+                    ),
+                  ].join('\n');
+                  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = 'leads.csv';
+                  link.click();
+                  URL.revokeObjectURL(url);
+                  setStatusError('Export logged');
+                }}
+              >
+                Export CSV
+              </button>
+            </div>
+            <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
+            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-ink-60">Type</dt>
+                <dd>{leadTypeLabel(selected.type)}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Received</dt>
+                <dd>{formatIst(selected.created_at)}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Name</dt>
+                <dd>{selected.contact ? selected.contact.name || '—' : 'Hidden for your role'}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Mobile</dt>
+                <dd>
+                  {selected.contact?.mobile_e164 ? (
+                    <>
+                      <a className="underline" href={`tel:${selected.contact.mobile_e164}`}>
+                        {selected.contact.mobile_e164}
+                      </a>
+                      {' · '}
+                      <a
+                        className="underline"
+                        href={waLink({ type: 'custom', message: `Hi, about ${selected.ref_no}` })}
+                      >
+                        WhatsApp
+                      </a>
+                    </>
+                  ) : selected.contact ? (
+                    '—'
+                  ) : (
+                    'Hidden for your role'
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Place</dt>
+                <dd>{[selected.district, selected.state].filter(Boolean).join(', ') || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Product</dt>
+                <dd>{selected.product?.name ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Organisation</dt>
+                <dd>{selected.organisation || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Quantity</dt>
+                <dd>{selected.quantity ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-ink-60">Source</dt>
+                <dd>{selected.source_page || '—'}</dd>
+              </div>
+            </dl>
+            {selected.message && <p className="mt-4 text-sm">{selected.message}</p>}
+            <h3 className="mt-4 text-xs font-bold uppercase">Answers</h3>
+            <dl className="text-sm">
+              {Object.entries(selected.answers ?? {}).map(([key, value]) => (
+                <div key={key} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
+                  <dt>{humanKey(key)}</dt>
+                  <dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
+                </div>
+              ))}
+            </dl>
+            <h3 className="mt-4 text-xs font-bold uppercase">UTM</h3>
+            <pre className="text-xs">{JSON.stringify(selected.utm ?? {}, null, 2)}</pre>
+            <h3 className="mt-4 text-xs font-bold uppercase">Consents</h3>
+            <ul className="text-sm">
+              {consents.map((consent) => (
+                <li key={`${consent.purpose}-${consent.captured_at}`}>
+                  {consent.purpose}: {consent.granted ? 'granted' : 'not granted'} ·{' '}
+                  {consent.notice_version} · {formatIst(consent.captured_at)}
+                </li>
+              ))}
+              {consents.length === 0 && <li className="text-ink-60">None visible.</li>}
+            </ul>
+          </section>
+        )}
+      </AdminPage>
     </AdminLayout>
   );
 }

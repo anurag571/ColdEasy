@@ -49,7 +49,7 @@ export function AdminDealerTiersPage() {
 
   return (
     <AdminLayout>
-      <AdminPage title="Dealer tiers" help="Only the owner sets a discount off the selling price. An override, when present, replaces that discount.">
+      <AdminPage title="Dealer tiers" pageKey="dealers" help="Only the owner sets a discount off the selling price. An override, when present, replaces that discount.">
         <Card title="New tier">
           <form className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end" onSubmit={(event) => void save(event)}>
             <Field label="Name">

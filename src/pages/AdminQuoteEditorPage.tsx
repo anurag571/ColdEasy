@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
-import { StatusBadge } from '../components/admin/ui/primitives';
+import { InfoTip } from '../components/admin/ui/InfoTip';
+import { Field, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { GSTIN_STATE, INDIAN_STATES } from '../lib/indianStates';
@@ -22,12 +23,29 @@ type Line = {
   price_excl: boolean;
 };
 
-type Variant = { id: string; sku: string; price_paise: number | null; stock_qty: number; gst_rate_bps: number | null; hsn_code: string | null };
-type FieldErrors = Partial<Record<'orgName' | 'state' | 'siteLine' | 'siteCity' | 'siteState' | 'sitePin' | 'lines', string>>;
+type Variant = {
+  id: string;
+  sku: string;
+  price_paise: number | null;
+  stock_qty: number;
+  gst_rate_bps: number | null;
+  hsn_code: string | null;
+};
+type FieldErrors = Partial<
+  Record<'orgName' | 'state' | 'siteLine' | 'siteCity' | 'siteState' | 'sitePin' | 'lines', string>
+>;
 type Tone = 'error' | 'success';
 
 const emptyLine = (): Line => ({
-  kind: 'catalogue', variant_id: '', description: '', hsn_sac_code: '', gst_rate_bps: 1800, qty: 1, unit_price_incl_paise: 0, list_unit_price_incl_paise: null, price_excl: false,
+  kind: 'catalogue',
+  variant_id: '',
+  description: '',
+  hsn_sac_code: '',
+  gst_rate_bps: 1800,
+  qty: 1,
+  unit_price_incl_paise: 0,
+  list_unit_price_incl_paise: null,
+  price_excl: false,
 });
 
 function lineReady(line: Line): boolean {
@@ -42,10 +60,22 @@ function focusField(id: string) {
   if (el instanceof HTMLElement) el.focus();
 }
 
-function Status({ message, tone, className = '' }: { message: string; tone: Tone; className?: string }) {
+function Status({
+  message,
+  tone,
+  className = '',
+}: {
+  message: string;
+  tone: Tone;
+  className?: string;
+}) {
   if (!message) return null;
   return (
-    <p role="status" aria-live="polite" className={`text-sm ${tone === 'error' ? 'text-chilli' : 'text-leaf'} ${className}`}>
+    <p
+      role="status"
+      aria-live="polite"
+      className={`text-sm ${tone === 'error' ? 'text-chilli' : 'text-leaf'} ${className}`}
+    >
       {message}
     </p>
   );
@@ -85,7 +115,9 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
   const [version, setVersion] = useState(1);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
-  const [dealerPrices, setDealerPrices] = useState<Record<string, { pricePaise: number; tierName: string }>>({});
+  const [dealerPrices, setDealerPrices] = useState<
+    Record<string, { pricePaise: number; tierName: string }>
+  >({});
   const [variants, setVariants] = useState<Variant[]>([]);
   const [quoteId, setQuoteId] = useState('');
   const [status, setStatus] = useState('draft');
@@ -116,9 +148,12 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     if (typeof supabase.rpc !== 'function') return;
     supabase.rpc('dealer_quote_prices', { p_org: orgId }).then(({ data }) => {
       const next: Record<string, { pricePaise: number; tierName: string }> = {};
-      const rows = Array.isArray(data) ? data as Array<{ variant_id?: string; price_paise?: number | null; tier_name?: string }> : [];
+      const rows = Array.isArray(data)
+        ? (data as Array<{ variant_id?: string; price_paise?: number | null; tier_name?: string }>)
+        : [];
       for (const row of rows) {
-        if (row.variant_id && row.price_paise != null && row.tier_name) next[row.variant_id] = { pricePaise: row.price_paise, tierName: row.tier_name };
+        if (row.variant_id && row.price_paise != null && row.tier_name)
+          next[row.variant_id] = { pricePaise: row.price_paise, tierName: row.tier_name };
       }
       setDealerPrices(next);
     });
@@ -126,92 +161,158 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
-    supabase.from('product_variants').select('id, sku, price_paise, stock_qty, gst_rate_bps, hsn_code').is('archived_at', null).then(({ data }) => {
-      setVariants((data ?? []) as Variant[]);
-    });
-    supabase.from('shop_settings').select('quote_discount_band_bps, quote_validity_days, quote_default_terms, quote_default_advance_bps').eq('id', 1).maybeSingle().then(({ data }) => {
-      if (!data) return;
-      setDiscountBand(data.quote_discount_band_bps);
-      setValidityDays(data.quote_validity_days);
-      setAdvancePercent(Math.round(data.quote_default_advance_bps / 100));
-      setTerms((current) => current || data.quote_default_terms || '');
-    });
+    supabase
+      .from('product_variants')
+      .select('id, sku, price_paise, stock_qty, gst_rate_bps, hsn_code')
+      .is('archived_at', null)
+      .then(({ data }) => {
+        setVariants((data ?? []) as Variant[]);
+      });
+    supabase
+      .from('shop_settings')
+      .select(
+        'quote_discount_band_bps, quote_validity_days, quote_default_terms, quote_default_advance_bps',
+      )
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return;
+        setDiscountBand(data.quote_discount_band_bps);
+        setValidityDays(data.quote_validity_days);
+        setAdvancePercent(Math.round(data.quote_default_advance_bps / 100));
+        setTerms((current) => current || data.quote_default_terms || '');
+      });
     if (orgParam && (!quoteNo || quoteNo === 'new')) {
-      supabase.from('organisations').select('id, name, type, state, gstin').eq('id', orgParam).maybeSingle().then(({ data }) => {
-        if (!data) return;
-        setOrgId(data.id);
-        setOrgName(data.name);
-        setOrgType(data.type);
-        setState(data.state);
-        setSiteState((current) => current || data.state);
-        setGstin(data.gstin ?? '');
-      });
-      supabase.from('organisation_contacts').select('contact_id').eq('organisation_id', orgParam).eq('is_primary', true).limit(1).maybeSingle().then(({ data }) => {
-        if (data?.contact_id) setContactId(data.contact_id);
-      });
-      supabase.from('organisation_sites').select('id, ship_line1, city, state, pincode').eq('organisation_id', orgParam).limit(1).maybeSingle().then(({ data }) => {
-        if (!data) return;
-        setSiteId(data.id);
-        setSiteLine(data.ship_line1 ?? '');
-        setSiteCity(data.city ?? '');
-        setSiteState(data.state ?? '');
-        setSitePin(data.pincode ?? '');
-      });
-    }
-    if (leadId) {
-      supabase.from('leads').select('id, contact_id, organisation, state, quantity, product_id').eq('id', leadId).maybeSingle().then(({ data }) => {
-        if (!data) return;
-        setContactId(data.contact_id);
-        setOrgName(data.organisation ?? '');
-        if (data.state) {
+      supabase
+        .from('organisations')
+        .select('id, name, type, state, gstin')
+        .eq('id', orgParam)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setOrgId(data.id);
+          setOrgName(data.name);
+          setOrgType(data.type);
           setState(data.state);
           setSiteState((current) => current || data.state);
-        }
-        setLines((current) => current.map((line, index) => index === 0 ? { ...line, qty: data.quantity ?? 1 } : line));
-      });
+          setGstin(data.gstin ?? '');
+        });
+      supabase
+        .from('organisation_contacts')
+        .select('contact_id')
+        .eq('organisation_id', orgParam)
+        .eq('is_primary', true)
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.contact_id) setContactId(data.contact_id);
+        });
+      supabase
+        .from('organisation_sites')
+        .select('id, ship_line1, city, state, pincode')
+        .eq('organisation_id', orgParam)
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setSiteId(data.id);
+          setSiteLine(data.ship_line1 ?? '');
+          setSiteCity(data.city ?? '');
+          setSiteState(data.state ?? '');
+          setSitePin(data.pincode ?? '');
+        });
+    }
+    if (leadId) {
+      supabase
+        .from('leads')
+        .select('id, contact_id, organisation, state, quantity, product_id')
+        .eq('id', leadId)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!data) return;
+          setContactId(data.contact_id);
+          setOrgName(data.organisation ?? '');
+          if (data.state) {
+            setState(data.state);
+            setSiteState((current) => current || data.state);
+          }
+          setLines((current) =>
+            current.map((line, index) =>
+              index === 0 ? { ...line, qty: data.quantity ?? 1 } : line,
+            ),
+          );
+        });
     }
     if (quoteNo && quoteNo !== 'new') {
-      supabase.from('quotes').select('id, status, public_token, organisation_id, contact_id, site_id, place_of_supply_state_code, place_of_supply_rule, approval_reasons, version, payment_terms, advance_bps, net_days, dispatch_after, valid_until, delivery_terms, terms, internal_notes').eq('quote_no', quoteNo).order('version', { ascending: false }).then(async ({ data: all }) => {
-        const rows = all ?? [];
-        setVersions(rows.map((row) => ({ version: row.version, status: row.status })));
-        const wanted = Number(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('version'));
-        const data = rows.find((row) => row.version === wanted) ?? rows[0];
-        if (!data || !supabase) return;
-        setQuoteId(data.id);
-        setStatus(data.status);
-        setToken(data.public_token);
-        setOrgId(data.organisation_id);
-        setContactId(data.contact_id);
-        setSiteId(data.site_id ?? '');
-        setPlace(data.place_of_supply_state_code);
-        setUseBillTo(data.place_of_supply_rule === 'bill_to');
-        setReasons(data.approval_reasons ?? []);
-        setVersion(data.version);
-        setPaymentTerms(data.payment_terms);
-        setAdvancePercent(Math.round(data.advance_bps / 100));
-        setNetDays(data.net_days == null ? '' : String(data.net_days));
-        setDispatchAfter(data.dispatch_after);
-        setDeliveryTerms(data.delivery_terms ?? '');
-        setTerms(data.terms ?? '');
-        setNotes(data.internal_notes ?? '');
-        const { data: org } = await supabase.from('organisations').select('name, type, state, gstin').eq('id', data.organisation_id).maybeSingle();
-        if (org) {
-          setOrgName(org.name);
-          setOrgType(org.type);
-          setState(org.state);
-          setGstin(org.gstin ?? '');
-        }
-        const { data: savedLines } = await supabase.from('quote_lines').select('kind, variant_id, description, hsn_sac_code, gst_rate_bps, qty, unit_price_incl_paise, list_unit_price_incl_paise').eq('quote_id', data.id).order('position');
-        if (savedLines && savedLines.length > 0) {
-          setLines(savedLines.map((line) => ({ ...line, kind: line.kind as Line['kind'], variant_id: line.variant_id ?? '', price_excl: false })));
-        }
-      });
+      supabase
+        .from('quotes')
+        .select(
+          'id, status, public_token, organisation_id, contact_id, site_id, place_of_supply_state_code, place_of_supply_rule, approval_reasons, version, payment_terms, advance_bps, net_days, dispatch_after, valid_until, delivery_terms, terms, internal_notes',
+        )
+        .eq('quote_no', quoteNo)
+        .order('version', { ascending: false })
+        .then(async ({ data: all }) => {
+          const rows = all ?? [];
+          setVersions(rows.map((row) => ({ version: row.version, status: row.status })));
+          const wanted = Number(
+            new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('version'),
+          );
+          const data = rows.find((row) => row.version === wanted) ?? rows[0];
+          if (!data || !supabase) return;
+          setQuoteId(data.id);
+          setStatus(data.status);
+          setToken(data.public_token);
+          setOrgId(data.organisation_id);
+          setContactId(data.contact_id);
+          setSiteId(data.site_id ?? '');
+          setPlace(data.place_of_supply_state_code);
+          setUseBillTo(data.place_of_supply_rule === 'bill_to');
+          setReasons(data.approval_reasons ?? []);
+          setVersion(data.version);
+          setPaymentTerms(data.payment_terms);
+          setAdvancePercent(Math.round(data.advance_bps / 100));
+          setNetDays(data.net_days == null ? '' : String(data.net_days));
+          setDispatchAfter(data.dispatch_after);
+          setDeliveryTerms(data.delivery_terms ?? '');
+          setTerms(data.terms ?? '');
+          setNotes(data.internal_notes ?? '');
+          const { data: org } = await supabase
+            .from('organisations')
+            .select('name, type, state, gstin')
+            .eq('id', data.organisation_id)
+            .maybeSingle();
+          if (org) {
+            setOrgName(org.name);
+            setOrgType(org.type);
+            setState(org.state);
+            setGstin(org.gstin ?? '');
+          }
+          const { data: savedLines } = await supabase
+            .from('quote_lines')
+            .select(
+              'kind, variant_id, description, hsn_sac_code, gst_rate_bps, qty, unit_price_incl_paise, list_unit_price_incl_paise',
+            )
+            .eq('quote_id', data.id)
+            .order('position');
+          if (savedLines && savedLines.length > 0) {
+            setLines(
+              savedLines.map((line) => ({
+                ...line,
+                kind: line.kind as Line['kind'],
+                variant_id: line.variant_id ?? '',
+                price_excl: false,
+              })),
+            );
+          }
+        });
     }
   }, [session.status, leadId, orgParam, quoteNo]);
 
   const totals = useMemo(() => {
     const rows = lines.map((line) => {
-      const unit = line.price_excl ? inclFromExclPaise(line.unit_price_incl_paise, line.gst_rate_bps) : line.unit_price_incl_paise;
+      const unit = line.price_excl
+        ? inclFromExclPaise(line.unit_price_incl_paise, line.gst_rate_bps)
+        : line.unit_price_incl_paise;
       const total = unit * line.qty;
       const taxable = taxablePaise(total, line.gst_rate_bps);
       return { total, gst: total - taxable };
@@ -285,7 +386,15 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     setFieldErrors(errors);
     if (errors.siteLine || errors.siteCity || errors.siteState || errors.sitePin) {
       notice('Add a delivery address before saving the quotation.', 'error');
-      focusField(errors.siteLine ? 'quote-site-line' : errors.siteCity ? 'quote-site-city' : errors.siteState ? 'quote-site-state' : 'quote-site-pin');
+      focusField(
+        errors.siteLine
+          ? 'quote-site-line'
+          : errors.siteCity
+            ? 'quote-site-city'
+            : errors.siteState
+              ? 'quote-site-state'
+              : 'quote-site-pin',
+      );
       return;
     }
     if (errors.lines) {
@@ -298,7 +407,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
       focusField(errors.orgName ? 'quote-org-name' : 'quote-org-state');
       return;
     }
-    const nextOrg = orgId || await persistOrganisation();
+    const nextOrg = orgId || (await persistOrganisation());
     if (!nextOrg) return;
     const site = await callQuoteDesk({
       action: 'upsert_site',
@@ -339,7 +448,9 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           hsn_sac_code: line.hsn_sac_code,
           gst_rate_bps: line.gst_rate_bps,
           qty: line.qty,
-          unit_price_incl_paise: line.price_excl ? inclFromExclPaise(line.unit_price_incl_paise, line.gst_rate_bps) : line.unit_price_incl_paise,
+          unit_price_incl_paise: line.price_excl
+            ? inclFromExclPaise(line.unit_price_incl_paise, line.gst_rate_bps)
+            : line.unit_price_incl_paise,
         })),
       },
     });
@@ -366,137 +477,590 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
 
   return (
     <AdminLayout>
-      <AdminPage title={quoteNo && quoteNo !== 'new' ? quoteNo : 'New quotation'} help="Prices are GST-inclusive paise. Goods and services stay on separate quotations.">
+      <AdminPage
+        title={quoteNo && quoteNo !== 'new' ? quoteNo : 'New quotation'}
+        pageKey="quotes"
+        help="Prices include tax. Goods and services stay on separate quotations."
+      >
         <Status message={message} tone={tone} className="mb-3" />
-        {reasons.length > 0 && <p className="mb-3 rounded-xl bg-marigold/20 p-3 text-sm">Needs owner approval: {reasons.join(', ')}</p>}
+        {reasons.length > 0 && (
+          <p className="mb-3 rounded-xl bg-marigold/20 p-3 text-sm">
+            Needs owner approval: {reasons.join(', ')}
+          </p>
+        )}
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Organisation
-            <input id="quote-org-name" aria-invalid={Boolean(fieldErrors.orgName)} className={fieldClass(Boolean(fieldErrors.orgName))} value={orgName} onChange={(event) => setOrgName(event.target.value)} />
-            {fieldErrors.orgName && <span className="mt-1 block text-xs text-chilli">{fieldErrors.orgName}</span>}
+          <label className="text-sm">
+            Organisation
+            <input
+              id="quote-org-name"
+              aria-invalid={Boolean(fieldErrors.orgName)}
+              className={fieldClass(Boolean(fieldErrors.orgName))}
+              value={orgName}
+              onChange={(event) => setOrgName(event.target.value)}
+            />
+            {fieldErrors.orgName && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.orgName}</span>
+            )}
           </label>
-          <label className="text-sm">Type
-            <select className="mt-1 w-full rounded-xl border px-3 py-2" value={orgType} onChange={(event) => setOrgType(event.target.value)}>{['fpo','ngo','csr','company','government','distributor','dealer','institution','other'].map((item) => <option key={item}>{item}</option>)}</select>
-          </label>
-          <label className="text-sm">State
-            <select id="quote-org-state" aria-invalid={Boolean(fieldErrors.state)} className={fieldClass(Boolean(fieldErrors.state))} value={state} onChange={(event) => chooseOrgState(event.target.value)}>
-              <option value="">Choose a state</option>
-              {INDIAN_STATES.map((item) => <option key={item.code} value={item.name}>{item.name} ({item.code})</option>)}
+          <label className="text-sm">
+            Type
+            <select
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={orgType}
+              onChange={(event) => setOrgType(event.target.value)}
+            >
+              {[
+                'fpo',
+                'ngo',
+                'csr',
+                'company',
+                'government',
+                'distributor',
+                'dealer',
+                'institution',
+                'other',
+              ].map((item) => (
+                <option key={item}>{item}</option>
+              ))}
             </select>
-            {fieldErrors.state && <span className="mt-1 block text-xs text-chilli">{fieldErrors.state}</span>}
           </label>
-          <label className="text-sm">GSTIN
-            <input className="mt-1 w-full rounded-xl border px-3 py-2" value={gstin} onChange={(event) => {
-              const next = event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 15);
-              setGstin(next);
-              const named = GSTIN_STATE[next.slice(0, 2)];
-              if (named) chooseOrgState(named);
-              if (next.length >= 12) setPan(next.slice(2, 12));
-            }} />
+          <label className="text-sm">
+            State
+            <select
+              id="quote-org-state"
+              aria-invalid={Boolean(fieldErrors.state)}
+              className={fieldClass(Boolean(fieldErrors.state))}
+              value={state}
+              onChange={(event) => chooseOrgState(event.target.value)}
+            >
+              <option value="">Choose a state</option>
+              {INDIAN_STATES.map((item) => (
+                <option key={item.code} value={item.name}>
+                  {item.name} ({item.code})
+                </option>
+              ))}
+            </select>
+            {fieldErrors.state && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.state}</span>
+            )}
+          </label>
+          <label className="text-sm">
+            GSTIN
+            <input
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={gstin}
+              onChange={(event) => {
+                const next = event.target.value
+                  .toUpperCase()
+                  .replace(/[^0-9A-Z]/g, '')
+                  .slice(0, 15);
+                setGstin(next);
+                const named = GSTIN_STATE[next.slice(0, 2)];
+                if (named) chooseOrgState(named);
+                if (next.length >= 12) setPan(next.slice(2, 12));
+              }}
+            />
           </label>
           {pan && <p className="text-sm">PAN {pan}</p>}
-          <label className="text-sm">Contact<input className="mt-1 w-full rounded-xl border px-3 py-2" value={contactId} onChange={(event) => setContactId(event.target.value)} /></label>
+          <label className="text-sm">
+            Contact
+            <input
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={contactId}
+              onChange={(event) => setContactId(event.target.value)}
+            />
+          </label>
         </div>
-        <button type="button" className="mt-3 rounded-full border px-4 py-2 text-sm" disabled={Boolean(busy)} onClick={() => void run('save-org', saveOrganisation)}>{busyLabel('save-org', 'Save organisation')}</button>
+        <button
+          type="button"
+          className="mt-3 rounded-full border px-4 py-2 text-sm"
+          disabled={Boolean(busy)}
+          onClick={() => void run('save-org', saveOrganisation)}
+        >
+          {busyLabel('save-org', 'Save organisation')}
+        </button>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Ship-to state
-            <select id="quote-site-state" aria-invalid={Boolean(fieldErrors.siteState)} className={fieldClass(Boolean(fieldErrors.siteState))} value={siteState} onChange={(event) => setSiteState(event.target.value)}>
+          <label className="text-sm">
+            Ship-to state
+            <select
+              id="quote-site-state"
+              aria-invalid={Boolean(fieldErrors.siteState)}
+              className={fieldClass(Boolean(fieldErrors.siteState))}
+              value={siteState}
+              onChange={(event) => setSiteState(event.target.value)}
+            >
               <option value="">Choose a state</option>
-              {INDIAN_STATES.map((item) => <option key={item.code} value={item.name}>{item.name} ({item.code})</option>)}
+              {INDIAN_STATES.map((item) => (
+                <option key={item.code} value={item.name}>
+                  {item.name} ({item.code})
+                </option>
+              ))}
             </select>
-            {fieldErrors.siteState && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteState}</span>}
+            {fieldErrors.siteState && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteState}</span>
+            )}
           </label>
-          <label className="text-sm">Ship-to address
-            <input id="quote-site-line" aria-invalid={Boolean(fieldErrors.siteLine)} className={fieldClass(Boolean(fieldErrors.siteLine))} value={siteLine} onChange={(event) => setSiteLine(event.target.value)} />
-            {fieldErrors.siteLine && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteLine}</span>}
+          <label className="text-sm">
+            Ship-to address
+            <input
+              id="quote-site-line"
+              aria-invalid={Boolean(fieldErrors.siteLine)}
+              className={fieldClass(Boolean(fieldErrors.siteLine))}
+              value={siteLine}
+              onChange={(event) => setSiteLine(event.target.value)}
+            />
+            {fieldErrors.siteLine && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteLine}</span>
+            )}
           </label>
-          <label className="text-sm">Ship-to city
-            <input id="quote-site-city" aria-invalid={Boolean(fieldErrors.siteCity)} className={fieldClass(Boolean(fieldErrors.siteCity))} value={siteCity} onChange={(event) => setSiteCity(event.target.value)} />
-            {fieldErrors.siteCity && <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteCity}</span>}
+          <label className="text-sm">
+            Ship-to city
+            <input
+              id="quote-site-city"
+              aria-invalid={Boolean(fieldErrors.siteCity)}
+              className={fieldClass(Boolean(fieldErrors.siteCity))}
+              value={siteCity}
+              onChange={(event) => setSiteCity(event.target.value)}
+            />
+            {fieldErrors.siteCity && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.siteCity}</span>
+            )}
           </label>
-          <label className="text-sm">Ship-to PIN
-            <input id="quote-site-pin" aria-invalid={Boolean(fieldErrors.sitePin)} className={fieldClass(Boolean(fieldErrors.sitePin))} value={sitePin} onChange={(event) => setSitePin(event.target.value)} />
-            {fieldErrors.sitePin && <span className="mt-1 block text-xs text-chilli">{fieldErrors.sitePin}</span>}
+          <label className="text-sm">
+            Ship-to PIN
+            <input
+              id="quote-site-pin"
+              aria-invalid={Boolean(fieldErrors.sitePin)}
+              className={fieldClass(Boolean(fieldErrors.sitePin))}
+              value={sitePin}
+              onChange={(event) => setSitePin(event.target.value)}
+            />
+            {fieldErrors.sitePin && (
+              <span className="mt-1 block text-xs text-chilli">{fieldErrors.sitePin}</span>
+            )}
           </label>
         </div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <label className="text-sm">Payment terms<select className="mt-1 w-full rounded-xl border px-3 py-2" value={paymentTerms} onChange={(event) => setPaymentTerms(event.target.value)}><option value="advance_balance">Advance and balance</option><option value="full_advance">Full advance</option><option value="net">Net</option></select></label>
-          <label className="text-sm">Advance %<input type="number" className="mt-1 w-full rounded-xl border px-3 py-2" value={advancePercent} onChange={(event) => setAdvancePercent(Number(event.target.value))} /></label>
-          <label className="text-sm">Balance days<input className="mt-1 w-full rounded-xl border px-3 py-2" value={netDays} onChange={(event) => setNetDays(event.target.value)} /></label>
-          <label className="text-sm">Dispatch after<select className="mt-1 w-full rounded-xl border px-3 py-2" value={dispatchAfter} onChange={(event) => setDispatchAfter(event.target.value)}><option value="full_payment">Full payment</option><option value="advance">Advance</option></select></label>
-          <label className="text-sm">Valid for days<input type="number" className="mt-1 w-full rounded-xl border px-3 py-2" value={validityDays} onChange={(event) => setValidityDays(Number(event.target.value))} /></label>
-          <label className="text-sm">Delivery terms<input className="mt-1 w-full rounded-xl border px-3 py-2" value={deliveryTerms} onChange={(event) => setDeliveryTerms(event.target.value)} /></label>
-          <label className="text-sm md:col-span-2">Terms<textarea className="mt-1 w-full rounded-xl border px-3 py-2" rows={3} value={terms} onChange={(event) => setTerms(event.target.value)} /></label>
-          <label className="text-sm md:col-span-2">Internal notes<textarea className="mt-1 w-full rounded-xl border px-3 py-2" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+          <label className="text-sm">
+            Payment terms
+            <select
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={paymentTerms}
+              onChange={(event) => setPaymentTerms(event.target.value)}
+            >
+              <option value="advance_balance">Advance and balance</option>
+              <option value="full_advance">Full advance</option>
+              <option value="net">Net</option>
+            </select>
+          </label>
+          <Field label="Advance %" helpKey="quotes.advance">
+            <input
+              type="number"
+              className="w-full rounded-xl border px-3 py-2"
+              value={advancePercent}
+              onChange={(event) => setAdvancePercent(Number(event.target.value))}
+            />
+          </Field>
+          <label className="text-sm">
+            Balance days
+            <input
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={netDays}
+              onChange={(event) => setNetDays(event.target.value)}
+            />
+          </label>
+          <label className="text-sm">
+            Dispatch after
+            <select
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={dispatchAfter}
+              onChange={(event) => setDispatchAfter(event.target.value)}
+            >
+              <option value="full_payment">Full payment</option>
+              <option value="advance">Advance</option>
+            </select>
+          </label>
+          <Field label="Valid for days" helpKey="quotes.validity">
+            <input
+              type="number"
+              className="w-full rounded-xl border px-3 py-2"
+              value={validityDays}
+              onChange={(event) => setValidityDays(Number(event.target.value))}
+            />
+          </Field>
+          <label className="text-sm">
+            Delivery terms
+            <input
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              value={deliveryTerms}
+              onChange={(event) => setDeliveryTerms(event.target.value)}
+            />
+          </label>
+          <label className="text-sm md:col-span-2">
+            Terms
+            <textarea
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              rows={3}
+              value={terms}
+              onChange={(event) => setTerms(event.target.value)}
+            />
+          </label>
+          <label className="text-sm md:col-span-2">
+            Internal notes
+            <textarea
+              className="mt-1 w-full rounded-xl border px-3 py-2"
+              rows={2}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </label>
         </div>
-        {versions.length > 1 && <p className="mt-3 flex flex-wrap items-center gap-3 text-sm">{versions.map((item) => <a key={item.version} className="inline-flex items-center gap-2 underline" href={`/#/admin/quotes/${quoteNo}?version=${item.version}`}>v{item.version} <StatusBadge code={item.status} /></a>)}</p>}
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={useBillTo} onChange={(event) => setUseBillTo(event.target.checked)} />
-          Bill-to / ship-to: use the organisation state when it differs from the delivery site
-        </label>
-        <div id="quote-lines" className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}>
+        {versions.length > 1 && (
+          <p className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            {versions.map((item) => (
+              <a
+                key={item.version}
+                className="inline-flex items-center gap-2 underline"
+                href={`/#/admin/quotes/${quoteNo}?version=${item.version}`}
+              >
+                v{item.version} <StatusBadge code={item.status} />
+              </a>
+            ))}
+          </p>
+        )}
+        <div className="mt-3 flex items-start gap-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={useBillTo}
+              onChange={(event) => setUseBillTo(event.target.checked)}
+            />
+            Bill-to / ship-to: use the organisation state when it differs from the delivery site
+          </label>
+          <InfoTip helpKey="quotes.place" />
+        </div>
+        <div
+          id="quote-lines"
+          className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}
+        >
           {lines.map((line, index) => (
-            <div key={index} className="grid min-w-0 gap-2 rounded-2xl border border-ink/8 bg-white p-3 shadow-sm md:grid-cols-6 [&>*]:min-w-0 [&>*]:w-full">
-              <select value={line.kind} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, kind: event.target.value as Line['kind'] } : item))}>
+            <div
+              key={index}
+              className="grid min-w-0 gap-2 rounded-2xl border border-ink/8 bg-white p-3 shadow-sm md:grid-cols-6 [&>*]:min-w-0 [&>*]:w-full"
+            >
+              <select
+                value={line.kind}
+                onChange={(event) =>
+                  setLines(
+                    lines.map((item, i) =>
+                      i === index ? { ...item, kind: event.target.value as Line['kind'] } : item,
+                    ),
+                  )
+                }
+              >
                 <option value="catalogue">Catalogue</option>
                 <option value="custom_goods">Custom goods</option>
                 <option value="service">Service</option>
                 <option value="transport">Transport</option>
               </select>
               {line.kind === 'catalogue' ? (
-                <select value={line.variant_id} onChange={(event) => {
-                  const variant = variants.find((item) => item.id === event.target.value);
-                  const dealer = dealerPrices[event.target.value];
-                  const price = dealer?.pricePaise ?? variant?.price_paise ?? 0;
-                  setLines(lines.map((item, i) => i === index ? {
-                    ...item,
-                    variant_id: event.target.value,
-                    unit_price_incl_paise: price,
-                    list_unit_price_incl_paise: price,
-                    gst_rate_bps: variant?.gst_rate_bps ?? 1800,
-                    hsn_sac_code: variant?.hsn_code ?? '',
-                    description: variant?.sku ?? '',
-                  } : item));
-                }}>
+                <select
+                  value={line.variant_id}
+                  onChange={(event) => {
+                    const variant = variants.find((item) => item.id === event.target.value);
+                    const dealer = dealerPrices[event.target.value];
+                    const price = dealer?.pricePaise ?? variant?.price_paise ?? 0;
+                    setLines(
+                      lines.map((item, i) =>
+                        i === index
+                          ? {
+                              ...item,
+                              variant_id: event.target.value,
+                              unit_price_incl_paise: price,
+                              list_unit_price_incl_paise: price,
+                              gst_rate_bps: variant?.gst_rate_bps ?? 1800,
+                              hsn_sac_code: variant?.hsn_code ?? '',
+                              description: variant?.sku ?? '',
+                            }
+                          : item,
+                      ),
+                    );
+                  }}
+                >
                   <option value="">Product</option>
-                  {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.sku} · stock {variant.stock_qty} · {formatInrFromPaise(variant.price_paise ?? 0)}</option>)}
+                  {variants.map((variant) => (
+                    <option key={variant.id} value={variant.id}>
+                      {variant.sku} · stock {variant.stock_qty} ·{' '}
+                      {formatInrFromPaise(variant.price_paise ?? 0)}
+                    </option>
+                  ))}
                 </select>
               ) : (
-                <input placeholder="Description" value={line.description} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, description: event.target.value } : item))} />
+                <input
+                  placeholder="Description"
+                  value={line.description}
+                  onChange={(event) =>
+                    setLines(
+                      lines.map((item, i) =>
+                        i === index ? { ...item, description: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
               )}
-              <input placeholder="HSN or SAC" value={line.hsn_sac_code} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, hsn_sac_code: event.target.value } : item))} />
-              <input type="number" placeholder="Qty" value={line.qty} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, qty: Number(event.target.value) } : item))} />
-              <input type="number" placeholder={line.price_excl ? 'Ex-GST paise' : 'Incl paise'} value={line.unit_price_incl_paise} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, unit_price_incl_paise: Number(event.target.value) } : item))} />
-              <label className="text-xs"><input type="checkbox" checked={line.price_excl} onChange={(event) => setLines(lines.map((item, i) => i === index ? { ...item, price_excl: event.target.checked } : item))} /> Ex-GST</label>
-              <label className="text-xs">Discount %
-                <input type="number" className="mt-1 w-full rounded-xl border px-2 py-1" value={line.list_unit_price_incl_paise ? Math.floor((line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 100 / line.list_unit_price_incl_paise) : 0} onChange={(event) => {
-                  const list = line.list_unit_price_incl_paise || line.unit_price_incl_paise;
-                  const percent = Number(event.target.value);
-                  const next = Math.max(0, Math.round(list * (100 - percent) / 100));
-                  setLines(lines.map((item, i) => i === index ? { ...item, list_unit_price_incl_paise: list, unit_price_incl_paise: next } : item));
-                }} />
-                {line.list_unit_price_incl_paise ? <span>{dealerPrices[line.variant_id] ? `Dealer price (${dealerPrices[line.variant_id].tierName})` : 'List'} {formatInrFromPaise(line.list_unit_price_incl_paise)}{(line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000 / line.list_unit_price_incl_paise > discountBand ? ' · over the approval band' : ''}</span> : null}
+              <input
+                placeholder="HSN or SAC"
+                value={line.hsn_sac_code}
+                onChange={(event) =>
+                  setLines(
+                    lines.map((item, i) =>
+                      i === index ? { ...item, hsn_sac_code: event.target.value } : item,
+                    ),
+                  )
+                }
+              />
+              <input
+                type="number"
+                placeholder="Qty"
+                value={line.qty}
+                onChange={(event) =>
+                  setLines(
+                    lines.map((item, i) =>
+                      i === index ? { ...item, qty: Number(event.target.value) } : item,
+                    ),
+                  )
+                }
+              />
+              <input
+                type="number"
+                placeholder={line.price_excl ? 'Ex-GST paise' : 'Incl paise'}
+                value={line.unit_price_incl_paise}
+                onChange={(event) =>
+                  setLines(
+                    lines.map((item, i) =>
+                      i === index
+                        ? { ...item, unit_price_incl_paise: Number(event.target.value) }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <label className="text-xs">
+                <input
+                  type="checkbox"
+                  checked={line.price_excl}
+                  onChange={(event) =>
+                    setLines(
+                      lines.map((item, i) =>
+                        i === index ? { ...item, price_excl: event.target.checked } : item,
+                      ),
+                    )
+                  }
+                />{' '}
+                Ex-GST
               </label>
+              <div className="text-xs">
+                <span className="inline-flex items-center gap-1">
+                  Discount %
+                  <InfoTip helpKey="quotes.discount" />
+                </span>
+                <input
+                  aria-label="Discount percent"
+                  type="number"
+                  className="mt-1 w-full rounded-xl border px-2 py-1"
+                  value={
+                    line.list_unit_price_incl_paise
+                      ? Math.floor(
+                          ((line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 100) /
+                            line.list_unit_price_incl_paise,
+                        )
+                      : 0
+                  }
+                  onChange={(event) => {
+                    const list = line.list_unit_price_incl_paise || line.unit_price_incl_paise;
+                    const percent = Number(event.target.value);
+                    const next = Math.max(0, Math.round((list * (100 - percent)) / 100));
+                    setLines(
+                      lines.map((item, i) =>
+                        i === index
+                          ? {
+                              ...item,
+                              list_unit_price_incl_paise: list,
+                              unit_price_incl_paise: next,
+                            }
+                          : item,
+                      ),
+                    );
+                  }}
+                />
+                {line.list_unit_price_incl_paise ? (
+                  <span>
+                    {dealerPrices[line.variant_id]
+                      ? `Dealer price (${dealerPrices[line.variant_id].tierName})`
+                      : 'List'}{' '}
+                    {formatInrFromPaise(line.list_unit_price_incl_paise)}
+                    {((line.list_unit_price_incl_paise - line.unit_price_incl_paise) * 10000) /
+                      line.list_unit_price_incl_paise >
+                    discountBand
+                      ? ' · over the approval band'
+                      : ''}
+                  </span>
+                ) : null}
+              </div>
             </div>
           ))}
-          <button type="button" className="text-sm underline" onClick={() => setLines([...lines, emptyLine()])}>Add line</button>
+          <button
+            type="button"
+            className="text-sm underline"
+            onClick={() => setLines([...lines, emptyLine()])}
+          >
+            Add line
+          </button>
           {fieldErrors.lines && <p className="text-xs text-chilli">{fieldErrors.lines}</p>}
         </div>
-        <p className="mt-4 text-sm">Total {formatInrFromPaise(totals.total)}. {place === '36' || !place ? `CGST ${formatInrFromPaise(totals.cgst)} · SGST ${formatInrFromPaise(totals.sgst)}` : `IGST ${formatInrFromPaise(totals.igst)}`}. {amountInWords(totals.total)}</p>
-        <div data-testid="quote-actions" className="sticky bottom-16 z-10 mt-6 flex flex-wrap items-center gap-2 border-t border-ink/8 bg-white px-2 py-3 md:bottom-0">
-          <button type="button" className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream" disabled={Boolean(busy)} onClick={() => void run('save', save)}>{busyLabel('save', 'Save')}</button>
-          {quoteId && status === 'draft' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('submit', () => act('submit'))}>{busyLabel('submit', 'Submit', true)}</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="min-h-11 rounded-full bg-leaf px-4 text-sm text-white" disabled={Boolean(busy)} onClick={() => void run('approve', () => act('approve'))}>{busyLabel('approve', 'Approve')}</button>}
-          {quoteId && status === 'pending_approval' && role === 'owner' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why is this quotation rejected?'); if (reason) void run('reject', () => act('reject_quote', { reason })); }}>Reject</button>}
-          {quoteId && (status === 'draft' || status === 'approved') && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('send', () => act('send'))}>{busyLabel('send', 'Mark sent', true)}</button>}
-          {quoteId && status === 'sent' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('send_email', async () => {
-            const result = await callQuoteDesk({ action: 'send_email', id: quoteId });
-            notice(result.ok ? 'Email sent.' : deskFailure(result.error ?? 'Email not configured'), result.ok ? 'success' : 'error');
-          })}>{busyLabel('send_email', 'Send email', true)}</button>}
-          {token && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void navigator.clipboard.writeText(`Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`).then(() => notice('WhatsApp message copied.', 'success'))}>Copy WhatsApp</button>}
-          {token && <a className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm" href={`/quote/${token}`}>Open customer page</a>}
-          {quoteId && status === 'sent' && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('revise', () => act('revise'))}>Revise</button>}
-          {quoteId && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt('Why was this quotation lost?'); if (reason) void run('lost', () => act('lost', { reason })); }}>Mark lost</button>}
-          {quoteId && <button type="button" className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm" disabled={Boolean(busy)} onClick={() => void run('cancel', () => act('cancel'))}>Cancel</button>}
+        <p className="mt-4 text-sm">
+          Total {formatInrFromPaise(totals.total)}.{' '}
+          {place === '36' || !place
+            ? `CGST ${formatInrFromPaise(totals.cgst)} · SGST ${formatInrFromPaise(totals.sgst)}`
+            : `IGST ${formatInrFromPaise(totals.igst)}`}
+          . {amountInWords(totals.total)}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          <span>Sending</span>
+          <InfoTip helpKey="quotes.send" />
+          <span>Revise</span>
+          <InfoTip helpKey="quotes.revise" />
+        </div>
+        <div
+          data-testid="quote-actions"
+          className="sticky bottom-16 z-10 mt-6 flex flex-wrap items-center gap-2 border-t border-ink/8 bg-white px-2 py-3 md:bottom-0"
+        >
+          <button
+            type="button"
+            className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream"
+            disabled={Boolean(busy)}
+            onClick={() => void run('save', save)}
+          >
+            {busyLabel('save', 'Save')}
+          </button>
+          {quoteId && status === 'draft' && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => void run('submit', () => act('submit'))}
+            >
+              {busyLabel('submit', 'Submit', true)}
+            </button>
+          )}
+          {quoteId && status === 'pending_approval' && role === 'owner' && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full bg-leaf px-4 text-sm text-white"
+              disabled={Boolean(busy)}
+              onClick={() => void run('approve', () => act('approve'))}
+            >
+              {busyLabel('approve', 'Approve')}
+            </button>
+          )}
+          {quoteId && status === 'pending_approval' && role === 'owner' && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => {
+                const reason = window.prompt('Why is this quotation rejected?');
+                if (reason) void run('reject', () => act('reject_quote', { reason }));
+              }}
+            >
+              Reject
+            </button>
+          )}
+          {quoteId && (status === 'draft' || status === 'approved') && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => void run('send', () => act('send'))}
+            >
+              {busyLabel('send', 'Mark sent', true)}
+            </button>
+          )}
+          {quoteId && status === 'sent' && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() =>
+                void run('send_email', async () => {
+                  const result = await callQuoteDesk({ action: 'send_email', id: quoteId });
+                  notice(
+                    result.ok ? 'Email sent.' : deskFailure(result.error ?? 'Email not configured'),
+                    result.ok ? 'success' : 'error',
+                  );
+                })
+              }
+            >
+              {busyLabel('send_email', 'Send email', true)}
+            </button>
+          )}
+          {token && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(
+                    `Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`,
+                  )
+                  .then(() => notice('WhatsApp message copied.', 'success'))
+              }
+            >
+              Copy WhatsApp
+            </button>
+          )}
+          {token && (
+            <a
+              className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm"
+              href={`/quote/${token}`}
+            >
+              Open customer page
+            </a>
+          )}
+          {quoteId && status === 'sent' && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => void run('revise', () => act('revise'))}
+            >
+              Revise
+            </button>
+          )}
+          {quoteId && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => {
+                const reason = window.prompt('Why was this quotation lost?');
+                if (reason) void run('lost', () => act('lost', { reason }));
+              }}
+            >
+              Mark lost
+            </button>
+          )}
+          {quoteId && (
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              disabled={Boolean(busy)}
+              onClick={() => void run('cancel', () => act('cancel'))}
+            >
+              Cancel
+            </button>
+          )}
           <Status message={message} tone={tone} />
         </div>
       </AdminPage>

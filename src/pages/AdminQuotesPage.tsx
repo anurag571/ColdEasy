@@ -71,6 +71,7 @@ export function AdminQuotesPage() {
     <AdminLayout>
       <AdminPage
         title="Quotes"
+        pageKey="quotes"
         help="A quotation is not a tax invoice. Zoho Books issues the invoice later."
         actions={<Button variant="primary" type="button" onClick={() => { window.location.hash = '#/admin/quotes/new'; }}>New quotation</Button>}
       >

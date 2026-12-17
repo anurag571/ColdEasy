@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
 import { clearAdminReturn, takeAdminReturn } from '../lib/adminReturn';
 import { Logo } from '../components/Logo';
+import { PageHelp } from '../components/admin/ui/PageHelp';
 import { PasswordField, UsernameField } from '../components/admin/PasswordField';
 import { passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { navigate } from '../lib/router';
@@ -283,6 +284,7 @@ export const AdminAccountPage: React.FC = () => {
         <h1 className="font-heading font-bold text-lg text-ink mb-1">
           Staff account
         </h1>
+        <PageHelp pageKey="account" />
         <p className="text-xs text-ink-60 mb-6">
           For the ColdEasy team. Customers do not need an account.
         </p>

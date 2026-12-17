@@ -91,7 +91,7 @@ export function AdminAlertSettingsPage() {
   if (session.role !== 'owner' && session.role !== 'developer') {
     return (
       <AdminLayout>
-        <AdminPage title="Alert recipients">
+        <AdminPage title="Alert recipients" pageKey="alerts">
           <p className="text-sm text-ink">Only the owner can change alert recipients.</p>
           <a href="/#/admin/leads" className="mt-4 inline-block text-sm font-semibold text-leaf underline">
             Back to leads
@@ -103,7 +103,7 @@ export function AdminAlertSettingsPage() {
 
   return (
     <AdminLayout>
-    <AdminPage title="Alert recipients" help="On staging, alerts only go to the staging test address set by the developer.">
+    <AdminPage title="Alert recipients" pageKey="alerts" help="On staging, alerts only go to the staging test address set by the developer.">
       <div className="mt-6 space-y-6">
         {ROUTES.map((section) => (
           <RouteSection

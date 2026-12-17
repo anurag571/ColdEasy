@@ -46,7 +46,7 @@ export function AdminManualOrderPage() {
 
   return (
     <AdminLayout>
-      <AdminPage title="New manual order" help="A phone or WhatsApp sale at list price. A discount beyond the usual band needs a quotation.">
+      <AdminPage title="New manual order" pageKey="orders" help="A phone or WhatsApp sale at list price. A discount beyond the usual band needs a quotation.">
         <Card title="Order">
         <form className="grid max-w-xl gap-3 text-sm" onSubmit={(event) => {
           event.preventDefault();
