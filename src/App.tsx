@@ -27,6 +27,8 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { TrackOrderPage } from './pages/TrackOrderPage';
 import { PolicyPage } from './pages/PolicyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AdminThemeScope } from './components/admin/ui/adminTheme';
+import { ToastProvider } from './components/admin/ui/Toast';
 import { AdminAccountPage } from './pages/AdminAccountPage';
 import { AdminAlertSettingsPage } from './pages/AdminAlertSettingsPage';
 import { AdminInventoryPage } from './pages/AdminInventoryPage';
@@ -37,6 +39,9 @@ import { AdminManualOrderPage } from './pages/AdminManualOrderPage';
 import { AdminOrderPage } from './pages/AdminOrderPage';
 import { AdminOrdersPage } from './pages/AdminOrdersPage';
 import { AdminCustomersPage } from './pages/AdminCustomersPage';
+import { AdminDealerPage } from './pages/AdminDealerPage';
+import { AdminDealersPage } from './pages/AdminDealersPage';
+import { AdminDealerTiersPage } from './pages/AdminDealerTiersPage';
 import { QuotePage } from './pages/QuotePage';
 import { AdminLeadsPage } from './pages/AdminLeadsPage';
 import { AdminCouponsPage } from './pages/AdminCouponsPage';
@@ -139,6 +144,9 @@ function AppContent() {
       if (adminPath === '#/admin/coupons' || adminPath === '#admin/coupons' || adminPath.startsWith('#/admin/coupons/') || adminPath.startsWith('#admin/coupons/')) {
         return <AdminCouponsPage />;
       }
+      if (adminPath === '#/admin/settings/dealer-tiers' || adminPath === '#admin/settings/dealer-tiers') {
+        return <AdminDealerTiersPage />;
+      }
       if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
       if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
         const productSlug = decodeURIComponent(adminPath.split('/').pop() ?? '');
@@ -163,6 +171,10 @@ function AppContent() {
       if (adminPath === '#/admin/orders' || adminPath === '#admin/orders') return <AdminOrdersPage />;
       if (adminPath === '#/admin/orders/new') return <AdminManualOrderPage />;
       if (adminPath.startsWith('#/admin/orders/')) return <AdminOrderPage orderNo={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      if (adminPath === '#/admin/dealers' || adminPath === '#admin/dealers') return <AdminDealersPage />;
+      if (adminPath.startsWith('#/admin/dealers/') || adminPath.startsWith('#admin/dealers/')) {
+        return <AdminDealerPage organisationId={decodeURIComponent(adminPath.split('/').pop() ?? '')} />;
+      }
       if (adminPath === '#/admin/customers' || adminPath === '#admin/customers') return <AdminCustomersPage />;
       if (adminPath.startsWith('#/admin/customers/contact/')) return <AdminCustomersPage contactId={adminPath.split('/').pop()} />;
       if (adminPath.startsWith('#/admin/customers/org/')) return <AdminCustomersPage orgId={adminPath.split('/').pop()} />;
@@ -222,7 +234,15 @@ function AppContent() {
         </>
       )}
 
-      <main className="flex-1">{renderCurrentView()}</main>
+      <main className="flex-1">
+        {isAdminView ? (
+          <AdminThemeScope>
+            <ToastProvider>{renderCurrentView()}</ToastProvider>
+          </AdminThemeScope>
+        ) : (
+          renderCurrentView()
+        )}
+      </main>
 
       {!isCheckoutView && !isAdminView && (
         <>
@@ -235,7 +255,7 @@ function AppContent() {
       <TrackingDebugPanel />
       {!isAdminView && <WhatsAppFloatingButton />}
       {!isAdminView && <ThemeToggleFloatingButton />}
-      <CatalogueBadge />
+      {!isAdminView && <CatalogueBadge />}
     </div>
   );
 }

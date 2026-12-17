@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -10,9 +11,10 @@ type Settings = {
   lead_response_hours: number;
   pack_sla_hours: number;
   data_request_days: number;
+  quote_discount_percent: number;
 };
 
-const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24, data_request_days: 30 };
+const DEFAULTS: Settings = { low_stock_default: 2, lead_response_hours: 24, pack_sla_hours: 24, data_request_days: 30, quote_discount_percent: 10 };
 
 export function AdminShopSettingsPage() {
   const session = useAdminSession();
@@ -20,6 +22,9 @@ export function AdminShopSettingsPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  const toast = useAdminToast();
+  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
+  useEffect(() => { if (saved) toast(saved); }, [saved, toast]);
 
   useRememberAdminReturn(session.status);
 
@@ -27,7 +32,7 @@ export function AdminShopSettingsPage() {
     if (!supabase || session.status !== 'ready' || session.role !== 'owner') return;
     supabase
       .from('shop_settings')
-      .select('low_stock_default, lead_response_hours, pack_sla_hours, data_request_days')
+      .select('low_stock_default, lead_response_hours, pack_sla_hours, data_request_days, quote_discount_band_bps')
       .eq('id', 1)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
@@ -35,7 +40,15 @@ export function AdminShopSettingsPage() {
           setError(plainStaffError(queryError.message));
           return;
         }
-        if (data) setForm(data);
+        if (data) {
+          setForm({
+            low_stock_default: data.low_stock_default,
+            lead_response_hours: data.lead_response_hours,
+            pack_sla_hours: data.pack_sla_hours,
+            data_request_days: data.data_request_days,
+            quote_discount_percent: Math.round(data.quote_discount_band_bps / 100),
+          });
+        }
       });
   }, [session]);
 
@@ -45,7 +58,15 @@ export function AdminShopSettingsPage() {
     setBusy(true);
     setSaved('');
     setError('');
-    const { error: rpcError } = await supabase.rpc('admin_update_shop_settings', { p: form });
+    const { error: rpcError } = await supabase.rpc('admin_update_shop_settings', {
+      p: {
+        low_stock_default: form.low_stock_default,
+        lead_response_hours: form.lead_response_hours,
+        pack_sla_hours: form.pack_sla_hours,
+        data_request_days: form.data_request_days,
+        quote_discount_band_bps: form.quote_discount_percent * 100,
+      },
+    });
     setBusy(false);
     if (rpcError) {
       setError(plainStaffError(rpcError.message));
@@ -86,7 +107,7 @@ export function AdminShopSettingsPage() {
   return (
     <AdminLayout>
       <AdminPage title="Shop settings" help="These rules apply to the whole shop. Leave a field at its default unless you mean to change it.">
-        <form onSubmit={save} className="max-w-lg space-y-5">
+        <form onSubmit={save} className="max-w-lg space-y-5 rounded-2xl border border-ink/8 bg-white p-4 shadow-sm">
           <label className="block text-sm">
             Default low-stock level
             <input
@@ -127,6 +148,17 @@ export function AdminShopSettingsPage() {
             />
             <span className="mt-1 block text-xs text-ink-60">Days until a privacy request is due. Default {DEFAULTS.data_request_days}. Allowed 1 to 90.</span>
           </label>
+          <label className="block text-sm">
+            Quote discount before the owner must approve (%)
+            <input
+              id="quote-discount-band"
+              className="mt-1 w-full rounded-xl border border-ink/15 bg-cream px-3 py-2"
+              inputMode="numeric"
+              value={form.quote_discount_percent}
+              onChange={(event) => setForm({ ...form, quote_discount_percent: Number(event.target.value) })}
+            />
+            <span className="mt-1 block text-xs text-ink-60">A quotation line discounted more than this, measured from the dealer price when the buyer is a dealer, waits for the owner. Default {DEFAULTS.quote_discount_percent}%. Allowed 0 to 100.</span>
+          </label>
           <button
             type="button"
             className="rounded-full border border-ink/15 px-4 py-2 text-sm"
@@ -144,8 +176,6 @@ export function AdminShopSettingsPage() {
           >
             Rebuild site now
           </button>
-          {error && <p className="text-sm text-chilli">{error}</p>}
-          {saved && <p className="text-sm text-leaf">{saved}</p>}
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
             <button type="submit" className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy}>
               Save settings

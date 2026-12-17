@@ -24,6 +24,7 @@ export const INDIAN_STATES = [
   { name: 'Chhattisgarh', code: '22' },
   { name: 'Madhya Pradesh', code: '23' },
   { name: 'Gujarat', code: '24' },
+  { name: 'Dadra and Nagar Haveli and Daman and Diu', code: '26' },
   { name: 'Maharashtra', code: '27' },
   { name: 'Karnataka', code: '29' },
   { name: 'Goa', code: '30' },
@@ -31,8 +32,10 @@ export const INDIAN_STATES = [
   { name: 'Kerala', code: '32' },
   { name: 'Tamil Nadu', code: '33' },
   { name: 'Puducherry', code: '34' },
+  { name: 'Andaman and Nicobar Islands', code: '35' },
   { name: 'Telangana', code: '36' },
   { name: 'Andhra Pradesh', code: '37' },
+  { name: 'Ladakh', code: '38' },
 ] as const;
 
 export const GSTIN_STATE: Record<string, string> = Object.fromEntries(

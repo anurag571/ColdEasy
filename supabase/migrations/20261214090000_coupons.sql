@@ -1050,6 +1050,25 @@ begin
       'ship_overdue', (
         select count(*)::int from public.orders o
         where o.status = 'packed' and o.packed_at < now() - make_interval(hours => v_ship)
+      ),
+      'dealer_followups_due', (
+        select count(*)::int from public.dealer_profiles d
+        where d.next_follow_up_on <= (now() at time zone 'Asia/Kolkata')::date
+          and d.status <> 'terminated'
+      ),
+      'dealer_documents_expiring', (
+        select count(*)::int from (
+          select d.organisation_id from public.dealer_documents doc
+          join public.dealer_profiles d on d.organisation_id = doc.organisation_id
+          where doc.expires_on is not null
+            and doc.expires_on <= (now() at time zone 'Asia/Kolkata')::date + 30
+            and d.status <> 'terminated'
+          union
+          select d.organisation_id from public.dealer_profiles d
+          where d.agreement_end is not null
+            and d.agreement_end <= (now() at time zone 'Asia/Kolkata')::date + 30
+            and d.status <> 'terminated'
+        ) due
       )
     );
   end if;
@@ -1082,6 +1101,13 @@ begin
             select 1 from public.product_media m
             where m.product_id = p.id and m.role = 'main' and m.variant_id is null
           )
+      ),
+      'distributor_leads_unconverted', (
+        select count(*)::int from public.leads l
+        where l.type in ('distributor', 'partner')
+          and l.status not in ('qualified', 'won', 'lost', 'spam')
+          and l.created_at < now() - interval '7 days'
+          and not exists (select 1 from public.dealer_profiles d where d.source_lead_id = l.id)
       )
     );
   end if;

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
@@ -30,6 +31,8 @@ export function AdminAlertSettingsPage() {
   const session = useAdminSession();
   const [rows, setRows] = useState<Recipient[]>([]);
   const [error, setError] = useState('');
+  const toast = useAdminToast();
+  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
 
   useRememberAdminReturn(session.status);
 
@@ -101,7 +104,6 @@ export function AdminAlertSettingsPage() {
   return (
     <AdminLayout>
     <AdminPage title="Alert recipients" help="On staging, alerts only go to the staging test address set by the developer.">
-      {error && <p className="mt-4 text-sm text-chilli">{error}</p>}
       <div className="mt-6 space-y-6">
         {ROUTES.map((section) => (
           <RouteSection
@@ -188,7 +190,7 @@ function RouteSection({
   }
 
   return (
-    <section className="rounded-3xl border border-ink/10 bg-white p-5">
+    <section className="rounded-2xl border border-ink/8 bg-white p-5 shadow-sm">
       <h2 className="font-heading text-lg font-bold text-ink">{title}</h2>
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (

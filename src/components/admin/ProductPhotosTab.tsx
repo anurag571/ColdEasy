@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PHOTO_FULL_EDGE, PHOTO_THUMB_EDGE, photoSizeError, resizeToWebp } from '../../lib/productPhoto';
 import { guardMessage } from '../../lib/staffCopy';
 import { supabase } from '../../lib/supabase';
+import { Button } from './ui/primitives';
 
 export interface ProductPhoto {
   id: string;
@@ -42,6 +43,7 @@ export function ProductPhotosTab({
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [pending, setPending] = useState<Array<{ file: File; alt: string; preview: string; variantId: string }>>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   function publicUrl(path: string): string {
     return supabase?.storage.from('product-media').getPublicUrl(path).data.publicUrl ?? '';
@@ -158,26 +160,29 @@ export function ProductPhotosTab({
   return (
     <div className="space-y-4">
       {canWrite && (
-        <label
-          className="block rounded-2xl border border-dashed border-ink/20 p-4 text-sm"
+        <div
+          className="rounded-2xl border border-dashed border-ink/20 p-6 text-sm"
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
             event.preventDefault();
             void stage(Array.from(event.dataTransfer.files));
           }}
         >
-          Drop photos here, or choose files
+          <p>Drop photos here</p>
+          <Button type="button" variant="secondary" className="mt-3" onClick={() => fileInput.current?.click()}>Choose photos</Button>
+          <p className="mt-2 text-ink-60">JPG, PNG or WebP, up to 15 MB</p>
           <input
-            className="mt-2 block"
+            ref={fileInput}
+            className="hidden"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
             multiple
             onChange={(event) => {
               void stage(Array.from(event.target.files ?? []));
               event.target.value = '';
             }}
           />
-        </label>
+        </div>
       )}
       {pending.map((item, index) => (
         <div key={item.preview} className="grid gap-2 rounded-2xl border border-ink/10 p-3 sm:grid-cols-[96px_1fr]">

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { callOrderDesk } from '../lib/orderDesk';
@@ -24,6 +26,8 @@ export function AdminManualOrderPage() {
   const [shipping, setShipping] = useState(0);
   const [dispatchAfter, setDispatchAfter] = useState('full_payment');
   const [message, setMessage] = useState('');
+  const toast = useAdminToast();
+  useEffect(() => { if (message) toast(message, 'error'); }, [message, toast]);
 
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
@@ -43,6 +47,7 @@ export function AdminManualOrderPage() {
   return (
     <AdminLayout>
       <AdminPage title="New manual order" help="A phone or WhatsApp sale at list price. A discount beyond the usual band needs a quotation.">
+        <Card title="Order">
         <form className="grid max-w-xl gap-3 text-sm" onSubmit={(event) => {
           event.preventDefault();
           void callOrderDesk({
@@ -79,8 +84,8 @@ export function AdminManualOrderPage() {
           </label>
           <p>Preview {formatInrFromPaise(preview)}. The saved total is calculated again on the server.</p>
           <button className="min-h-11 rounded-full bg-leaf px-4 text-sm font-bold text-white" type="submit">Save order</button>
-          {message && <p>{message}</p>}
         </form>
+        </Card>
       </AdminPage>
     </AdminLayout>
   );

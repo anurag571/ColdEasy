@@ -94,7 +94,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$update product_variants set gst_rate_bps = 1800 where sku = 'CE-BOX'$$,
+  $$update product_variants set gst_rate_bps = 1800 where sku = 'CE-CRATE'$$,
   '42501', 'Only the owner can change MRP, GST, HSN or SKU',
   'operations cannot change GST'
 );
@@ -109,7 +109,7 @@ select throws_ok(
   'operations cannot change MRP'
 );
 select throws_ok(
-  $$update product_variants set sku = 'CE-BOX2' where sku = 'CE-BOX'$$,
+  $$update product_variants set sku = 'CE-CRATE2' where sku = 'CE-CRATE'$$,
   '42501', 'Only the owner can change MRP, GST, HSN or SKU',
   'operations cannot change SKU'
 );

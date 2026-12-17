@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { useTheme } from '../context/ThemeContext';
+import React, { useContext, useState } from 'react';
+import { ThemeContext } from '../context/ThemeContext';
 
 interface LogoProps {
   variant?: 'horizontal-color' | 'horizontal-reversed' | 'symbol';
   className?: string;
   height?: number; // min 36 for horizontal, 45 for symbol, or 32 when scrolled
   alt?: string;
+  /** Keep the chosen file even when the storefront theme is dark. */
+  lockVariant?: boolean;
 }
 
 export const Logo: React.FC<LogoProps> = ({
@@ -13,12 +15,13 @@ export const Logo: React.FC<LogoProps> = ({
   className = '',
   height = 40,
   alt = 'ColdEasy',
+  lockVariant = false,
 }) => {
   const [hasError, setHasError] = useState(false);
-  const { theme } = useTheme();
+  const theme = useContext(ThemeContext)?.theme ?? 'light';
 
   let effectiveVariant = variant;
-  if (variant === 'horizontal-color' && theme === 'dark') {
+  if (!lockVariant && variant === 'horizontal-color' && theme === 'dark') {
     effectiveVariant = 'horizontal-reversed';
   }
 
@@ -46,7 +49,7 @@ export const Logo: React.FC<LogoProps> = ({
       src={src}
       alt={alt}
       style={{ height: `${height}px`, width: 'auto' }}
-      className={`object-contain transition-all duration-250 select-none ${className}`}
+      className={`object-contain select-none shadow-none ${className}`}
       onError={() => setHasError(true)}
       loading="eager"
     />

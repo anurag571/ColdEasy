@@ -38,6 +38,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Quotes', hash: '#/admin/quotes', roles: ['owner', 'operations', 'support'], icon: FileText },
   { label: 'Orders', hash: '#/admin/orders', roles: ['owner', 'operations', 'support'], icon: Truck },
   { label: 'Customers', hash: '#/admin/customers', roles: ['owner', 'operations', 'support'], icon: Building2 },
+  { label: 'Dealers', hash: '#/admin/dealers', roles: ['owner', 'operations', 'marketing', 'support'], icon: Store },
   { label: 'Products', hash: '#/admin/products', roles: ['owner', 'operations', 'marketing', 'support'], icon: Package },
   { label: 'Coupons', hash: '#/admin/coupons', roles: ['owner', 'operations', 'marketing', 'support'], icon: Ticket },
   { label: 'Inventory', hash: '#/admin/inventory', roles: ['owner', 'operations', 'support'], icon: ClipboardList },
@@ -52,6 +53,7 @@ export const ADMIN_NAV: NavItem[] = [
     children: [
       { label: 'Alerts', hash: '#/admin/settings/alerts', roles: ['owner'], icon: Bell },
       { label: 'Shop settings', hash: '#/admin/settings/shop', roles: ['owner'], icon: Store },
+      { label: 'Dealer tiers', hash: '#/admin/settings/dealer-tiers', roles: ['owner'], icon: Store },
     ],
   },
 ];

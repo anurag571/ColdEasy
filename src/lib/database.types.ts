@@ -527,6 +527,263 @@ export type Database = {
           },
         ];
       };
+      dealer_documents: {
+        Row: {
+          created_at: string;
+          expires_on: string | null;
+          id: string;
+          kind: string;
+          organisation_id: string;
+          storage_path: string;
+          uploaded_by: string | null;
+          verified_at: string | null;
+          verified_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_on?: string | null;
+          id?: string;
+          kind: string;
+          organisation_id: string;
+          storage_path: string;
+          uploaded_by?: string | null;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          expires_on?: string | null;
+          id?: string;
+          kind?: string;
+          organisation_id?: string;
+          storage_path?: string;
+          uploaded_by?: string | null;
+          verified_at?: string | null;
+          verified_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dealer_documents_organisation_id_fkey';
+            columns: ['organisation_id'];
+            isOneToOne: false;
+            referencedRelation: 'organisations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_documents_uploaded_by_fkey';
+            columns: ['uploaded_by'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_documents_verified_by_fkey';
+            columns: ['verified_by'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      dealer_notes: {
+        Row: {
+          body: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          kind: string;
+          organisation_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind: string;
+          organisation_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind?: string;
+          organisation_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dealer_notes_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_notes_organisation_id_fkey';
+            columns: ['organisation_id'];
+            isOneToOne: false;
+            referencedRelation: 'organisations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      dealer_price_tiers: {
+        Row: {
+          created_at: string;
+          discount_bps: number;
+          id: string;
+          is_active: boolean;
+          name: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          discount_bps: number;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          discount_bps?: number;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      dealer_profiles: {
+        Row: {
+          account_manager_id: string | null;
+          agreement_end: string | null;
+          agreement_start: string | null;
+          created_at: string;
+          credit_days: number;
+          is_exclusive: boolean;
+          next_follow_up_on: string | null;
+          onboarded_on: string | null;
+          organisation_id: string;
+          price_tier_id: string | null;
+          security_deposit_paise: number;
+          source_lead_id: string | null;
+          status: Database['public']['Enums']['dealer_status'];
+          terminated_on: string | null;
+          termination_reason: string | null;
+          territory_districts: string[];
+          territory_state_codes: string[];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_manager_id?: string | null;
+          agreement_end?: string | null;
+          agreement_start?: string | null;
+          created_at?: string;
+          credit_days?: number;
+          is_exclusive?: boolean;
+          next_follow_up_on?: string | null;
+          onboarded_on?: string | null;
+          organisation_id: string;
+          price_tier_id?: string | null;
+          security_deposit_paise?: number;
+          source_lead_id?: string | null;
+          status?: Database['public']['Enums']['dealer_status'];
+          terminated_on?: string | null;
+          termination_reason?: string | null;
+          territory_districts?: string[];
+          territory_state_codes: string[];
+          updated_at?: string;
+        };
+        Update: {
+          account_manager_id?: string | null;
+          agreement_end?: string | null;
+          agreement_start?: string | null;
+          created_at?: string;
+          credit_days?: number;
+          is_exclusive?: boolean;
+          next_follow_up_on?: string | null;
+          onboarded_on?: string | null;
+          organisation_id?: string;
+          price_tier_id?: string | null;
+          security_deposit_paise?: number;
+          source_lead_id?: string | null;
+          status?: Database['public']['Enums']['dealer_status'];
+          terminated_on?: string | null;
+          termination_reason?: string | null;
+          territory_districts?: string[];
+          territory_state_codes?: string[];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dealer_profiles_account_manager_id_fkey';
+            columns: ['account_manager_id'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_profiles_organisation_id_fkey';
+            columns: ['organisation_id'];
+            isOneToOne: true;
+            referencedRelation: 'organisations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_profiles_price_tier_id_fkey';
+            columns: ['price_tier_id'];
+            isOneToOne: false;
+            referencedRelation: 'dealer_price_tiers';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_profiles_source_lead_id_fkey';
+            columns: ['source_lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      dealer_tier_prices: {
+        Row: {
+          price_paise: number;
+          tier_id: string;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          price_paise: number;
+          tier_id: string;
+          variant_id: string;
+        };
+        Update: {
+          price_paise?: number;
+          tier_id?: string;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'dealer_tier_prices_tier_id_fkey';
+            columns: ['tier_id'];
+            isOneToOne: false;
+            referencedRelation: 'dealer_price_tiers';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_tier_prices_variant_id_fkey';
+            columns: ['variant_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       export_log: {
         Row: {
           actor_id: string | null;
@@ -2276,10 +2533,57 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      dealer_register: {
+        Row: {
+          account_manager_id: string | null;
+          account_manager_name: string | null;
+          agreement_end: string | null;
+          agreement_start: string | null;
+          credit_days: number | null;
+          fy_sales_paise: number | null;
+          gstin: string | null;
+          is_exclusive: boolean | null;
+          last_order_on: string | null;
+          name: string;
+          next_follow_up_on: string | null;
+          onboarded_on: string | null;
+          organisation_id: string;
+          price_tier_id: string | null;
+          primary_contact_mobile: string | null;
+          primary_contact_name: string | null;
+          security_deposit_paise: number | null;
+          source_lead_id: string | null;
+          status: Database['public']['Enums']['dealer_status'];
+          territory_districts: string[];
+          territory_state_codes: string[];
+          tier_name: string | null;
+          type: Database['public']['Enums']['org_type'];
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: 'dealer_profiles_organisation_id_fkey';
+            columns: ['organisation_id'];
+            isOneToOne: true;
+            referencedRelation: 'organisations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'dealer_profiles_source_lead_id_fkey';
+            columns: ['source_lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Functions: {
       accept_quote: { Args: { p: Json; p_token: string }; Returns: Json };
+      admin_add_dealer_note: {
+        Args: { p_actor: string; p_body: string; p_kind: string; p_org: string };
+        Returns: string;
+      };
       admin_add_order_note: {
         Args: { p_actor: string; p_body: string; p_order_no: string; p_visible: boolean };
         Returns: undefined;
@@ -2323,11 +2627,17 @@ export type Database = {
         Returns: Json;
       };
       admin_cancel_quote: { Args: { p_actor: string; p_id: string }; Returns: undefined };
+      admin_convert_lead_to_dealer: { Args: { p_actor: string; p_lead: string }; Returns: string };
       admin_coupon_detail: { Args: { p_id: string }; Returns: Json };
       admin_coupon_list: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_create_dealer: { Args: { p: Json; p_actor: string }; Returns: Json };
       admin_create_manual_order: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_create_product: { Args: { p: Json }; Returns: string };
       admin_customer_360: { Args: { p_actor: string; p_contact: string }; Returns: Json };
+      admin_ensure_dealer_contact: {
+        Args: { p_actor: string; p_mobile: string; p_name: string; p_org: string };
+        Returns: string;
+      };
       admin_environment: { Args: Record<PropertyKey, never>; Returns: string };
       admin_erase_contact: {
         Args: { p_contact_id: string; p_request_id: string };
@@ -2335,6 +2645,7 @@ export type Database = {
       };
       admin_export_contact_data: { Args: { p_contact_id: string }; Returns: Json };
       admin_export_contacts: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_export_dealers: { Args: { p_actor: string }; Returns: Json };
       admin_export_leads: { Args: { p_from: string; p_to: string; p_type: string }; Returns: Json };
       admin_export_orders: {
         Args: { p_actor: string; p_from: string; p_to: string };
@@ -2405,6 +2716,7 @@ export type Database = {
         Args: { p_action: string; p_actor: string; p_reason: string; p_row_id: string };
         Returns: undefined;
       };
+      admin_register_dealer_document: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_reject_payment: {
         Args: { p_actor: string; p_payment: string; p_reason: string };
         Returns: undefined;
@@ -2425,11 +2737,17 @@ export type Database = {
         Returns: string;
       };
       admin_revise_quote: { Args: { p_actor: string; p_id: string }; Returns: string };
+      admin_save_dealer: { Args: { p: Json; p_actor: string }; Returns: string };
+      admin_save_dealer_tier: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_save_product_specs: {
         Args: { p_product_id: string; p_specs: Json };
         Returns: undefined;
       };
       admin_save_quote: { Args: { p: Json; p_actor: string }; Returns: string };
+      admin_set_dealer_status: {
+        Args: { p_actor: string; p_org: string; p_reason: string; p_status: string };
+        Returns: Json;
+      };
       admin_set_follow_up: { Args: { p_at: string; p_lead_id: string }; Returns: undefined };
       admin_set_lead_status: {
         Args: { p_lead_id: string; p_lost_reason: string; p_status: string };
@@ -2460,6 +2778,7 @@ export type Database = {
       admin_update_shop_settings: { Args: { p: Json }; Returns: undefined };
       admin_upsert_organisation: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_upsert_site: { Args: { p: Json; p_actor: string }; Returns: string };
+      admin_verify_dealer_document: { Args: { p_actor: string; p_id: string }; Returns: undefined };
       admin_verify_payment: { Args: { p_actor: string; p_payment: string }; Returns: undefined };
       alert_environment: { Args: Record<PropertyKey, never>; Returns: string };
       attach_razorpay_order: {
@@ -2482,6 +2801,57 @@ export type Database = {
       };
       coupon_preview: { Args: { p: Json }; Returns: Json };
       create_checkout_order: { Args: { p: Json }; Returns: Json };
+      dealer_quote_prices: {
+        Args: { p_org: string };
+        Returns: {
+          price_error: string;
+          price_paise: number;
+          sku: string;
+          tier_name: string;
+          variant_id: string;
+        }[];
+      };
+      demo_add_lead_note: {
+        Args: { p_actor: string; p_body: string; p_kind: string; p_lead: string };
+        Returns: undefined;
+      };
+      demo_assign_lead: {
+        Args: { p_actor: string; p_lead: string; p_owner: string };
+        Returns: undefined;
+      };
+      demo_backdate_lead: {
+        Args: { p_actor: string; p_at: string; p_lead: string };
+        Returns: undefined;
+      };
+      demo_clear: { Args: { p_actor: string }; Returns: Json };
+      demo_drop_seed_agreements: { Args: { p_actor: string }; Returns: number };
+      demo_expire_quote: { Args: { p_actor: string; p_id: string }; Returns: undefined };
+      demo_ledger_adjust: {
+        Args: { p_actor: string; p_delta: number; p_note: string; p_reason: string; p_sku: string };
+        Returns: boolean;
+      };
+      demo_link_quote_lead: {
+        Args: { p_actor: string; p_lead: string; p_quote: string };
+        Returns: undefined;
+      };
+      demo_seed_agreement: { Args: { p_actor: string; p_org: string }; Returns: undefined };
+      demo_set_follow_up: {
+        Args: { p_actor: string; p_at: string; p_lead: string };
+        Returns: undefined;
+      };
+      demo_set_lead_status: {
+        Args: { p_actor: string; p_lead: string; p_lost_reason: string; p_status: string };
+        Returns: undefined;
+      };
+      demo_set_low_stock: {
+        Args: { p_actor: string; p_level: number; p_sku: string };
+        Returns: number;
+      };
+      demo_set_request_due: {
+        Args: { p_actor: string; p_due: string; p_lead: string };
+        Returns: undefined;
+      };
+      demo_skip_lead_alerts: { Args: { p_actor: string; p_lead: string }; Returns: number };
       expire_unpaid_orders: { Args: Record<PropertyKey, never>; Returns: number };
       find_order_token: { Args: { p_mobile_e164: string; p_order_no: string }; Returns: string };
       finish_lead_alert: {
@@ -2539,6 +2909,7 @@ export type Database = {
       data_request_status: 'open' | 'verifying_identity' | 'in_progress' | 'done' | 'rejected';
       data_request_type:
         'access' | 'correction' | 'erasure' | 'withdraw_consent' | 'grievance' | 'other';
+      dealer_status: 'applicant' | 'onboarding' | 'active' | 'suspended' | 'terminated';
       lead_status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost' | 'spam';
       lead_type:
         | 'signup'
@@ -2713,6 +3084,7 @@ export const Constants = {
         'grievance',
         'other',
       ],
+      dealer_status: ['applicant', 'onboarding', 'active', 'suspended', 'terminated'],
       lead_status: ['new', 'contacted', 'qualified', 'won', 'lost', 'spam'],
       lead_type: [
         'signup',

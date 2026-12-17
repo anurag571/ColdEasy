@@ -93,14 +93,19 @@ select pg_temp.reset_actor();
 -- ---------------------------------------------------------------------------
 -- Owner
 -- ---------------------------------------------------------------------------
+select set_config('rls.lead_count', (select count(*)::text from leads), true);
+select set_config('rls.admin_count', (select count(*)::text from admin_users), true);
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
-select is((select count(*) from leads), 2::bigint, 'owner sees all leads');
-select is((select count(*) from admin_users), 5::bigint, 'owner sees the team');
+select is((select count(*) from leads), current_setting('rls.lead_count')::bigint, 'owner sees all leads');
+select is((select count(*) from admin_users), current_setting('rls.admin_count')::bigint, 'owner sees the team');
 select lives_ok($$update product_variants set price_paise = 300000 where sku = 'CE-BOX'$$, 'owner can make a big price change');
 select lives_ok($$update products set is_published = false where slug = 'coldeasy-mushroom-maker'$$, 'owner can unpublish');
 update orders set status = 'paid' where id = '00000000-0000-0000-0000-0000000000e1';
 select is((select status::text from orders where id = '00000000-0000-0000-0000-0000000000e1'),
   'pending_payment', 'even the owner cannot mark an order paid through the API');
+select pg_temp.reset_actor();
+update admin_users set is_active = false where role = 'owner' and id <> '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 select throws_ok($$update admin_users set is_active = false where id = '00000000-0000-0000-0000-0000000000a1'$$,
   null, 'Cannot remove the last active owner', 'the last owner cannot be deactivated');
 select pg_temp.reset_actor();
@@ -115,7 +120,7 @@ select throws_ok($$update product_variants set price_paise = 200000 where sku = 
   '42501', null, 'operations cannot move price by more than 10%');
 select throws_ok($$update product_variants set mrp_paise = 600000 where sku = 'CE-BOX'$$,
   '42501', null, 'operations cannot change MRP');
-select is((select count(*) from leads), 2::bigint, 'operations sees all leads');
+select is((select count(*) from leads), current_setting('rls.lead_count')::bigint, 'operations sees all leads');
 update orders set status = 'dispatched' where id = '00000000-0000-0000-0000-0000000000e1';
 select is((select status::text from orders where id = '00000000-0000-0000-0000-0000000000e1'),
   'pending_payment', 'a direct order update from operations does nothing');
@@ -143,7 +148,7 @@ select pg_temp.reset_actor();
 -- ---------------------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a4');
 select is((select count(*) from leads), 1::bigint, 'support sees only leads assigned to them');
-select is((select count(*) from orders), 1::bigint, 'support can read orders');
+select is((select count(*) from orders where id = '00000000-0000-0000-0000-0000000000e1'), 1::bigint, 'support can read orders');
 update orders set courier = 'X';
 select is((select courier from orders where id = '00000000-0000-0000-0000-0000000000e1'), null, 'support cannot update orders (update hits no rows)');
 select pg_temp.reset_actor();
@@ -151,12 +156,13 @@ select pg_temp.reset_actor();
 -- ---------------------------------------------------------------------------
 -- Developer: no production access unless break-glass; owner-level on staging
 -- ---------------------------------------------------------------------------
+update app.settings set environment = 'production';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a5');
 select is((select count(*) from leads), 0::bigint, 'developer has no access in production');
 select pg_temp.reset_actor();
 update app.settings set environment = 'staging';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a5');
-select is((select count(*) from leads), 2::bigint, 'developer acts as owner on staging');
+select is((select count(*) from leads), current_setting('rls.lead_count')::bigint, 'developer acts as owner on staging');
 select pg_temp.reset_actor();
 
 -- ---------------------------------------------------------------------------

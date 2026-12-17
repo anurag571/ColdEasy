@@ -4,6 +4,7 @@ import { AdminHomePage } from './AdminHomePage';
 import { supabase } from '../lib/supabase';
 import { authRedirectOutcome, needsPassword, setNeedsPassword } from '../lib/authRedirect';
 import { clearAdminReturn, takeAdminReturn } from '../lib/adminReturn';
+import { Logo } from '../components/Logo';
 import { PasswordField, UsernameField } from '../components/admin/PasswordField';
 import { passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { navigate } from '../lib/router';
@@ -273,8 +274,13 @@ export const AdminAccountPage: React.FC = () => {
 
   return (
     <div className="w-full min-h-[70vh] bg-sand py-16 px-4 sm:px-6 flex items-center justify-center">
-      <div className="w-full max-w-md bg-cream rounded-[28px] p-8 sm:p-10 border border-ink/10 shadow-lg">
-        <h1 className="font-heading font-bold text-lg uppercase tracking-wider text-ink mb-1">
+      <div className="w-full max-w-md">
+        <div className="mb-4 flex items-center justify-center gap-2">
+          <Logo variant="horizontal-color" height={36} lockVariant />
+          <span className="text-xs text-ink-40">Admin</span>
+        </div>
+      <div className="w-full bg-white rounded-2xl p-8 sm:p-10 border border-ink/8 shadow-sm">
+        <h1 className="font-heading font-bold text-lg text-ink mb-1">
           Staff account
         </h1>
         <p className="text-xs text-ink-60 mb-6">
@@ -430,6 +436,7 @@ export const AdminAccountPage: React.FC = () => {
           </form>
         )}
 
+      </div>
       </div>
     </div>
   );

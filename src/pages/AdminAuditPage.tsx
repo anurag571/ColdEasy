@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
+import { Button, Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
@@ -24,7 +26,7 @@ export function AdminAuditPage() {
   const [table, setTable] = useState('product_variants');
   const [rowId, setRowId] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
-  const [error, setError] = useState('');
+  const toast = useAdminToast();
 
   async function search() {
     if (!supabase) return;
@@ -38,7 +40,7 @@ export function AdminAuditPage() {
       p_offset: 0,
     });
     if (rpcError) {
-      setError(guardMessage(rpcError.message));
+      toast(guardMessage(rpcError.message), 'error');
       return;
     }
     setRows((data ?? []) as Row[]);
@@ -50,18 +52,19 @@ export function AdminAuditPage() {
     <AdminLayout>
       <AdminPage title="Audit" help="What changed, who did it, and the columns before and after.">
         <div className="mb-4 flex flex-wrap gap-2">
-          <input className="rounded-xl border px-3 py-2 text-sm" value={table} onChange={(event) => setTable(event.target.value)} placeholder="Table" />
-          <input className="rounded-xl border px-3 py-2 text-sm" value={rowId} onChange={(event) => setRowId(event.target.value)} placeholder="Row id" />
-          <button type="button" className="rounded-full bg-leaf px-4 py-2 text-sm text-white" onClick={search}>Search</button>
-          {owner && <button type="button" className="rounded-full border px-4 py-2 text-sm" onClick={search}>Export logged on the server</button>}
+          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={table} onChange={(event) => setTable(event.target.value)} placeholder="Table" />
+          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={rowId} onChange={(event) => setRowId(event.target.value)} placeholder="Row id" />
+          <Button variant="primary" type="button" onClick={search}>Search</Button>
+          {owner && <Button variant="secondary" type="button" onClick={search}>Export logged on the server</Button>}
         </div>
-        {error && <p className="mb-3 text-sm text-chilli">{error}</p>}
         <ul className="space-y-3">
           {rows.map((row) => (
-            <li key={`${row.at}-${row.row_id}-${row.action}`} className="rounded-2xl border border-ink/10 p-3 text-sm">
-              <p>{row.at} · {row.actor_name ?? 'Unknown'} ({row.actor_role}) · {row.table_name} · {row.action}</p>
-              <p className="text-ink-60">{row.changed_columns.join(', ') || 'No column diff'}</p>
-              <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify({ before: row.before, after: row.after }, null, 2)}</pre>
+            <li key={`${row.at}-${row.row_id}-${row.action}`}>
+              <Card>
+                <p>{row.at} · {row.actor_name ?? 'Unknown'} ({row.actor_role}) · {row.table_name} · {row.action}</p>
+                <p className="text-ink-60">{row.changed_columns.join(', ') || 'No column diff'}</p>
+                <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify({ before: row.before, after: row.after }, null, 2)}</pre>
+              </Card>
             </li>
           ))}
         </ul>

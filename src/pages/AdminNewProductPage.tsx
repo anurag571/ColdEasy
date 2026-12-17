@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { useAdminToast } from '../components/admin/ui/Toast';
 import { GST_RATE_OPTIONS, hsnProblem, slugFromName, slugProblem } from '../lib/productDraft';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
@@ -32,6 +33,8 @@ export function AdminNewProductPage() {
   const [height, setHeight] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const toast = useAdminToast();
+  useEffect(() => { if (error) toast(error, 'error'); }, [error, toast]);
 
   const link = slugEdited ? slug : slugFromName(name);
   const linkProblem = useMemo(() => slugProblem(link), [link]);
@@ -92,7 +95,7 @@ export function AdminNewProductPage() {
   return (
     <AdminLayout>
       <AdminPage title="New product" help="It stays hidden until the owner publishes it.">
-        <div className="grid max-w-2xl gap-3">
+        <div className="grid max-w-2xl gap-3 rounded-2xl border border-ink/8 bg-white p-4 shadow-sm">
           <label className="text-sm">Name
             <input className="mt-1 w-full rounded-xl border px-3 py-2" value={name} onChange={(event) => setName(event.target.value)} />
           </label>
@@ -163,8 +166,7 @@ export function AdminNewProductPage() {
             <label className="text-sm">Width mm<input className="mt-1 w-full rounded-xl border px-3 py-2" inputMode="numeric" value={width} onChange={(event) => setWidth(event.target.value)} /></label>
             <label className="text-sm">Height mm<input className="mt-1 w-full rounded-xl border px-3 py-2" inputMode="numeric" value={height} onChange={(event) => setHeight(event.target.value)} /></label>
           </div>
-          {error && <p className="text-sm text-chilli">{error}</p>}
-          <button type="button" className="w-fit rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={saving || Boolean(linkProblem)} onClick={() => void create()}>
+          <button type="button" className="min-h-11 w-fit rounded-full bg-leaf px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={saving || Boolean(linkProblem)} onClick={() => void create()}>
             {saving ? 'Creating…' : 'Create product'}
           </button>
         </div>
