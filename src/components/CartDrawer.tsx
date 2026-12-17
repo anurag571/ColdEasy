@@ -4,10 +4,18 @@ import { useCart } from '../context/CartContext';
 import { ImagePlaceholder } from './ImagePlaceholder';
 import { useLanguage } from '../context/LanguageContext';
 import { navigate } from '../lib/router';
+import { CartOffer } from './CartOffer';
 
 export const CartDrawer: React.FC = () => {
-  const { items, isCartOpen, setIsCartOpen, updateQuantity, removeFromCart, subtotal, totalItems } =
-    useCart();
+  const {
+    items,
+    isCartOpen,
+    setIsCartOpen,
+    updateQuantity,
+    removeFromCart,
+    subtotalPaise,
+    totalItems,
+  } = useCart();
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -162,12 +170,7 @@ export const CartDrawer: React.FC = () => {
           {/* Drawer Footer */}
           {items.length > 0 && (
             <div className="p-5 sm:p-6 bg-sand/40 border-t border-ink/10 space-y-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-ink-60">{t('cart.subtotal')}</span>
-                <span className="font-heading font-bold text-lg text-ink">
-                  ₹{subtotal.toLocaleString('en-IN')}
-                </span>
-              </div>
+              <CartOffer items={items} subtotalPaise={subtotalPaise} />
 
               <p className="text-xs text-ink-40 text-center">
                 Shipping and taxes calculated at checkout

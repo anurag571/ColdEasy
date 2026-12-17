@@ -2,17 +2,23 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useCart } from '../context/CartContext';
 import { Logo } from '../components/Logo';
 import { PlaceholderPill } from '../components/PlaceholderPill';
-import {
-  lookupPincode,
-  EMI_THRESHOLD,
-  INDIAN_STATES_AND_UTS,
-} from '../data/mock';
+import { lookupPincode, EMI_THRESHOLD, INDIAN_STATES_AND_UTS } from '../data/mock';
 import { CheckoutTotals } from '../components/CheckoutTotals';
 import { formatInrFromPaise } from '../lib/format';
 import { quoteTotals, rupeesFromPaise } from '../lib/pricing';
-import { clearCoupon, readCoupon } from '../lib/couponSession';
-import { loadRazorpay, previewCoupon, startCheckout, verifyCheckout, type CheckoutReady } from '../lib/checkoutClient';
-import { TurnstileWidget, turnstileRequired, type TurnstileHandle } from '../components/TurnstileWidget';
+import { clearCoupon, readCoupon, saveCoupon } from '../lib/couponSession';
+import {
+  loadRazorpay,
+  previewCoupon,
+  startCheckout,
+  verifyCheckout,
+  type CheckoutReady,
+} from '../lib/checkoutClient';
+import {
+  TurnstileWidget,
+  turnstileRequired,
+  type TurnstileHandle,
+} from '../components/TurnstileWidget';
 import { track } from '../lib/track';
 import { waLink, handleWaClick } from '../lib/wa';
 import { useLanguage } from '../context/LanguageContext';
@@ -30,9 +36,17 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+function previewMobile(mobile: string): string | undefined {
+  let digits = mobile.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/.test(digits) ? mobile : undefined;
+}
+
 export const CheckoutPage: React.FC = () => {
   const { t } = useLanguage();
-  const { items, subtotal, totalItems, clearCart, removeSkus, setShownPrices, droppedNotice } = useCart();
+  const { items, subtotal, totalItems, clearCart, removeSkus, setShownPrices, droppedNotice } =
+    useCart();
   const turnstileRef = useRef<TurnstileHandle>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [orderUpdates, setOrderUpdates] = useState(false);
@@ -180,9 +194,11 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
     const result = await previewCoupon(
-      items.filter((item) => item.unitPaise != null).map((item) => ({ sku: item.sku, qty: item.quantity })),
+      items
+        .filter((item) => item.unitPaise != null)
+        .map((item) => ({ sku: item.sku, qty: item.quantity })),
       code,
-      mobile,
+      previewMobile(mobile),
     );
     if (result.ok === false) {
       setCouponCode('');
@@ -191,6 +207,7 @@ export const CheckoutPage: React.FC = () => {
       setCouponNote(result.message);
       return;
     }
+    saveCoupon(code);
     setCouponCode(code);
     setCouponDiscount(result.discount_paise);
     setCouponTotal(result.new_total_paise);
@@ -215,8 +232,12 @@ export const CheckoutPage: React.FC = () => {
   );
   const discountPaise = couponCode ? couponDiscount : 0;
   const shippingPaise =
-    couponCode && couponTotal != null ? couponTotal - (quote.subtotalPaise - discountPaise) : quote.shippingPaise;
-  const displayPaise = pendingOrder?.amount_paise ?? (couponCode && couponTotal != null ? couponTotal : quote.totalPaise);
+    couponCode && couponTotal != null
+      ? couponTotal - (quote.subtotalPaise - discountPaise)
+      : quote.shippingPaise;
+  const displayPaise =
+    pendingOrder?.amount_paise ??
+    (couponCode && couponTotal != null ? couponTotal : quote.totalPaise);
   const totalAmount = rupeesFromPaise(displayPaise);
   const isEmiAvailable = totalAmount >= EMI_THRESHOLD;
 
@@ -232,7 +253,11 @@ export const CheckoutPage: React.FC = () => {
       name: 'ColdEasy',
       order_id: order.razorpay_order_id,
       prefill: order.prefill,
-      handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+      handler: async (response: {
+        razorpay_order_id: string;
+        razorpay_payment_id: string;
+        razorpay_signature: string;
+      }) => {
         const verified = await verifyCheckout({
           order_token: order.order_token,
           razorpay_order_id: response.razorpay_order_id,
@@ -262,7 +287,8 @@ export const CheckoutPage: React.FC = () => {
     setPayError('');
     try {
       const stillPending =
-        pendingOrder && (!pendingOrder.expires_at || new Date(pendingOrder.expires_at).getTime() > Date.now());
+        pendingOrder &&
+        (!pendingOrder.expires_at || new Date(pendingOrder.expires_at).getTime() > Date.now());
       if (stillPending && pendingOrder) {
         await openRazorpay(pendingOrder);
         return;
@@ -303,13 +329,20 @@ export const CheckoutPage: React.FC = () => {
           setCheckoutClosed(true);
           setPayError('checkout.not_open');
         } else if (result.error === 'price_changed') {
-          setShownPrices((result.prices ?? []).map((price) => ({ sku: price.sku, pricePaise: price.price_paise })));
+          setShownPrices(
+            (result.prices ?? []).map((price) => ({
+              sku: price.sku,
+              pricePaise: price.price_paise,
+            })),
+          );
           setPendingOrder(null);
           setPayError('checkout.price_changed');
         } else if (result.error === 'out_of_stock' || result.error === 'not_sellable') {
           removeSkus(result.skus ?? []);
           setPendingOrder(null);
-          setPayError(result.error === 'out_of_stock' ? 'checkout.out_of_stock' : 'checkout.not_sellable');
+          setPayError(
+            result.error === 'out_of_stock' ? 'checkout.out_of_stock' : 'checkout.not_sellable',
+          );
         } else if (result.status === 0 || result.status === 502 || result.status >= 500) {
           setPayError('checkout.payment_unavailable');
         } else setPayError('checkout.pay_incomplete');
@@ -579,7 +612,9 @@ export const CheckoutPage: React.FC = () => {
                       />
                       <span className="text-xs text-ink font-medium">
                         {t('checkout.consent')}{' '}
-                        <a href="/privacy" className="text-leaf underline">{t('footer.privacy')}</a>
+                        <a href="/privacy" className="text-leaf underline">
+                          {t('footer.privacy')}
+                        </a>
                       </span>
                     </label>
                     <label className="flex items-center gap-2.5 cursor-pointer">
@@ -589,7 +624,9 @@ export const CheckoutPage: React.FC = () => {
                         onChange={(e) => setSendWhatsAppUpdates(e.target.checked)}
                         className="w-4 h-4 accent-leaf rounded"
                       />
-                      <span className="text-xs text-ink font-medium">{t('checkout.wa_updates')}</span>
+                      <span className="text-xs text-ink font-medium">
+                        {t('checkout.wa_updates')}
+                      </span>
                     </label>
                     {contactError === 'checkout.err.consent' && (
                       <p className="text-xs text-chilli">{t(contactError)}</p>
@@ -748,7 +785,9 @@ export const CheckoutPage: React.FC = () => {
                       <div className="pt-1">
                         {isServiceable ? (
                           <div className="p-3 rounded-2xl bg-leaf-light/50 border border-leaf/20 flex items-center justify-between text-xs">
-                            <span className="text-leaf font-semibold">{t('checkout.serviceable')}</span>
+                            <span className="text-leaf font-semibold">
+                              {t('checkout.serviceable')}
+                            </span>
                             <div className="flex items-center gap-1.5">
                               <span className="text-ink-60">{t('checkout.delivers')}</span>
                               <PlaceholderPill text={`${deliveryEstimate} days`} />
@@ -756,9 +795,7 @@ export const CheckoutPage: React.FC = () => {
                           </div>
                         ) : (
                           <div className="p-3.5 rounded-2xl bg-chilli-light border border-chilli/20 text-xs space-y-2">
-                            <p className="text-chilli font-bold">
-                              {t('checkout.no_deliver')}
-                            </p>
+                            <p className="text-chilli font-bold">{t('checkout.no_deliver')}</p>
                             <a
                               href={waLink({
                                 type: 'checkout',
@@ -800,13 +837,19 @@ export const CheckoutPage: React.FC = () => {
                             placeholder="Enter 15-digit GSTIN (e.g. 29AAAAA0000A1Z5)"
                             className="w-full min-h-[44px] px-4 py-2.5 rounded-full border border-ink-40/60 text-xs font-mono uppercase focus:border-leaf focus:outline-hidden"
                           />
-                          {gstinError && <p className="text-xs text-chilli mt-1">{gstinError ? t(gstinError) : ''}</p>}
+                          {gstinError && (
+                            <p className="text-xs text-chilli mt-1">
+                              {gstinError ? t(gstinError) : ''}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
 
                     {deliveryError && (
-                      <p className="text-xs text-chilli font-medium">{deliveryError ? t(deliveryError) : ''}</p>
+                      <p className="text-xs text-chilli font-medium">
+                        {deliveryError ? t(deliveryError) : ''}
+                      </p>
                     )}
 
                     <div className="pt-3">
@@ -851,7 +894,9 @@ export const CheckoutPage: React.FC = () => {
                             <span className="font-heading font-bold text-ink block">
                               {it.product.name}
                             </span>
-                            <span className="text-ink-60">{t('checkout.qty', { count: it.quantity })}</span>
+                            <span className="text-ink-60">
+                              {t('checkout.qty', { count: it.quantity })}
+                            </span>
                           </div>
                           <span className="font-heading font-bold text-ink">
                             {it.unitPaise !== null
@@ -883,7 +928,11 @@ export const CheckoutPage: React.FC = () => {
                         </p>
                       ) : (
                         <div className="mb-2">
-                          <button type="button" className="underline" onClick={() => setCouponOpen((open) => !open)}>
+                          <button
+                            type="button"
+                            className="underline"
+                            onClick={() => setCouponOpen((open) => !open)}
+                          >
                             Have a code?
                           </button>
                           {couponOpen ? (
@@ -891,10 +940,16 @@ export const CheckoutPage: React.FC = () => {
                               <input
                                 className="min-h-[44px] w-full rounded-xl border border-ink/15 px-3"
                                 value={couponDraft}
-                                onChange={(event) => setCouponDraft(event.target.value.toUpperCase())}
+                                onChange={(event) =>
+                                  setCouponDraft(event.target.value.toUpperCase())
+                                }
                                 aria-label="Coupon code"
                               />
-                              <button type="button" className="min-h-[44px] rounded-full bg-leaf px-4 text-white" onClick={() => void applyCoupon(couponDraft)}>
+                              <button
+                                type="button"
+                                className="min-h-[44px] rounded-full bg-leaf px-4 text-white"
+                                onClick={() => void applyCoupon(couponDraft)}
+                              >
                                 Apply
                               </button>
                             </div>
@@ -923,6 +978,7 @@ export const CheckoutPage: React.FC = () => {
 
                     {/* Primary Button */}
                     <div className="space-y-3">
+                      {payError ? <p className="text-xs text-chilli">{t(payError)}</p> : null}
                       {checkoutClosed ? (
                         <a
                           href={`/enquiry/bulk?product=${encodeURIComponent(items[0]?.product.slug ?? '')}&quantity=${items[0]?.quantity ?? 1}`}
@@ -931,18 +987,26 @@ export const CheckoutPage: React.FC = () => {
                           {t('checkout.enquire')}
                         </a>
                       ) : (
-                      <button
-                        onClick={() => void handleInitiatePayment()}
-                        disabled={paying}
-                        className="w-full min-h-[48px] py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
-                      >
-                        Pay ₹{totalAmount.toLocaleString('en-IN')} securely
-                      </button>
+                        <button
+                          onClick={() => void handleInitiatePayment()}
+                          disabled={paying}
+                          className="w-full min-h-[48px] py-4 px-6 rounded-full bg-leaf text-white font-heading font-bold text-sm uppercase tracking-wider hover:bg-leaf/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-60"
+                        >
+                          Pay ₹{totalAmount.toLocaleString('en-IN')} securely
+                        </button>
                       )}
                       <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
-                      <input className="hidden" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} aria-hidden="true" />
-                      {droppedNotice ? <p className="text-xs text-ink-60">{t('cart.dropped')}</p> : null}
-                      {payError ? <p className="text-xs text-chilli">{t(payError)}</p> : null}
+                      <input
+                        className="hidden"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={website}
+                        onChange={(event) => setWebsite(event.target.value)}
+                        aria-hidden="true"
+                      />
+                      {droppedNotice ? (
+                        <p className="text-xs text-ink-60">{t('cart.dropped')}</p>
+                      ) : null}
 
                       <div className="text-center space-y-1">
                         <div className="flex items-center justify-center gap-1.5 text-[11px] text-ink-40 font-heading">
@@ -986,7 +1050,9 @@ export const CheckoutPage: React.FC = () => {
                         <span className="font-heading font-bold text-ink block">
                           {it.product.name}
                         </span>
-                        <span className="text-ink-40">{t('checkout.qty', { count: it.quantity })}</span>
+                        <span className="text-ink-40">
+                          {t('checkout.qty', { count: it.quantity })}
+                        </span>
                       </div>
                       <span className="font-heading font-semibold text-ink">
                         {it.unitPaise !== null

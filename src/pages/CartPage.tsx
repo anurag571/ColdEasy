@@ -7,10 +7,19 @@ import { track } from '../lib/track';
 import { lookupPincode } from '../data/mock';
 import { useLanguage } from '../context/LanguageContext';
 import { navigate } from '../lib/router';
+import { CartOffer } from '../components/CartOffer';
 
 export const CartPage: React.FC = () => {
   const { t } = useLanguage();
-  const { items, updateQuantity, removeFromCart, subtotal, totalItems, droppedNotice } = useCart();
+  const {
+    items,
+    updateQuantity,
+    removeFromCart,
+    subtotal,
+    subtotalPaise,
+    totalItems,
+    droppedNotice,
+  } = useCart();
 
   const [pincode, setPincode] = useState('');
   const [pincodeResult, setPincodeResult] = useState<string | null>(null);
@@ -85,7 +94,7 @@ export const CartPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full bg-cream py-10 md:py-16">
+    <div className="w-full bg-cream pt-10 pb-48 sm:py-16">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <h1 className="font-heading font-bold text-2xl sm:text-3xl uppercase tracking-wider text-ink mb-8">
           Shopping Cart ({totalItems})
@@ -216,26 +225,7 @@ export const CartPage: React.FC = () => {
                 Order Summary
               </h3>
 
-              <div className="space-y-3 text-sm font-body">
-                <div className="flex items-center justify-between text-ink-60">
-                  <span>Subtotal</span>
-                  <span className="font-heading font-bold text-ink">
-                    ₹{subtotal.toLocaleString('en-IN')}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-ink-60">
-                  <span>Shipping</span>
-                  <span className="text-xs text-ink-60">Calculated at checkout</span>
-                </div>
-
-                <div className="pt-3 border-t border-ink/10 flex items-center justify-between">
-                  <span className="font-heading font-bold text-base text-ink">Total</span>
-                  <span className="font-heading font-extrabold text-2xl text-ink">
-                    ₹{subtotal.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
+              <CartOffer items={items} subtotalPaise={subtotalPaise} />
 
               <p className="text-xs text-ink-40 text-center font-body">
                 Shipping and taxes calculated at checkout
