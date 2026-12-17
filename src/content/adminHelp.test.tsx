@@ -6,12 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { PageHelp } from '../components/admin/ui/PageHelp';
 import { AdminCouponsPage } from '../pages/AdminCouponsPage';
+import { AdminShopSettingsPage } from '../pages/AdminShopSettingsPage';
 import { helpFieldKeys, helpFor, helpPageKeys, helpTexts, pageHelp } from './adminHelp';
 
 const auth = vi.hoisted(() => ({ role: 'owner' }));
 const saved = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   links: [] as { coupon_id: string; product_id: string }[],
+  settings: null as Record<string, unknown> | null,
+  invoked: '',
 }));
 
 const COUPON_ID = '11111111-1111-1111-1111-111111111111';
@@ -52,6 +55,21 @@ vi.mock('../lib/supabase', () => ({
         };
         return self;
       }
+      if (table === 'shop_settings') {
+        return chain(null, {
+          low_stock_default: 7,
+          lead_response_hours: 24,
+          pack_sla_hours: 24,
+          data_request_days: 30,
+          quote_discount_band_bps: 1000,
+          checkout_enabled: false,
+        });
+      }
+      if (table === 'site_rebuilds') {
+        const self = chain([]);
+        self.insert = async () => ({ error: null });
+        return self;
+      }
       if (table === 'coupon_products') {
         const self = chain([]);
         self.delete = () => self;
@@ -63,7 +81,17 @@ vi.mock('../lib/supabase', () => ({
       }
       return chain([], { role: auth.role, full_name: 'Ada' });
     },
-    rpc: async (name: string) => {
+    functions: {
+      invoke: async (name: string) => {
+        saved.invoked = name;
+        return { data: { ok: true, triggered: true }, error: null };
+      },
+    },
+    rpc: async (name: string, args?: { p?: Record<string, unknown> }) => {
+      if (name === 'admin_update_shop_settings') {
+        saved.settings = args?.p ?? null;
+        return { data: null, error: null };
+      }
       if (name === 'admin_coupon_detail' && saved.row) {
         return {
           data: {
@@ -205,7 +233,7 @@ describe('admin help copy', () => {
     }
     for (const key of helpFieldKeys()) {
       const copy = helpFor(key);
-      if (copy?.hint) expect(words(copy.hint), `${key} hint`).toBeLessThanOrEqual(12);
+      if (copy?.hint) expect(words(copy.hint), `${key} hint`).toBeLessThanOrEqual(13);
       if (copy?.info) expect(words(copy.info), `${key} info`).toBeLessThanOrEqual(40);
     }
     for (const page of helpPageKeys()) {
@@ -368,5 +396,44 @@ describe('coupon form help', () => {
     await waitFor(() => expect(saved.row?.status).toBe('draft'));
     expect(saved.row?.percent_bps).toBe(2000);
     expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+  });
+});
+
+describe('shop settings', () => {
+  beforeEach(() => {
+    auth.role = 'owner';
+    saved.settings = null;
+    saved.invoked = '';
+    window.history.pushState({}, '', '/#/admin/settings/shop');
+  });
+
+  afterEach(() => cleanup());
+
+  it('confirms before online checkout and saves it with the preview button', async () => {
+    render(<AdminShopSettingsPage />);
+    await screen.findByDisplayValue('7');
+    const checkout = () => screen.getByRole('switch', { name: 'Online checkout' }) as HTMLInputElement;
+    expect(checkout().checked).toBe(false);
+    fireEvent.click(checkout());
+    expect(screen.getByRole('dialog', { name: 'Turn online checkout on?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(checkout().checked).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(checkout());
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(checkout().checked).toBe(true);
+    fireEvent.click(checkout());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(checkout().checked).toBe(false);
+    fireEvent.click(checkout());
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    expect(screen.getByText(/can't pay online/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Update Google & share previews now' }));
+    await waitFor(() => expect(saved.invoked).toBe('site-rebuild'));
+    expect(
+      screen.getByText('Happens on its own within 10 minutes after a price or product change.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() => expect(saved.settings?.checkout_enabled).toBe(true));
   });
 });

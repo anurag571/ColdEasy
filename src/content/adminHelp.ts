@@ -313,6 +313,16 @@ const FIELDS: Record<string, FieldCopy> = {
     hint: 'Days until a privacy request is due.',
     info: 'New privacy requests use this many days. Default is 30. Allowed 1 to 90. The desk turns red after that date.',
   },
+  'settings.checkout': {
+    label: 'Online checkout',
+    hint: "When off, customers can browse and enquire but can't pay online.",
+    info: 'Off means people can look and send an enquiry. They cannot pay on the site. Turning it on asks you to confirm. Only the owner can change it.',
+  },
+  'settings.rebuild': {
+    label: 'Share previews',
+    hint: 'Happens on its own within 10 minutes after a price or product change.',
+    info: 'This asks Google and link previews to pick up a price or product change now. The same update also happens on its own.',
+  },
   'privacy.due': {
     label: 'Deadline',
     hint: 'Green, amber, then red when late.',
@@ -504,6 +514,8 @@ const PAGES: Record<string, string[]> = {
     'These numbers are the shop limits. Orders, leads, and quotations read them.',
     'Data request days is how long a privacy request has before it is due.',
     'The quote discount percent is the line discount that waits for the owner. The usual value is 10%.',
+    'Online checkout, when off, lets people browse and enquire. They cannot pay on the site.',
+    'Google and share previews update on their own within 10 minutes of a price or product change.',
     'Two-step sign-in is set on each staff account, not on this page.',
   ],
   alerts: [

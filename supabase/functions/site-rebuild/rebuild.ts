@@ -18,6 +18,20 @@ export type RebuildDeps = {
   now?: Date;
 };
 
+const VERCEL_HOOK = /^https:\/\/api\.vercel\.com\//;
+
+/** Accept only an untouched Vercel deploy-hook URL. Do not trim or rewrite it. */
+export function acceptedDeployHook(value: string | null): boolean {
+  if (!value) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  return parsed.hostname === 'api.vercel.com' && VERCEL_HOOK.test(value);
+}
+
 export async function handleRebuild(req: Request, deps: RebuildDeps): Promise<Response> {
   const originHeader = req.headers.get('Origin');
   const origin = allowedOrigin(originHeader);
@@ -37,7 +51,16 @@ export async function handleRebuild(req: Request, deps: RebuildDeps): Promise<Re
     return reply({ ok: true, triggered: false, debounced: true }, 200, origin);
   }
   if (!deps.hookUrl) return reply({ error: 'not configured' }, 200, origin);
-  const posted = await deps.postHook(deps.hookUrl);
+  if (!acceptedDeployHook(deps.hookUrl)) {
+    return reply({ error: 'Rebuild could not start. Check the deploy hook setting.' }, 500, origin);
+  }
+  let posted = false;
+  try {
+    posted = await deps.postHook(deps.hookUrl);
+  } catch {
+    console.error('Deploy hook failed');
+    return reply({ error: 'Deploy hook failed' }, 502, origin);
+  }
   if (!posted) return reply({ error: 'Deploy hook failed' }, 502, origin);
   await deps.markTriggered(pending.map((row) => row.id));
   return reply({ ok: true, triggered: true, count: pending.length }, 200, origin);

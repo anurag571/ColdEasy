@@ -40,11 +40,20 @@ export function productionDeps(req: Request): RebuildDeps {
   };
 }
 
+export function rebuildFailureResponse(error: unknown, origin: string | null): Response {
+  console.error(error instanceof Error ? error.message : 'rebuild failed');
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (origin) Object.assign(headers, adminCorsHeaders(origin));
+  return new Response(
+    JSON.stringify({ error: 'Rebuild could not start. Check the deploy hook setting.' }),
+    { status: 500, headers },
+  );
+}
+
 if (import.meta.main) {
-  Deno.serve((req) => handleRebuild(req, productionDeps(req)).catch((error: Error) => {
-    const origin = allowedOrigin(req.headers.get('Origin'));
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (origin) Object.assign(headers, adminCorsHeaders(origin));
-    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers });
-  }));
+  Deno.serve((req) =>
+    handleRebuild(req, productionDeps(req)).catch((error: unknown) =>
+      rebuildFailureResponse(error, allowedOrigin(req.headers.get('Origin'))),
+    ),
+  );
 }

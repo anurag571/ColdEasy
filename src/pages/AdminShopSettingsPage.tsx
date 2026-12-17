@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
-import { AdminPage, plainStaffError } from '../components/admin/AdminBits';
+import { AdminPage, ConfirmDialog, plainStaffError } from '../components/admin/AdminBits';
+import { FieldHint } from '../components/admin/ui/FieldHint';
 import { InfoTip } from '../components/admin/ui/InfoTip';
+import { Field } from '../components/admin/ui/primitives';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
@@ -13,6 +15,7 @@ type Settings = {
   pack_sla_hours: number;
   data_request_days: number;
   quote_discount_percent: number;
+  checkout_enabled: boolean;
 };
 
 const DEFAULTS: Settings = {
@@ -21,6 +24,7 @@ const DEFAULTS: Settings = {
   pack_sla_hours: 24,
   data_request_days: 30,
   quote_discount_percent: 10,
+  checkout_enabled: false,
 };
 
 export function AdminShopSettingsPage() {
@@ -29,6 +33,7 @@ export function AdminShopSettingsPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmCheckout, setConfirmCheckout] = useState(false);
   const toast = useAdminToast();
   useEffect(() => {
     if (error) toast(error, 'error');
@@ -44,7 +49,7 @@ export function AdminShopSettingsPage() {
     supabase
       .from('shop_settings')
       .select(
-        'low_stock_default, lead_response_hours, pack_sla_hours, data_request_days, quote_discount_band_bps',
+        'low_stock_default, lead_response_hours, pack_sla_hours, data_request_days, quote_discount_band_bps, checkout_enabled',
       )
       .eq('id', 1)
       .maybeSingle()
@@ -60,6 +65,7 @@ export function AdminShopSettingsPage() {
             pack_sla_hours: data.pack_sla_hours,
             data_request_days: data.data_request_days,
             quote_discount_percent: Math.round(data.quote_discount_band_bps / 100),
+            checkout_enabled: data.checkout_enabled,
           });
         }
       });
@@ -78,6 +84,7 @@ export function AdminShopSettingsPage() {
         pack_sla_hours: form.pack_sla_hours,
         data_request_days: form.data_request_days,
         quote_discount_band_bps: form.quote_discount_percent * 100,
+        checkout_enabled: form.checkout_enabled,
       },
     });
     setBusy(false);
@@ -211,32 +218,50 @@ export function AdminShopSettingsPage() {
               Allowed 0 to 100.
             </span>
           </label>
-          <button
-            type="button"
-            className="rounded-full border border-ink/15 px-4 py-2 text-sm"
-            onClick={async () => {
-              if (!supabase) return;
-              const { error: insertError } = await supabase
-                .from('site_rebuilds')
-                .insert({ reason: 'manual' });
-              if (insertError) {
-                setError(plainStaffError(insertError.message));
-                return;
-              }
-              const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', {
-                headers: { 'x-rebuild-now': '1' },
-              });
-              const hookMessage =
-                data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
-              setSaved(
-                hookError
-                  ? plainStaffError(hookError.message)
-                  : hookMessage || 'Search listing updates in about 10 minutes.',
-              );
-            }}
-          >
-            Rebuild site now
-          </button>
+          <Field label="Online checkout" helpKey="settings.checkout">
+            <input
+              type="checkbox"
+              role="switch"
+              className="h-4 w-4"
+              checked={form.checkout_enabled}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setConfirmCheckout(true);
+                  return;
+                }
+                setForm({ ...form, checkout_enabled: false });
+              }}
+            />
+          </Field>
+          <div>
+            <button
+              type="button"
+              className="rounded-full border border-ink/15 px-4 py-2 text-sm"
+              onClick={async () => {
+                if (!supabase) return;
+                const { error: insertError } = await supabase
+                  .from('site_rebuilds')
+                  .insert({ reason: 'manual' });
+                if (insertError) {
+                  setError(plainStaffError(insertError.message));
+                  return;
+                }
+                const { data, error: hookError } = await supabase.functions.invoke('site-rebuild', {
+                  headers: { 'x-rebuild-now': '1' },
+                });
+                const hookMessage =
+                  data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
+                if (hookMessage || hookError) {
+                  setError(plainStaffError(hookMessage || hookError?.message || 'That did not save. Try again.'));
+                  return;
+                }
+                setSaved('Search listing updates in about 10 minutes.');
+              }}
+            >
+              Update Google & share previews now
+            </button>
+            <FieldHint helpKey="settings.rebuild" />
+          </div>
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
             <button
               type="submit"
@@ -247,6 +272,17 @@ export function AdminShopSettingsPage() {
             </button>
           </div>
         </form>
+        <ConfirmDialog
+          open={confirmCheckout}
+          title="Turn online checkout on?"
+          body="Customers will be able to pay on the site. Save settings after you confirm."
+          confirmLabel="Turn on"
+          onConfirm={() => {
+            setForm({ ...form, checkout_enabled: true });
+            setConfirmCheckout(false);
+          }}
+          onCancel={() => setConfirmCheckout(false)}
+        />
       </AdminPage>
     </AdminLayout>
   );
