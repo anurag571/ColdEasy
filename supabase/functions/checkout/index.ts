@@ -169,14 +169,15 @@ async function previewCoupon(
 ): Promise<Response> {
   const parsed = couponPreviewSchema.safeParse(raw);
   if (!parsed.success) return json(422, { error: 'invalid' }, origin);
+  const suppliedMobile = parsed.data.mobile ?? '';
+  const mobile = suppliedMobile ? normalizeMobile(suppliedMobile) : null;
+  // A bad code or mobile is refused before it counts. Only a well-formed preview uses the hourly limit.
+  if (suppliedMobile && !mobile) return json(422, { error: 'invalid' }, origin);
   const salt = saltOverride ?? Deno.env.get('RATE_LIMIT_SALT') ?? '';
   if (!salt) return json(500, { error: 'server' }, origin);
   const ipHash = await sha256(`${clientIp(req)}${salt}`);
-  const allowed = await limit(db, `coupon-preview:${ipHash}`, 20, 3600);
+  const allowed = await limit(db, `coupon-preview:${ipHash}`, 60, 3600);
   if (!allowed) return json(429, { error: 'rate_limited' }, origin);
-  const suppliedMobile = parsed.data.mobile ?? '';
-  const mobile = suppliedMobile ? normalizeMobile(suppliedMobile) : null;
-  if (suppliedMobile && !mobile) return json(422, { error: 'invalid' }, origin);
   const { data, error } = await db.rpc('coupon_preview', {
     p: {
       items: parsed.data.items,

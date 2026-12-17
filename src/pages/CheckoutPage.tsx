@@ -8,8 +8,12 @@ import { formatInrFromPaise } from '../lib/format';
 import { quoteTotals, rupeesFromPaise } from '../lib/pricing';
 import { clearCoupon, readCoupon, saveCoupon } from '../lib/couponSession';
 import {
+  cachedCouponPreview,
+  watchCouponPreview,
+  type CouponPreviewResult,
+} from '../lib/couponPreview';
+import {
   loadRazorpay,
-  previewCoupon,
   startCheckout,
   verifyCheckout,
   type CheckoutReady,
@@ -186,20 +190,12 @@ export const CheckoutPage: React.FC = () => {
     setActiveStep(3);
   };
 
-  const applyCoupon = async (raw: string) => {
-    const code = raw.trim().toUpperCase();
-    if (!/^[A-Z0-9]{4,20}$/.test(code)) {
-      setCouponCode('');
-      setCouponNote("This code can't be used for this order");
-      return;
-    }
-    const result = await previewCoupon(
-      items
-        .filter((item) => item.unitPaise != null)
-        .map((item) => ({ sku: item.sku, qty: item.quantity })),
-      code,
-      previewMobile(mobile),
-    );
+  const previewLines = () =>
+    items
+      .filter((item) => item.unitPaise != null)
+      .map((item) => ({ sku: item.sku, qty: item.quantity }));
+
+  const showCouponResult = (code: string, result: CouponPreviewResult) => {
     if (result.ok === false) {
       setCouponCode('');
       setCouponDiscount(0);
@@ -215,13 +211,31 @@ export const CheckoutPage: React.FC = () => {
     setCouponOpen(true);
   };
 
+  const applyCoupon = async (raw: string) => {
+    const code = raw.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) {
+      setCouponCode('');
+      setCouponNote("This code can't be used for this order");
+      return;
+    }
+    showCouponResult(code, await cachedCouponPreview(previewLines(), code, previewMobile(mobile)));
+  };
+
   const cartKey = items.map((item) => `${item.sku}:${item.quantity}`).join('|');
   useEffect(() => {
     const saved = readCoupon();
     if (!saved || !cartKey) return;
+    const digits = mobile.replace(/\D/g, '');
+    const usable = previewMobile(mobile);
+    // A half-typed number is not a new customer. Keep the last preview.
+    if (digits.length > 0 && !usable) return;
     setCouponDraft(saved);
-    void applyCoupon(saved);
-    // applyCoupon closes over the cart and mobile that this key represents.
+    const lines = previewLines();
+    return watchCouponPreview(lines, saved, usable, (result) => {
+      if (readCoupon() !== saved) return;
+      showCouponResult(saved, result);
+    });
+    // The preview uses the cart and mobile this key represents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartKey, mobile]);
 

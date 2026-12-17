@@ -41,7 +41,7 @@ Deno.test('coupon preview without a mobile is provisional and uses the same math
       calls.push({ name, args: args ?? {} });
       if (name === 'rate_limit_hit') {
         const max = (args?.p_max as number) ?? 0;
-        assertEquals(max, limited ? 20 : max);
+        assertEquals(max, limited ? 60 : max);
         return Promise.resolve({ data: !limited, error: null });
       }
       if (name === 'coupon_preview') {
@@ -129,7 +129,7 @@ Deno.test('coupon preview without a mobile is provisional and uses the same math
     message: "This code can't be used for this order",
   });
   const previewLimit = calls.find((call) => call.name === 'rate_limit_hit');
-  assertEquals(previewLimit?.args.p_max, 20);
+  assertEquals(previewLimit?.args.p_max, 60);
   assertEquals(previewLimit?.args.p_window_seconds, 3600);
   const sent = calls.filter((call) => call.name === 'coupon_preview');
   const withoutMobile = sent[0]?.args.p as {
@@ -154,6 +154,67 @@ Deno.test('coupon preview without a mobile is provisional and uses the same math
     'test-salt',
   );
   assertEquals(blocked.status, 429);
+
+  useAllowedOriginsForTests(undefined);
+});
+
+Deno.test('a malformed coupon code does not use the preview limit', async () => {
+  useAllowedOriginsForTests(origin);
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const client = {
+    rpc: (name: string, args?: Record<string, unknown>) => {
+      calls.push({ name, args: args ?? {} });
+      if (name === 'rate_limit_hit') return Promise.resolve({ data: true, error: null });
+      return Promise.resolve({
+        data: { ok: true, discount_paise: 15000, new_total_paise: 160000, message: '' },
+        error: null,
+      });
+    },
+  } as unknown as SupabaseClient;
+
+  const malformed = await handleCheckout(
+    request({
+      action: 'coupon_preview',
+      items: [{ sku: 'CE-BOX', qty: 1 }],
+      coupon_code: 'no',
+    }),
+    client,
+    'test-salt',
+  );
+  assertEquals(malformed.status, 422);
+  assertEquals(await malformed.json(), { error: 'invalid' });
+
+  const badMobile = await handleCheckout(
+    request({
+      action: 'coupon_preview',
+      items: [{ sku: 'CE-BOX', qty: 1 }],
+      coupon_code: 'SOCIAL10',
+      mobile: '1234567890',
+    }),
+    client,
+    'test-salt',
+  );
+  assertEquals(badMobile.status, 422);
+  assertEquals(await badMobile.json(), { error: 'invalid' });
+  assertEquals(
+    calls.some((call) => call.name === 'rate_limit_hit' || call.name === 'coupon_preview'),
+    false,
+  );
+
+  const counted = await handleCheckout(
+    request({
+      action: 'coupon_preview',
+      items: [{ sku: 'CE-BOX', qty: 1 }],
+      coupon_code: 'SOCIAL10',
+    }),
+    client,
+    'test-salt',
+  );
+  assertEquals(counted.status, 200);
+  const hits = calls.filter((call) => call.name === 'rate_limit_hit');
+  assertEquals(hits.length, 1);
+  assertEquals(hits[0]?.args.p_max, 60);
+  assertEquals(hits[0]?.args.p_window_seconds, 3600);
 
   useAllowedOriginsForTests(undefined);
 });

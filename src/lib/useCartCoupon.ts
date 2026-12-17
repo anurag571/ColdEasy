@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { previewCoupon } from './checkoutClient';
+import { cachedCouponPreview, resetCouponPreviewMemory, watchCouponPreview } from './couponPreview';
 import { clearCoupon, readCoupon, saveCoupon } from './couponSession';
 
 const GENERIC = "This code can't be used for this order";
@@ -10,13 +10,40 @@ export interface CouponLine {
   unitPaise: number | null;
 }
 
+type SharedCoupon = {
+  code: string;
+  note: string;
+  discountPaise: number;
+  totalPaise: number | null;
+};
+
+const emptyCoupon: SharedCoupon = { code: '', note: '', discountPaise: 0, totalPaise: null };
+
+let shared: SharedCoupon = emptyCoupon;
+const listeners = new Set<(value: SharedCoupon) => void>();
+
+function publish(next: SharedCoupon) {
+  shared = next;
+  listeners.forEach((listener) => listener(next));
+}
+
+export function resetCartCouponPreview(): void {
+  shared = emptyCoupon;
+  resetCouponPreviewMemory();
+}
+
 export function useCartCoupon(items: CouponLine[]) {
-  const [code, setCode] = useState('');
+  const [offer, setOffer] = useState(shared);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [discountPaise, setDiscountPaise] = useState(0);
-  const [totalPaise, setTotalPaise] = useState<number | null>(null);
+
+  useEffect(() => {
+    setOffer(shared);
+    listeners.add(setOffer);
+    return () => {
+      listeners.delete(setOffer);
+    };
+  }, []);
 
   const sellable = items
     .filter((item) => item.unitPaise != null && item.quantity > 0)
@@ -26,29 +53,24 @@ export function useCartCoupon(items: CouponLine[]) {
   useEffect(() => {
     const saved = readCoupon();
     if (!saved || !cartKey) {
-      setCode('');
-      setDiscountPaise(0);
-      setTotalPaise(null);
+      if (shared.code || shared.note || shared.discountPaise || shared.totalPaise != null) {
+        publish(emptyCoupon);
+      }
       return;
     }
-    let cancel = false;
-    void previewCoupon(sellable, saved).then((result) => {
-      if (cancel) return;
+    return watchCouponPreview(sellable, saved, undefined, (result) => {
+      if (readCoupon() !== saved) return;
       if (result.ok === false) {
-        setCode('');
-        setDiscountPaise(0);
-        setTotalPaise(null);
-        setNote(result.message);
+        publish({ code: '', note: result.message, discountPaise: 0, totalPaise: null });
         return;
       }
-      setCode(saved);
-      setDiscountPaise(result.discount_paise);
-      setTotalPaise(result.new_total_paise);
-      setNote('');
+      publish({
+        code: saved,
+        note: '',
+        discountPaise: result.discount_paise,
+        totalPaise: result.new_total_paise,
+      });
     });
-    return () => {
-      cancel = true;
-    };
     // cartKey is the sellable cart. The effect reads the latest lines for that key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartKey]);
@@ -56,32 +78,42 @@ export function useCartCoupon(items: CouponLine[]) {
   async function apply(raw: string) {
     const next = raw.trim().toUpperCase();
     if (!/^[A-Z0-9]{4,20}$/.test(next) || sellable.length === 0) {
-      setNote(GENERIC);
+      publish({ ...shared, note: GENERIC });
       return;
     }
-    const result = await previewCoupon(sellable, next);
+    const result = await cachedCouponPreview(sellable, next);
     if (result.ok === false) {
-      setNote(result.message);
+      publish({ ...shared, note: result.message });
       return;
     }
     saveCoupon(next);
-    setCode(next);
     setDraft(next);
-    setDiscountPaise(result.discount_paise);
-    setTotalPaise(result.new_total_paise);
-    setNote('');
     setOpen(false);
+    publish({
+      code: next,
+      note: '',
+      discountPaise: result.discount_paise,
+      totalPaise: result.new_total_paise,
+    });
   }
 
   function remove() {
     clearCoupon();
-    setCode('');
     setDraft('');
-    setDiscountPaise(0);
-    setTotalPaise(null);
-    setNote('');
     setOpen(false);
+    publish(emptyCoupon);
   }
 
-  return { code, draft, setDraft, open, setOpen, note, discountPaise, totalPaise, apply, remove };
+  return {
+    code: offer.code,
+    draft,
+    setDraft,
+    open,
+    setOpen,
+    note: offer.note,
+    discountPaise: offer.discountPaise,
+    totalPaise: offer.totalPaise,
+    apply,
+    remove,
+  };
 }

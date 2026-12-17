@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatInrFromPaise } from '../lib/format';
 import { clearCoupon, readCoupon } from '../lib/couponSession';
+import { resetCartCouponPreview } from '../lib/useCartCoupon';
 
 const previewCoupon = vi.hoisted(() => vi.fn());
 
@@ -49,6 +50,8 @@ function saved(code: string) {
 describe('cart coupon', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    resetCartCouponPreview();
+    previewCoupon.mockClear();
     previewCoupon.mockImplementation(async (_items: unknown, code: string) => {
       if (code === 'NOPE12')
         return { ok: false, message: "This code can't be used for this order" };
@@ -70,7 +73,7 @@ describe('cart coupon', () => {
     expect(screen.getByText(/confirmed at checkout/)).toBeTruthy();
     expect(screen.getByText(`−${formatInrFromPaise(39900)}`)).toBeTruthy();
     expect(screen.getByText(formatInrFromPaise(384100))).toBeTruthy();
-    expect(previewCoupon).toHaveBeenCalledWith([{ sku: 'CE-BOX', qty: 1 }], 'DIWALI10');
+    expect(previewCoupon).toHaveBeenCalledWith([{ sku: 'CE-BOX', qty: 1 }], 'DIWALI10', undefined);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(readCoupon()).toBe('');
@@ -117,5 +120,35 @@ describe('cart coupon', () => {
     );
     expect(await screen.findByText(/DIWALI10 applied, you save/)).toBeTruthy();
     expect(screen.getByText(formatInrFromPaise(384100))).toBeTruthy();
+  });
+
+  it('asks once when the cart page and the drawer are both open', async () => {
+    saved('DIWALI10');
+    render(
+      <LanguageProvider>
+        <>
+          <CartPage />
+          <CartDrawer />
+        </>
+      </LanguageProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText(/DIWALI10 applied, you save/)).toHaveLength(2);
+    });
+    expect(previewCoupon).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    render(
+      <LanguageProvider>
+        <>
+          <CartPage />
+          <CartDrawer />
+        </>
+      </LanguageProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getAllByText(/DIWALI10 applied, you save/)).toHaveLength(2);
+    });
+    expect(previewCoupon).toHaveBeenCalledTimes(1);
   });
 });
