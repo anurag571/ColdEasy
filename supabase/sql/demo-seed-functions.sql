@@ -94,7 +94,7 @@ begin
   perform app.assert_staff(p_actor, array['owner', 'operations']::public.admin_role[]);
   if p_price is null or p_price <= 0 or p_mrp is null or p_mrp < p_price
      or p_floor is null or p_floor <= 0 or p_floor > p_price
-     or p_gst is null or p_gst not in (0, 500, 1200, 1800, 2800)
+     or p_gst is null or p_gst not in (0, 500, 1800, 4000)
      or p_hsn is null or p_hsn !~ '^[0-9]{4,8}$' then
     raise exception 'Demo Cooler needs a price, GST and HSN' using errcode = '42501';
   end if;
@@ -550,7 +550,8 @@ begin
   using public.products p
   where v.product_id = p.id and p.slug = 'demo-cooler'
     and not exists (select 1 from public.order_items i where i.variant_id = v.id)
-    and not exists (select 1 from public.quote_lines ql where ql.variant_id = v.id);
+    and not exists (select 1 from public.quote_lines ql where ql.variant_id = v.id)
+    and not exists (select 1 from public.stock_movements m where m.variant_id = v.id);
   delete from public.products p
   where p.slug = 'demo-cooler'
     and not exists (select 1 from public.product_variants v where v.product_id = p.id);

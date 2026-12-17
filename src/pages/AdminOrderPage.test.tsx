@@ -79,6 +79,7 @@ vi.mock('../lib/quoteDesk', () => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   detail.channel = 'manual';
   detail.status = 'pending_payment';
   detail.balance_paise = 399000;
@@ -122,6 +123,8 @@ describe('record payment on an order', () => {
   });
 
   it('hides the panel on a web order', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T11:00:00.000Z'));
     detail.channel = 'web';
     render(<AdminOrderPage orderNo="CE-2026-000099" />);
     expect(await screen.findByText(/Created 3:30 PM, 6 Dec/)).toBeTruthy();
