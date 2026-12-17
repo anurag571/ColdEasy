@@ -37,7 +37,10 @@ export type CheckoutResult =
       message?: string;
     };
 
-async function postFunction(name: string, body: unknown): Promise<{ status: number; data: Record<string, unknown> }> {
+async function postFunction(
+  name: string,
+  body: unknown,
+): Promise<{ status: number; data: Record<string, unknown> }> {
   const base = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
   if (!base || !key) return { status: 503, data: { error: 'not_configured' } };
@@ -57,7 +60,11 @@ async function postFunction(name: string, body: unknown): Promise<{ status: numb
 
 export async function startCheckout(body: CheckoutPayload): Promise<CheckoutResult> {
   const { status, data } = await postFunction('checkout', body);
-  if (status === 200 && typeof data.order_token === 'string' && typeof data.razorpay_order_id === 'string') {
+  if (
+    status === 200 &&
+    typeof data.order_token === 'string' &&
+    typeof data.razorpay_order_id === 'string'
+  ) {
     return { ok: true, order: data as unknown as CheckoutReady };
   }
   return {
@@ -65,7 +72,9 @@ export async function startCheckout(body: CheckoutPayload): Promise<CheckoutResu
     status,
     error: typeof data.error === 'string' ? data.error : 'server',
     skus: Array.isArray(data.skus) ? (data.skus as string[]) : undefined,
-    prices: Array.isArray(data.prices) ? (data.prices as { sku: string; price_paise: number }[]) : undefined,
+    prices: Array.isArray(data.prices)
+      ? (data.prices as { sku: string; price_paise: number }[])
+      : undefined,
     message: typeof data.message === 'string' ? data.message : undefined,
   };
 }
@@ -74,20 +83,34 @@ export async function previewCoupon(
   items: { sku: string; qty: number }[],
   couponCode: string,
   mobile?: string,
-): Promise<{ ok: true; discount_paise: number; new_total_paise: number } | { ok: false; message: string }> {
-  const { status, data } = await postFunction('checkout', {
+): Promise<
+  { ok: true; discount_paise: number; new_total_paise: number } | { ok: false; message: string }
+> {
+  const body: {
+    action: 'coupon_preview';
+    items: { sku: string; qty: number }[];
+    coupon_code: string;
+    mobile?: string;
+  } = {
     action: 'coupon_preview',
     items,
     coupon_code: couponCode,
-    mobile,
-  });
-  if (status === 429) return { ok: false, message: 'Too many tries. Wait a while and try the code again.' };
-  if (data.ok === true && typeof data.discount_paise === 'number' && typeof data.new_total_paise === 'number') {
+  };
+  if (mobile && mobile.trim()) body.mobile = mobile;
+  const { status, data } = await postFunction('checkout', body);
+  if (status === 429)
+    return { ok: false, message: 'Too many tries. Wait a while and try the code again.' };
+  if (
+    data.ok === true &&
+    typeof data.discount_paise === 'number' &&
+    typeof data.new_total_paise === 'number'
+  ) {
     return { ok: true, discount_paise: data.discount_paise, new_total_paise: data.new_total_paise };
   }
   return {
     ok: false,
-    message: typeof data.message === 'string' ? data.message : "This code can't be used for this order",
+    message:
+      typeof data.message === 'string' ? data.message : "This code can't be used for this order",
   };
 }
 

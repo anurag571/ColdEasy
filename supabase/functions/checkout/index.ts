@@ -1,7 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkoutSchema, couponPreviewSchema } from '../_shared/checkoutSchema.ts';
 import { normalizeMobile, serviceClient } from '../_shared/lead.ts';
-import { allowedOrigin, clientIp, corsHeaders, json, limit, readJson, sha256, verifyTurnstile } from '../_shared/http.ts';
+import {
+  allowedOrigin,
+  clientIp,
+  corsHeaders,
+  json,
+  limit,
+  readJson,
+  sha256,
+  verifyTurnstile,
+} from '../_shared/http.ts';
 import { createOrder } from '../_shared/razorpay.ts';
 
 const COUPON_GENERIC = "This code can't be used for this order";
@@ -16,11 +25,15 @@ type CouponRow = {
 };
 
 /** The only coupon messages a buyer may see. Anything else stays generic. */
-export function couponCustomerBody(row: CouponRow | null): {
+export function couponCustomerBody(
+  row: CouponRow | null,
+  provisional = false,
+): {
   ok: boolean;
   discount_paise: number;
   new_total_paise: number;
   message: string;
+  provisional?: true;
 } {
   if (row?.ok === true) {
     return {
@@ -28,6 +41,7 @@ export function couponCustomerBody(row: CouponRow | null): {
       discount_paise: row.discount_paise ?? 0,
       new_total_paise: row.new_total_paise ?? 0,
       message: '',
+      ...(provisional ? { provisional: true as const } : {}),
     };
   }
   if (row?.error === 'expired') {
@@ -41,10 +55,15 @@ export function couponCustomerBody(row: CouponRow | null): {
 
 if (import.meta.main) Deno.serve((req) => handleCheckout(req));
 
-export async function handleCheckout(req: Request, client?: SupabaseClient, saltOverride?: string): Promise<Response> {
+export async function handleCheckout(
+  req: Request,
+  client?: SupabaseClient,
+  saltOverride?: string,
+): Promise<Response> {
   const origin = allowedOrigin(req.headers.get('origin'));
   if (!origin) return json(403, { error: 'origin' }, null);
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  if (req.method === 'OPTIONS')
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
   if (req.method !== 'POST') return json(405, { error: 'method' }, origin);
 
   const body = await readJson(req, 10_240);
@@ -117,18 +136,28 @@ export async function handleCheckout(req: Request, client?: SupabaseClient, salt
 
   const razorpay = await createOrder(result.total_paise ?? 0, result.order_no ?? '');
   if (!razorpay) {
-    await db.rpc('cancel_checkout_order', { p_order: result.order_id, p_reason: 'razorpay_create_failed' });
+    await db.rpc('cancel_checkout_order', {
+      p_order: result.order_id,
+      p_reason: 'razorpay_create_failed',
+    });
     return json(502, { error: 'payment_unavailable' }, origin);
   }
-  await db.rpc('attach_razorpay_order', { p_order: result.order_id, p_razorpay_order_id: razorpay.id });
-  return json(200, {
-    order_no: result.order_no,
-    order_token: result.public_token,
-    razorpay_order_id: razorpay.id,
-    key_id: Deno.env.get('RAZORPAY_KEY_ID'),
-    amount_paise: result.total_paise,
-    prefill: { name: parsed.data.contact.name, contact: mobile },
-  }, origin);
+  await db.rpc('attach_razorpay_order', {
+    p_order: result.order_id,
+    p_razorpay_order_id: razorpay.id,
+  });
+  return json(
+    200,
+    {
+      order_no: result.order_no,
+      order_token: result.public_token,
+      razorpay_order_id: razorpay.id,
+      key_id: Deno.env.get('RAZORPAY_KEY_ID'),
+      amount_paise: result.total_paise,
+      prefill: { name: parsed.data.contact.name, contact: mobile },
+    },
+    origin,
+  );
 }
 
 async function previewCoupon(
@@ -140,12 +169,15 @@ async function previewCoupon(
 ): Promise<Response> {
   const parsed = couponPreviewSchema.safeParse(raw);
   if (!parsed.success) return json(422, { error: 'invalid' }, origin);
+  const suppliedMobile = parsed.data.mobile ?? '';
+  const mobile = suppliedMobile ? normalizeMobile(suppliedMobile) : null;
+  // A bad code or mobile is refused before it counts. Only a well-formed preview uses the hourly limit.
+  if (suppliedMobile && !mobile) return json(422, { error: 'invalid' }, origin);
   const salt = saltOverride ?? Deno.env.get('RATE_LIMIT_SALT') ?? '';
   if (!salt) return json(500, { error: 'server' }, origin);
   const ipHash = await sha256(`${clientIp(req)}${salt}`);
-  const allowed = await limit(db, `coupon-preview:${ipHash}`, 20, 3600);
+  const allowed = await limit(db, `coupon-preview:${ipHash}`, 60, 3600);
   if (!allowed) return json(429, { error: 'rate_limited' }, origin);
-  const mobile = parsed.data.mobile ? normalizeMobile(parsed.data.mobile) : null;
   const { data, error } = await db.rpc('coupon_preview', {
     p: {
       items: parsed.data.items,
@@ -154,5 +186,6 @@ async function previewCoupon(
     },
   });
   if (error) return json(500, { error: 'server' }, origin);
-  return json(200, couponCustomerBody(data as CouponRow), origin);
+  // No mobile: coupon_quote already skips the per-mobile and first-order checks. The same function still does the maths.
+  return json(200, couponCustomerBody(data as CouponRow, !suppliedMobile), origin);
 }

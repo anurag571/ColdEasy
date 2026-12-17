@@ -8,10 +8,14 @@ function codeFromLocation(): string {
 }
 
 export function rememberCoupon(): void {
-  const code = codeFromLocation();
-  if (!/^[A-Z0-9]{4,20}$/.test(code)) return;
+  saveCoupon(codeFromLocation());
+}
+
+export function saveCoupon(code: string): void {
+  const clean = code.trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,20}$/.test(clean)) return;
   try {
-    sessionStorage.setItem(COUPON_KEY, code);
+    sessionStorage.setItem(COUPON_KEY, clean);
   } catch {
     // Private mode can refuse sessionStorage.
   }
