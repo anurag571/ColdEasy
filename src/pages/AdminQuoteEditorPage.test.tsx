@@ -115,6 +115,32 @@ describe('quote editor save', () => {
     expect(calls[0]?.organisation).toMatchObject({ name: 'Bihar Cold Store', state: 'Bihar' });
   });
 
+  it('starts one save when Save is clicked twice before the first request returns', async () => {
+    await ready();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Organisation' }), { target: { value: 'Bihar Cold Store' } });
+    fireEvent.change(document.getElementById('quote-org-state') as HTMLSelectElement, { target: { value: 'Bihar' } });
+    fireEvent.change(document.getElementById('quote-site-line') as HTMLInputElement, { target: { value: '12 Mandi Road' } });
+    fireEvent.change(document.getElementById('quote-site-city') as HTMLInputElement, { target: { value: 'Nashik' } });
+    fireEvent.change(document.getElementById('quote-site-state') as HTMLSelectElement, { target: { value: 'Maharashtra' } });
+    fireEvent.change(document.getElementById('quote-site-pin') as HTMLInputElement, { target: { value: '422001' } });
+    const lines = document.getElementById('quote-lines') as HTMLElement;
+    fireEvent.change(lines.querySelector('select') as HTMLSelectElement, { target: { value: 'custom_goods' } });
+    fireEvent.change(within(lines).getByPlaceholderText('Description'), { target: { value: 'Cold room fitting' } });
+
+    let release: (value: { ok: boolean; result: string }) => void = () => undefined;
+    desk.impl = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+    const button = saveButton();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(calls.map((call) => call.action)).toEqual(['upsert_organisation']);
+    await act(async () => {
+      release({ ok: true, result: 'org-1' });
+    });
+  });
+
   it('lists Telangana (36) and Bihar (10) from the same GSTIN map', async () => {
     await ready();
     expect(screen.getAllByRole('option', { name: 'Telangana (36)' })).toHaveLength(2);

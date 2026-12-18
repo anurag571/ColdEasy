@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, Card, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { backToAdminList, revealAdminTarget } from '../lib/adminReveal';
 import { plainStaffError } from '../content/adminErrors';
 import { downloadJsonText } from '../lib/staffDownload';
 import { guardMessage } from '../lib/staffCopy';
@@ -40,6 +41,8 @@ export function AdminPrivacyPage() {
   const [confirmErase, setConfirmErase] = useState(false);
   const [tab, setTab] = useState<'requests' | 'log'>('requests');
   const [log, setLog] = useState<Array<{ export_kind: string; row_count: number; at: string }>>([]);
+  const [revealTick, setRevealTick] = useState(0);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
 
   async function load() {
     if (!supabase) return;
@@ -54,6 +57,19 @@ export function AdminPrivacyPage() {
   useEffect(() => {
     if (session.status === 'ready') load();
   }, [session.status]);
+
+  useEffect(() => {
+    if (!revealTick || !selected?.id) return;
+    const frame = window.requestAnimationFrame(() => {
+      revealAdminTarget(detailHeading.current, true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [revealTick, selected?.id]);
+
+  function openRequest(row: RequestRow) {
+    setSelected(row);
+    setRevealTick((tick) => tick + 1);
+  }
 
   async function verify() {
     if (!supabase || !selected) return;
@@ -144,26 +160,43 @@ export function AdminPrivacyPage() {
           </Card>
         ) : (
           <ul className="space-y-2">
-            {rows.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-ink/8 bg-white p-3 text-left text-sm shadow-sm"
-                  onClick={() => setSelected(row)}
-                >
-                  <span className="font-semibold">{row.ref_no}</span>
-                  <span>{row.type}</span>
-                  <StatusBadge code={row.status} />
-                  <span className={dueClass(row.due_at, row.status)}>
-                    {row.due_at.slice(0, 10)}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {rows.map((row) => {
+              const current = selected?.id === row.id;
+              return (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    data-admin-row={row.id}
+                    aria-current={current ? 'true' : undefined}
+                    className={`scroll-mt-28 flex w-full flex-wrap items-center gap-2 rounded-2xl border p-3 text-left text-sm shadow-sm ${current ? 'border-sky bg-sky-light' : 'border-ink/8 bg-white'}`}
+                    onClick={() => openRequest(row)}
+                  >
+                    <span className="font-semibold">{row.ref_no}</span>
+                    <span>{row.type}</span>
+                    <StatusBadge code={row.status} />
+                    <span className={dueClass(row.due_at, row.status)}>
+                      {row.due_at.slice(0, 10)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         {selected && tab === 'requests' && (
-          <Card title={selected.ref_no} className="mt-4">
+          <Card
+            title={selected.ref_no}
+            className="mt-4 scroll-mt-28"
+            headingRef={detailHeading}
+            headingTabIndex={-1}
+          >
+            <button
+              type="button"
+              className="mb-3 text-sm font-semibold text-leaf underline"
+              onClick={() => backToAdminList(selected.id)}
+            >
+              Back to list
+            </button>
             <p className="flex flex-wrap items-center gap-2">
               Type {selected.type}. <StatusBadge code={selected.status} />
             </p>

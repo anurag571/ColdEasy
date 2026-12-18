@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { ActionNote, useActionNote, useBusyLock } from '../components/admin/ui/ActionFeedback';
@@ -28,6 +28,7 @@ import {
 } from '../lib/adminDesk';
 import { formatIst, leadTypeLabel, orderLabel } from '../lib/format';
 import { guardMessage } from '../lib/staffCopy';
+import { backToAdminList, revealAdminTarget } from '../lib/adminReveal';
 import { waLink } from '../lib/wa';
 
 const TYPES = [
@@ -142,6 +143,11 @@ export function AdminLeadsPage() {
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [noteBody, setNoteBody] = useState('');
   const [lostDraft, setLostDraft] = useState('');
+  const [revealTick, setRevealTick] = useState(0);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const openedRef = useRef('');
+  const rowsRef = useRef<LeadRow[]>([]);
+  rowsRef.current = rows;
   const callResult = useActionNote();
   const whatsappResult = useActionNote();
   const noteResult = useActionNote();
@@ -187,12 +193,45 @@ export function AdminLeadsPage() {
     setRows(list);
     setCount(total ?? list.length);
     const wanted = hashRef().toUpperCase();
-    if (wanted) setSelected(list.find((row) => row.ref_no === wanted) ?? list[0] ?? null);
+    if (wanted && openedRef.current !== wanted) {
+      const match = list.find((row) => row.ref_no === wanted) ?? list[0] ?? null;
+      setSelected(match);
+      if (match) {
+        openedRef.current = wanted;
+        setRevealTick((tick) => tick + 1);
+      }
+    }
   }, [desk, overdueOnly, page, search, session, status, type]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const sync = () => {
+      const wanted = hashRef().toUpperCase();
+      if (!wanted) return;
+      const match = rowsRef.current.find((row) => row.ref_no === wanted);
+      if (match) {
+        openedRef.current = wanted;
+        setSelected(match);
+        setRevealTick((tick) => tick + 1);
+        return;
+      }
+      openedRef.current = '';
+      setSearch(wanted);
+    };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!revealTick || !selected?.id) return;
+    const frame = window.requestAnimationFrame(() => {
+      revealAdminTarget(detailHeading.current, true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [revealTick, selected?.id]);
 
   useRememberAdminReturn(session.status);
 
@@ -473,7 +512,12 @@ export function AdminLeadsPage() {
               place: [row.district, row.state].filter(Boolean).join(', ') || '—',
               productName: row.product?.name ?? '—',
               rowClass: overdue ? 'bg-chilli-light' : '',
-              onClick: () => setSelected(row),
+              selected: selected?.id === row.id,
+              anchorId: row.id,
+              onClick: () => {
+                setSelected(row);
+                setRevealTick((tick) => tick + 1);
+              },
             };
           })}
         />
@@ -496,9 +540,22 @@ export function AdminLeadsPage() {
           </Button>
         </div>
         {selected && (
-          <section className="mt-6 rounded-3xl border border-ink/10 bg-white p-5">
+          <section className="mt-6 scroll-mt-28 rounded-3xl border border-ink/10 bg-white p-5">
+            <button
+              type="button"
+              className="mb-3 text-sm font-semibold text-leaf underline"
+              onClick={() => backToAdminList(selected.id)}
+            >
+              Back to list
+            </button>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading text-lg font-bold">{selected.ref_no}</h2>
+              <h2
+                ref={detailHeading}
+                tabIndex={-1}
+                className="scroll-mt-28 font-heading text-lg font-bold outline-none focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-leaf"
+              >
+                {selected.ref_no}
+              </h2>
               <div className="flex items-center gap-1">
                 <InfoTip helpKey="leads.status" />
                 <select

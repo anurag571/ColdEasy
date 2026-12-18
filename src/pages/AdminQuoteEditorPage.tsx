@@ -3,7 +3,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, Field, StatusBadge } from '../components/admin/ui/primitives';
-import { ActionNote, useActionNote } from '../components/admin/ui/ActionFeedback';
+import { ActionNote, useActionNote, useBusyLock } from '../components/admin/ui/ActionFeedback';
 import {
   approvalReasonSentence,
   ORG_TYPE_OPTIONS,
@@ -131,7 +131,8 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [message, setMessage] = useState('');
   const [tone, setTone] = useState<Tone>('error');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  const lock = useBusyLock();
+  const busy = lock.busy;
   const [place, setPlace] = useState('');
   const [placeRule, setPlaceRule] = useState('ship_to');
   const [reviewAbove, setReviewAbove] = useState(50_000_000);
@@ -354,15 +355,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   }, [lines, place]);
 
   async function run(id: string, work: () => Promise<void>) {
-    if (busy) return;
-    setBusy(id);
-    try {
-      await work();
-    } catch {
-      notice(SIGN_IN_CHECK_FAILED, 'error');
-    } finally {
-      setBusy(null);
-    }
+    await lock.run(id, async () => {
+      try {
+        await work();
+      } catch {
+        notice(SIGN_IN_CHECK_FAILED, 'error');
+      }
+    });
   }
 
   async function persistOrganisation(): Promise<string | null> {
