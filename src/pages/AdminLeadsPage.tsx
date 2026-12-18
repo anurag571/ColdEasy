@@ -618,7 +618,7 @@ export function AdminLeadsPage() {
             <div className="mt-4 space-y-2">
               {notes.map((note) => (
                 <article key={note.id} className="rounded-2xl bg-sand p-3 text-sm">
-                  <p className="text-xs uppercase text-ink-60">
+                  <p className="text-xs text-ink-60">
                     {noteKindLabel(note.kind)} ·{' '}
                     {staff.find((person) => person.id === note.actor_id)?.full_name ?? 'Staff'} ·{' '}
                     {formatIst(note.created_at)} ({relativeTime(note.created_at)})
