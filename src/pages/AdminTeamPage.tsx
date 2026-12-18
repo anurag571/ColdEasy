@@ -4,6 +4,7 @@ import { AdminPage, ConfirmDialog } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, DataTable, Field } from '../components/admin/ui/primitives';
+import { plainStaffError } from '../content/adminErrors';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -34,7 +35,7 @@ export function AdminTeamPage() {
       body: { action: 'list' },
     });
     if (invokeError) {
-      toast(invokeError.message, 'error');
+      toast(plainStaffError(invokeError.message), 'error');
       return;
     }
     setMembers((data?.members ?? []) as Member[]);
@@ -50,7 +51,7 @@ export function AdminTeamPage() {
     const { error: invokeError } = await supabase.functions.invoke('admin-team', {
       body: { action: 'invite', email, full_name: fullName, role },
     });
-    if (invokeError) toast(invokeError.message, 'error');
+    if (invokeError) toast(plainStaffError(invokeError.message), 'error');
     if (!invokeError) {
       setEmail('');
       setFullName('');
@@ -63,7 +64,7 @@ export function AdminTeamPage() {
     const { error: invokeError } = await supabase.functions.invoke('admin-team', {
       body: { action: 'deactivate', id: pending.id, reason: 'Deactivated from the team page' },
     });
-    if (invokeError) toast(invokeError.message, 'error');
+    if (invokeError) toast(plainStaffError(invokeError.message), 'error');
     setPending(null);
     await load();
   }

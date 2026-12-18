@@ -3,7 +3,8 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog, plainStaffError } from '../components/admin/AdminBits';
 import { FieldHint } from '../components/admin/ui/FieldHint';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { Field } from '../components/admin/ui/primitives';
+import { ActionNote, useActionNote } from '../components/admin/ui/ActionFeedback';
+import { Button, Field } from '../components/admin/ui/primitives';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
@@ -39,6 +40,8 @@ export function AdminShopSettingsPage() {
   const [confirmCheckout, setConfirmCheckout] = useState(false);
   const rebuildLock = useRef(false);
   const toast = useAdminToast();
+  const actionNote = useActionNote();
+  const saveLock = useRef(false);
   useEffect(() => {
     if (error) toast(error, 'error');
   }, [error, toast]);
@@ -78,27 +81,36 @@ export function AdminShopSettingsPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!supabase) return;
+    if (!supabase || saveLock.current) return;
+    saveLock.current = true;
     setBusy(true);
     setSaved('');
     setError('');
-    const { error: rpcError } = await supabase.rpc('admin_update_shop_settings', {
-      p: {
-        low_stock_default: form.low_stock_default,
-        lead_response_hours: form.lead_response_hours,
-        pack_sla_hours: form.pack_sla_hours,
-        data_request_days: form.data_request_days,
-        quote_discount_band_bps: form.quote_discount_percent * 100,
-        checkout_enabled: form.checkout_enabled,
-      },
-    });
-    setBusy(false);
-    if (rpcError) {
-      setError(plainStaffError(rpcError.message));
-      return;
+    actionNote.clear();
+    try {
+      const { error: rpcError } = await supabase.rpc('admin_update_shop_settings', {
+        p: {
+          low_stock_default: form.low_stock_default,
+          lead_response_hours: form.lead_response_hours,
+          pack_sla_hours: form.pack_sla_hours,
+          data_request_days: form.data_request_days,
+          quote_discount_band_bps: form.quote_discount_percent * 100,
+          checkout_enabled: form.checkout_enabled,
+        },
+      });
+      if (rpcError) {
+        const text = plainStaffError(rpcError.message);
+        setError(text);
+        actionNote.fail(text);
+        return;
+      }
+      setSavedCheckout(form.checkout_enabled);
+      setSaved('Saved.');
+      actionNote.succeed('Saved.');
+    } finally {
+      setBusy(false);
+      saveLock.current = false;
     }
-    setSavedCheckout(form.checkout_enabled);
-    setSaved('Saved. Home and inventory use these numbers from now on.');
   }
 
   async function queueRebuild() {
@@ -121,9 +133,9 @@ export function AdminShopSettingsPage() {
       const hookMessage =
         data && typeof data === 'object' && 'error' in data ? String(data.error) : '';
       if (hookMessage || hookError) {
-        setError(
-          plainStaffError(hookMessage || hookError?.message || 'That did not save. Try again.'),
-        );
+        const text = "Couldn't start it now. It will run on its own within 10 minutes.";
+        setError(text);
+        actionNote.fail(text);
         return;
       }
       const note = 'Search listing updates in about 10 minutes.';
@@ -294,26 +306,24 @@ export function AdminShopSettingsPage() {
           ) : null}
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <Button
                 type="button"
-                className="rounded-full border border-leaf px-6 py-3 text-sm font-semibold text-leaf disabled:opacity-50"
+                variant="secondary"
+                loading={rebuildBusy}
                 disabled={rebuildBusy}
                 onClick={() => void queueRebuild()}
               >
                 {rebuildBusy ? 'Queuing update...' : 'Update Google & share previews now'}
-              </button>
+              </Button>
               {rebuildNote ? <p className="text-sm text-leaf">{rebuildNote}</p> : null}
             </div>
             <FieldHint helpKey="settings.rebuild" />
           </div>
           <div className="sticky bottom-16 z-10 flex bg-sand py-2 md:static">
-            <button
-              type="submit"
-              className="rounded-full bg-leaf px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
-              disabled={busy}
-            >
-              Save settings
-            </button>
+            <Button type="submit" variant="primary" loading={busy} disabled={busy}>
+              {busy ? 'Saving...' : 'Save settings'}
+            </Button>
+            <ActionNote text={actionNote.text} tone={actionNote.tone} />
           </div>
         </form>
         <ConfirmDialog

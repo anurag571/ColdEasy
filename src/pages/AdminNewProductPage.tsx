@@ -4,6 +4,7 @@ import { AdminPage } from '../components/admin/AdminBits';
 import { Field } from '../components/admin/ui/primitives';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { GST_RATE_OPTIONS, hsnProblem, slugFromName, slugProblem } from '../lib/productDraft';
+import { plainStaffError } from '../content/adminErrors';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -90,7 +91,7 @@ export function AdminNewProductPage() {
     });
     setSaving(false);
     if (rpcError || !data) {
-      setError(guardMessage(rpcError?.message ?? 'That product was not created.'));
+      setError(plainStaffError(guardMessage(rpcError?.message ?? 'That product was not created.')));
       return;
     }
     window.location.hash = `#/admin/products/${data}`;

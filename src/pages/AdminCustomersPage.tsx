@@ -3,6 +3,7 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
+import { PlainFields } from '../components/admin/ui/PlainFields';
 import { Button, Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { callDealerDesk } from '../lib/dealerDesk';
@@ -165,7 +166,7 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
             .filter((key) => key in detail)
             .map((key) => (
               <Card key={key} title={key.replaceAll('_', ' ')} className="mb-4">
-                <pre className="overflow-auto text-xs">{JSON.stringify(detail[key], null, 2)}</pre>
+                <PlainFields value={detail[key]} />
               </Card>
             ))}
       </AdminPage>

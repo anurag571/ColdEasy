@@ -3,6 +3,8 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { orgTypeLabel } from '../content/adminLabels';
+import { plainStaffError } from '../content/adminErrors';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -53,7 +55,7 @@ export function AdminQuotesPage() {
       .select('id, quote_no, version, status, total_paise, valid_until, owner_id, organisations(name, type, state, gstin), admin_users!quotes_owner_id_fkey(full_name)')
       .order('created_at', { ascending: false })
       .then(({ data, error: readError }) => {
-        if (readError) toast(readError.message, 'error');
+        if (readError) toast(plainStaffError(readError.message, readError.code), 'error');
         setRows((data ?? []) as unknown as QuoteRow[]);
       });
   }, [session.status, toast]);
@@ -92,7 +94,7 @@ export function AdminQuotesPage() {
           columns={[
             { key: 'quote', label: 'Quotation', render: (row) => `${row.quote_no} v${row.version}` },
             { key: 'org', label: 'Organisation', render: (row) => String(row.orgName ?? '') },
-            { key: 'type', label: 'Type', render: (row) => String(row.orgType ?? '') },
+            { key: 'type', label: 'Type', render: (row) => orgTypeLabel(String(row.orgType ?? '')) },
             { key: 'state', label: 'State', render: (row) => String(row.orgState ?? '') },
             { key: 'total', label: 'Total', align: 'right', render: (row) => <Money paise={Number(row.total_paise)} /> },
             { key: 'valid', label: 'Valid until', render: (row) => <span className={row.expiring ? 'font-semibold text-chilli' : ''}>{String(row.valid_until)}</span> },

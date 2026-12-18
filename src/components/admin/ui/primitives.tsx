@@ -140,7 +140,7 @@ export function StatusBadge({ code }: { code: string }) {
     <span
       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_TONE_CLASS[statusTone(code)]}`}
     >
-      {label || code}
+      {label}
     </span>
   );
 }
@@ -156,15 +156,18 @@ export function Button({
   loading?: boolean;
 }) {
   const look = {
-    primary: 'bg-leaf text-white',
-    secondary: 'border border-ink/20 bg-white text-ink',
-    ghost: 'text-ink',
-    danger: 'bg-chilli text-white',
+    primary: 'bg-leaf text-white hover:bg-[#3b612d]',
+    secondary: 'border border-ink/20 bg-white text-ink hover:bg-sand',
+    ghost: 'text-ink hover:bg-sand',
+    danger: 'bg-chilli text-white hover:bg-[#c91f1f]',
   }[variant];
+  const { disabled, type, ...rest } = props;
   return (
     <button
-      {...props}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf disabled:opacity-50 ${look} ${className}`}
+      {...rest}
+      type={type ?? 'button'}
+      disabled={disabled || loading}
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 ${look} ${className}`}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
       {children}

@@ -24,6 +24,7 @@ describe('order labels', () => {
   it('names a payment source and a status change in words', () => {
     expect(orderLabel('bank_transfer')).toBe('Bank transfer');
     expect(orderLabel('pending_verification')).toBe('Pending verification');
+    expect(orderLabel('part_paid')).toBe('Part paid');
     expect(statusChangeLabel('pending_payment', 'paid')).toBe('Pending payment -> Paid');
   });
 });

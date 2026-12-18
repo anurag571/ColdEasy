@@ -3,7 +3,8 @@ import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, plainStaffError } from '../components/admin/AdminBits';
 import { FieldHint } from '../components/admin/ui/FieldHint';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { Field } from '../components/admin/ui/primitives';
+import { ActionNote, useActionNote, useBusyLock } from '../components/admin/ui/ActionFeedback';
+import { Button, Field } from '../components/admin/ui/primitives';
 import { CODE_TAKEN_ERROR } from '../content/adminErrors';
 import { COUPON_LIMIT_COPY } from '../content/adminHelp';
 import {
@@ -27,7 +28,7 @@ import {
   todayInput,
   type CouponDraft,
 } from '../lib/couponForm';
-import { formatInrFromPaise, formatIst } from '../lib/format';
+import { formatInrFromPaise, formatIst, orderLabel } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 
@@ -155,7 +156,7 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
                     <a href={`#/admin/coupons/${row.id}`}>{row.code}</a>
                   </td>
                   <td>{row.campaign}</td>
-                  <td>{row.status}</td>
+                  <td>{orderLabel(row.status)}</td>
                   <td>
                     {row.redeemed} / {row.max_redemptions}
                   </td>
@@ -208,6 +209,9 @@ function CouponEditor({
   const [utmCampaign, setUtmCampaign] = useState('test');
   const [copied, setCopied] = useState(false);
   const [revealErrors, setRevealErrors] = useState(false);
+  const [codeTaken, setCodeTaken] = useState('');
+  const actionNote = useActionNote();
+  const { busy, run } = useBusyLock();
 
   const recordId = id ?? createdId;
   const locked =
@@ -300,10 +304,21 @@ function CouponEditor({
     return added.error ? plainStaffError(added.error.message, added.error.code) : '';
   }
 
+  function showCodeTaken() {
+    setCodeTaken(CODE_TAKEN_ERROR);
+    setError(CODE_TAKEN_ERROR);
+    actionNote.fail(CODE_TAKEN_ERROR);
+    const field = document.getElementById(COUPON_FIELD_IDS.code);
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus();
+  }
+
   async function save(mode: 'draft' | 'activate' | 'owner') {
     if (!supabase || !canWrite) return;
     setError('');
     setSaved('');
+    setCodeTaken('');
+    actionNote.clear();
     const problems = couponFieldErrors(draft);
     if (Object.keys(problems).length > 0) {
       setRevealErrors(true);
@@ -330,10 +345,17 @@ function CouponEditor({
         })
         .eq('id', recordId);
       if (updateError) {
-        setError(plainStaffError(updateError.message, updateError.code));
+        const text = plainStaffError(updateError.message, updateError.code);
+        if (text === CODE_TAKEN_ERROR || updateError.code === '23505') {
+          showCodeTaken();
+          return;
+        }
+        setError(text);
+        actionNote.fail(text);
         return;
       }
       setSaved('Saved');
+      actionNote.succeed('Saved');
       return;
     }
     const row = {
@@ -372,22 +394,33 @@ function CouponEditor({
     if (recordId) {
       const { error: updateError } = await supabase.from('coupons').update(row).eq('id', recordId);
       if (updateError) {
-        setError(plainStaffError(updateError.message, updateError.code));
+        const text =
+          updateError.code === '23505'
+            ? CODE_TAKEN_ERROR
+            : plainStaffError(updateError.message, updateError.code);
+        if (text === CODE_TAKEN_ERROR) {
+          showCodeTaken();
+          return;
+        }
+        setError(text);
+        actionNote.fail(text);
         return;
       }
       const productError = await syncProducts(recordId);
       if (productError) {
         setError(productError);
+        actionNote.fail(productError);
         return;
       }
       rememberSaved();
-      setSaved(
+      const ok =
         mode === 'owner'
           ? `${limitText} Saved as a draft for the owner.`
           : activate
             ? 'Active'
-            : 'Saved',
-      );
+            : 'Saved';
+      setSaved(ok);
+      actionNote.succeed(ok);
       return;
     }
     const { data, error: insertError } = await supabase
@@ -396,11 +429,16 @@ function CouponEditor({
       .select('id')
       .single();
     if (insertError || !data) {
-      setError(
+      const text =
         insertError?.code === '23505'
           ? CODE_TAKEN_ERROR
-          : plainStaffError(insertError?.message ?? 'Could not save', insertError?.code),
-      );
+          : plainStaffError(insertError?.message ?? 'Could not save', insertError?.code);
+      if (text === CODE_TAKEN_ERROR) {
+        showCodeTaken();
+        return;
+      }
+      setError(text);
+      actionNote.fail(text);
       return;
     }
     setCreatedId(data.id);
@@ -424,7 +462,9 @@ function CouponEditor({
       .update({ status })
       .eq('id', recordId);
     if (updateError) {
-      setError(plainStaffError(updateError.message, updateError.code));
+      const text = plainStaffError(updateError.message, updateError.code);
+      setError(text);
+      actionNote.fail(text);
       return;
     }
     window.location.reload();
@@ -478,7 +518,13 @@ function CouponEditor({
       {error ? <p className="mb-3 text-sm text-chilli">{error}</p> : null}
       {saved ? <p className="mb-3 text-sm text-leaf">{saved}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Code" helpKey="coupons.code" role={role} required error={fieldErrors.code}>
+        <Field
+          label="Code"
+          helpKey="coupons.code"
+          role={role}
+          required
+          error={codeTaken || fieldErrors.code}
+        >
           <input
             id={COUPON_FIELD_IDS.code}
             className={control}
@@ -764,57 +810,70 @@ function CouponEditor({
           <div className="mt-3 flex flex-wrap gap-2">
             {!locked ? (
               <>
-                <button
+                <Button
                   type="button"
-                  className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
-                  onClick={() => void save('draft')}
+                  variant="secondary"
+                  loading={busy === 'draft'}
+                  disabled={Boolean(busy)}
+                  onClick={() => void run('draft', () => save('draft'))}
                 >
-                  Save draft
-                </button>
-                <button
+                  {busy === 'draft' ? 'Saving...' : 'Save draft'}
+                </Button>
+                <Button
                   type="button"
-                  className="min-h-11 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
-                  onClick={() => void save(sendToOwner ? 'owner' : 'activate')}
+                  variant="primary"
+                  loading={busy === 'activate'}
+                  disabled={Boolean(busy)}
+                  onClick={() => void run('activate', () => save(sendToOwner ? 'owner' : 'activate'))}
                 >
-                  {sendToOwner ? 'Send to owner' : 'Activate'}
-                </button>
+                  {busy === 'activate' ? 'Saving...' : sendToOwner ? 'Send to owner' : 'Activate'}
+                </Button>
               </>
             ) : (
-              <button
+              <Button
                 type="button"
-                className="min-h-11 rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
-                onClick={() => void save('draft')}
+                variant="primary"
+                loading={busy === 'draft'}
+                disabled={Boolean(busy)}
+                onClick={() => void run('draft', () => save('draft'))}
               >
-                Save end date and uses
-              </button>
+                {busy === 'draft' ? 'Saving...' : 'Save end date and uses'}
+              </Button>
             )}
             {detail?.coupon.status === 'active' ? (
-              <button
+              <Button
                 type="button"
-                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
-                onClick={() => void setStatus('paused')}
+                variant="secondary"
+                loading={busy === 'paused'}
+                disabled={Boolean(busy)}
+                onClick={() => void run('paused', () => setStatus('paused'))}
               >
-                Pause
-              </button>
+                {busy === 'paused' ? 'Saving...' : 'Pause'}
+              </Button>
             ) : null}
             {detail?.coupon.status === 'paused' ? (
-              <button
+              <Button
                 type="button"
-                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
-                onClick={() => void setStatus('active')}
+                variant="secondary"
+                loading={busy === 'active'}
+                disabled={Boolean(busy)}
+                onClick={() => void run('active', () => setStatus('active'))}
               >
-                Resume
-              </button>
+                {busy === 'active' ? 'Saving...' : 'Resume'}
+              </Button>
             ) : null}
             {detail && detail.coupon.status !== 'ended' ? (
-              <button
+              <Button
                 type="button"
-                className="min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
-                onClick={() => void setStatus('ended')}
+                variant="secondary"
+                loading={busy === 'ended'}
+                disabled={Boolean(busy)}
+                onClick={() => void run('ended', () => setStatus('ended'))}
               >
-                End
-              </button>
+                {busy === 'ended' ? 'Saving...' : 'End'}
+              </Button>
             ) : null}
+            <ActionNote text={actionNote.text} tone={actionNote.tone} />
           </div>
         ) : (
           <p className="mt-3 text-sm text-ink-60">
@@ -862,16 +921,17 @@ function CouponEditor({
           </Field>
         </div>
         <p className="mt-3 break-all text-sm">{link || 'Add a code to build the link.'}</p>
-        <button
+        <Button
           type="button"
-          className="mt-2 min-h-11 rounded-full border border-ink/15 px-4 py-2 text-sm"
+          variant="secondary"
+          className="mt-2"
           disabled={!link}
           onClick={() => {
             void navigator.clipboard.writeText(link).then(() => setCopied(true));
           }}
         >
           {copied ? 'Copied' : 'Copy'}
-        </button>
+        </Button>
       </div>
 
       {detail ? (

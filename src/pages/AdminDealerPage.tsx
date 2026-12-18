@@ -12,6 +12,7 @@ import {
   Timeline,
 } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { plainStaffError } from '../content/adminErrors';
 import { callDealerDesk } from '../lib/dealerDesk';
 import { formatInrFromPaise, formatIst } from '../lib/format';
 import { INDIAN_STATES } from '../lib/indianStates';
@@ -119,7 +120,7 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
       .eq('organisation_id', organisationId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (error) toast(error.message, 'error');
+        if (error) toast(plainStaffError(error.message, error.code), 'error');
         const row = data as Profile | null;
         setProfile(row);
         if (row) {
@@ -286,7 +287,7 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
       .from('dealer-docs')
       .uploadToSignedUrl(upload.path, upload.token, file);
     if (stored.error) {
-      toast(stored.error.message, 'error');
+      toast(plainStaffError(stored.error.message), 'error');
       return;
     }
     const registered = await callDealerDesk({

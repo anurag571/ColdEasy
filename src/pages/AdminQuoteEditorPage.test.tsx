@@ -110,7 +110,7 @@ describe('quote editor save', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Organisation' }), { target: { value: 'Bihar Cold Store' } });
     fireEvent.change(document.getElementById('quote-org-state') as HTMLSelectElement, { target: { value: 'Bihar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save organisation' }));
-    await waitFor(() => expect(within(screen.getByTestId('quote-actions')).getByRole('status').textContent).toBe('Organisation saved.'));
+    await waitFor(() => expect(within(screen.getByTestId('quote-actions')).getByRole('status').textContent).toBe('Organisation saved'));
     expect(calls.map((call) => call.action)).toEqual(['upsert_organisation']);
     expect(calls[0]?.organisation).toMatchObject({ name: 'Bihar Cold Store', state: 'Bihar' });
   });

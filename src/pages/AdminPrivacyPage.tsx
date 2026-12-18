@@ -5,6 +5,8 @@ import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, Card, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { plainStaffError } from '../content/adminErrors';
+import { downloadJsonText } from '../lib/staffDownload';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -45,7 +47,7 @@ export function AdminPrivacyPage() {
       .from('data_requests')
       .select('id, ref_no, contact_id, type, status, due_at, identity_verified_at, outcome_note')
       .order('due_at');
-    if (queryError) toast(guardMessage(queryError.message), 'error');
+    if (queryError) toast(plainStaffError(guardMessage(queryError.message)), 'error');
     setRows((data ?? []) as RequestRow[]);
   }
 
@@ -63,7 +65,7 @@ export function AdminPrivacyPage() {
         outcome_note: note || 'Identity checked',
       })
       .eq('id', selected.id);
-    if (updateError) toast(guardMessage(updateError.message), 'error');
+    if (updateError) toast(plainStaffError(guardMessage(updateError.message)), 'error');
     await load();
   }
 
@@ -73,10 +75,10 @@ export function AdminPrivacyPage() {
       p_contact_id: selected.contact_id,
     });
     if (rpcError || !data) {
-      toast(rpcError ? guardMessage(rpcError.message) : 'No data', 'error');
+      toast(rpcError ? plainStaffError(guardMessage(rpcError.message)) : 'No data', 'error');
       return;
     }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const blob = new Blob([downloadJsonText(data)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -92,7 +94,7 @@ export function AdminPrivacyPage() {
       p_request_id: selected.id,
     });
     setConfirmErase(false);
-    if (rpcError) toast(guardMessage(rpcError.message), 'error');
+    if (rpcError) toast(plainStaffError(guardMessage(rpcError.message)), 'error');
     await load();
   }
 

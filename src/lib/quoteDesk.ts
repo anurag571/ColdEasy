@@ -1,3 +1,4 @@
+import { plainStaffError } from '../content/adminErrors';
 import { supabase } from './supabase';
 
 export type DeskCall = { ok: boolean; result?: unknown; error?: string };
@@ -7,7 +8,7 @@ export const SIGN_IN_CHECK_FAILED = 'Sign-in check failed. Sign out and in again
 export function deskFailure(error?: string): string {
   if (!error) return 'That could not be saved.';
   if (/invalid jwt|non-2xx|failed to send a request|edge function returned/i.test(error)) return SIGN_IN_CHECK_FAILED;
-  return error;
+  return plainStaffError(error);
 }
 
 export async function callQuoteDesk(body: Record<string, unknown>): Promise<DeskCall> {

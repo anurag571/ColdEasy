@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
+import { plainStaffError } from '../content/adminErrors';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
@@ -44,7 +45,7 @@ export function AdminAlertSettingsPage() {
       .order('created_at')
       .then(({ data, error: queryError }) => {
         if (queryError) {
-          setError(queryError.message);
+          setError(plainStaffError(queryError.message));
           return;
         }
         setRows((data ?? []) as Recipient[]);
@@ -58,7 +59,7 @@ export function AdminAlertSettingsPage() {
       .select('id, route, email, label, is_active')
       .order('created_at');
     if (queryError) {
-      setError(queryError.message);
+      setError(plainStaffError(queryError.message));
       return;
     }
     setError('');
@@ -161,7 +162,7 @@ function RouteSection({
     });
     setBusy(false);
     if (error) {
-      onError(error.message);
+      onError(plainStaffError(error.message, error.code));
       return;
     }
     setEmail('');
@@ -173,7 +174,7 @@ function RouteSection({
     if (!supabase) return;
     const { error } = await supabase.from('alert_recipients').update({ is_active: !row.is_active }).eq('id', row.id);
     if (error) {
-      onError(error.message);
+      onError(plainStaffError(error.message, error.code));
       return;
     }
     await onChange();
@@ -183,7 +184,7 @@ function RouteSection({
     if (!supabase) return;
     const { error } = await supabase.from('alert_recipients').delete().eq('id', row.id);
     if (error) {
-      onError(error.message);
+      onError(plainStaffError(error.message, error.code));
       return;
     }
     await onChange();
