@@ -134,8 +134,9 @@ export function AdminLeadsPage() {
   const [staff, setStaff] = useState<StaffName[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [noteBody, setNoteBody] = useState('');
-  const [noteKind, setNoteKind] = useState('note');
   const [lostDraft, setLostDraft] = useState('');
+  const callResult = useActionNote();
+  const whatsappResult = useActionNote();
   const noteResult = useActionNote();
   const { busy, run } = useBusyLock();
 
@@ -620,7 +621,7 @@ export function AdminLeadsPage() {
                   <p className="text-xs uppercase text-ink-60">
                     {noteKindLabel(note.kind)} ·{' '}
                     {staff.find((person) => person.id === note.actor_id)?.full_name ?? 'Staff'} ·{' '}
-                    <span title={formatIst(note.created_at)}>{relativeTime(note.created_at)}</span>
+                    {formatIst(note.created_at)} ({relativeTime(note.created_at)})
                   </p>
                   <p>{note.body}</p>
                 </article>
@@ -632,79 +633,60 @@ export function AdminLeadsPage() {
                 onChange={(event) => setNoteBody(event.target.value)}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className="rounded-full border px-3 py-1 text-xs"
-                  value={noteKind}
-                  onChange={(event) => setNoteKind(event.target.value)}
-                >
-                  {['note', 'call', 'whatsapp', 'email', 'visit'].map((kind) => (
-                    <option key={kind} value={kind}>
-                      {noteKindLabel(kind)}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setNoteKind('call');
-                  }}
-                >
-                  Log call
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setNoteKind('whatsapp');
-                  }}
-                >
-                  Log WhatsApp
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  loading={busy === 'note'}
-                  disabled={noteBody.trim().length < 1}
-                  onClick={() =>
-                    void run('note', async () => {
-                      if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
-                        return;
-                      noteResult.clear();
-                      const actorId = session.userId;
-                      const { error: insertError } = await supabase.from('lead_notes').insert({
-                        lead_id: selected.id,
-                        body: noteBody.trim(),
-                        kind: noteKind,
-                        actor_id: actorId,
-                      });
-                      if (insertError) {
-                        const text = staffError(insertError.message);
-                        setStatusError(text);
-                        noteResult.fail(text);
-                        return;
+                {(
+                  [
+                    ['call', 'Log call', callResult, 'secondary'],
+                    ['whatsapp', 'Log WhatsApp', whatsappResult, 'secondary'],
+                    ['note', 'Save as note', noteResult, 'ghost'],
+                  ] as const
+                ).map(([kind, label, result, variant]) => (
+                  <span key={kind} className="inline-flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={variant}
+                      className={kind === 'note' ? 'min-h-9 px-3 text-xs' : ''}
+                      loading={busy === kind}
+                      disabled={noteBody.trim().length < 1 || Boolean(busy)}
+                      onClick={() =>
+                        void run(kind, async () => {
+                          if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
+                            return;
+                          result.clear();
+                          const { error: insertError } = await supabase.from('lead_notes').insert({
+                            lead_id: selected.id,
+                            body: noteBody.trim(),
+                            kind,
+                            actor_id: session.userId,
+                          });
+                          if (insertError) {
+                            const text = staffError(insertError.message);
+                            setStatusError(text);
+                            result.fail(text);
+                            return;
+                          }
+                          setNoteBody('');
+                          await load();
+                          const { data } = await supabase
+                            .from('lead_notes')
+                            .select('id, body, kind, created_at, actor_id')
+                            .eq('lead_id', selected.id)
+                            .order('created_at', { ascending: false });
+                          setNotes((data ?? []) as unknown as NoteRow[]);
+                          const { data: fresh } = await supabase
+                            .from('leads')
+                            .select('status')
+                            .eq('id', selected.id)
+                            .single();
+                          if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
+                          result.succeed('Added');
+                        })
                       }
-                      setNoteBody('');
-                      await load();
-                      const { data } = await supabase
-                        .from('lead_notes')
-                        .select('id, body, kind, created_at, actor_id')
-                        .eq('lead_id', selected.id)
-                        .order('created_at', { ascending: false });
-                      setNotes((data ?? []) as unknown as NoteRow[]);
-                      const { data: fresh } = await supabase
-                        .from('leads')
-                        .select('status')
-                        .eq('id', selected.id)
-                        .single();
-                      if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
-                      noteResult.succeed('Note added');
-                    })
-                  }
-                >
-                  {busy === 'note' ? 'Saving...' : 'Save note'}
-                </Button>
-                <ActionNote text={noteResult.text} tone={noteResult.tone} />
+                    >
+                      {busy === kind ? 'Saving...' : label}
+                    </Button>
+                    <ActionNote text={result.text} tone={result.tone} />
+                  </span>
+                ))}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">

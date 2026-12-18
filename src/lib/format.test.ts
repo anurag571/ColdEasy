@@ -15,6 +15,7 @@ describe('formatIst', () => {
     const label = formatIst('2026-06-15T18:30:00.000Z');
     expect(label).toContain('16');
     expect(label).toContain('Jun');
+    expect(label).toContain('2026');
     expect(label.toLowerCase()).toContain('12:00');
     expect(label).not.toContain('18:30');
   });
