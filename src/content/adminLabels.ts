@@ -18,6 +18,35 @@ export function humanKey(key: string): string {
   return key.replace(/_/g, ' ');
 }
 
+function sentenceCase(text: string): string {
+  const spaced = text.replace(/_/g, ' ').trim();
+  if (!spaced) return '';
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const ANSWER_VALUES: Record<string, string> = {
+  erasure: 'Erasure (delete my data)',
+  access: 'Access (see my data)',
+  correction: 'Correction',
+  withdraw_consent: 'Withdraw consent',
+  grievance: 'Grievance',
+  other: 'Other',
+};
+
+/** Staff-facing answer label, for example "Request type". */
+export function answerKeyLabel(key: string): string {
+  return sentenceCase(key);
+}
+
+/** Staff-facing answer value, for example "Erasure (delete my data)". */
+export function answerValueLabel(value: unknown): string {
+  if (Array.isArray(value)) return value.map((item) => answerValueLabel(item)).join(', ');
+  if (value == null) return '';
+  const text = String(value).trim();
+  if (!text) return '';
+  return ANSWER_VALUES[text] ?? sentenceCase(text);
+}
+
 const UTM_LABELS: Record<string, string> = {
   utm_source: 'Source',
   source: 'Source',
@@ -58,6 +87,8 @@ const PAGE_NAMES: Record<string, string> = {
   '/enquiry/bulk': 'Bulk enquiry',
   '/demo-seed': 'Demo data',
   'demo-seed': 'Demo data',
+  '/privacy': 'Privacy request',
+  privacy: 'Privacy request',
 };
 
 export function sourcePageLabel(path: string | null | undefined): string {

@@ -21,6 +21,29 @@ export function followUpQuickPicks(now: Date): FollowUpPicks {
   };
 }
 
+/** Value for a datetime-local field, always India time. */
+export function followUpInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}`;
+}
+
+/** A datetime-local value typed as India time, stored as an ISO stamp. */
+export function followUpIsoFromInput(value: string): string {
+  return new Date(`${value}:00+05:30`).toISOString();
+}
+
 export function lostReasonError(status: string, reason: string): string | null {
   if (status !== 'lost') return null;
   if (reason.trim().length === 0) return 'A lost lead needs a reason.';

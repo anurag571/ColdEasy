@@ -1197,6 +1197,20 @@ html.dark .admin-shell[data-admin-theme='light'] textarea::placeholder {
   color: #5e554e !important;
 }
 
+/* Storefront dark mode paints ink borders and sand hovers for a dark page.
+   Light admin keeps the staff button border, white fill, and sand hover. */
+html.dark .admin-shell[data-admin-theme='light'] .border-ink\/20 {
+  border-color: rgba(37, 26, 16, 0.2) !important;
+}
+
+html.dark .admin-shell[data-admin-theme='light'] .bg-white {
+  background-color: #ffffff !important;
+}
+
+html.dark .admin-shell[data-admin-theme='light'] .hover\:bg-sand:hover {
+  background-color: #f5f3ec !important;
+}
+
 .admin-shell[data-admin-theme='dark'] input:not([type='range']),
 .admin-shell[data-admin-theme='dark'] select,
 .admin-shell[data-admin-theme='dark'] textarea {

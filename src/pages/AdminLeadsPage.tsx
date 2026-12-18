@@ -6,9 +6,10 @@ import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
 import {
+  answerKeyLabel,
+  answerValueLabel,
   consentSentence,
   hideLeadMessage,
-  humanKey,
   noteKindLabel,
   sourcePageLabel,
   utmRows,
@@ -18,7 +19,13 @@ import { callDealerDesk } from '../lib/dealerDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
-import { followUpQuickPicks, lostReasonError, relativeTime } from '../lib/adminDesk';
+import {
+  followUpInputValue,
+  followUpIsoFromInput,
+  followUpQuickPicks,
+  lostReasonError,
+  relativeTime,
+} from '../lib/adminDesk';
 import { formatIst, leadTypeLabel, orderLabel } from '../lib/format';
 import { guardMessage } from '../lib/staffCopy';
 import { waLink } from '../lib/wa';
@@ -302,6 +309,8 @@ export function AdminLeadsPage() {
   const answers = Object.entries(selected?.answers ?? {});
   const cameFrom = utmRows(selected?.utm);
   const showMessage = selected ? !hideLeadMessage(selected.message, selected.source_page) : false;
+  const privacyLead = selected?.type === 'privacy';
+  const noteReady = noteBody.trim().length > 0;
 
   return (
     <AdminLayout>
@@ -527,12 +536,11 @@ export function AdminLeadsPage() {
               session.role !== 'support' &&
               session.role !== 'marketing' && (
                 <>
-                  <div className="mt-3 flex items-center gap-1">
-                    <span className="text-sm">Owner</span>
-                    <InfoTip helpKey="leads.owner" />
-                  </div>
-                  <label className="block text-sm">
-                    Owner
+                  <label className="mt-3 block text-sm">
+                    <span className="inline-flex items-center gap-1">
+                      Owner
+                      <InfoTip helpKey="leads.owner" />
+                    </span>
                     <select
                       className="mt-1 rounded-full border px-3 py-2"
                       value={selected.owner_id ?? ''}
@@ -595,16 +603,16 @@ export function AdminLeadsPage() {
                 aria-label="Follow-up time"
                 className="rounded-full border px-3 py-1 text-xs"
                 type="datetime-local"
+                value={followUpInputValue(selected.next_follow_up_at)}
                 onChange={async (event) => {
                   if (!supabase || !event.target.value) return;
-                  const when = new Date(event.target.value);
+                  const when = followUpIsoFromInput(event.target.value);
                   const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
                     p_lead_id: selected.id,
-                    p_at: when.toISOString(),
+                    p_at: when,
                   });
                   setStatusError(rpcError ? staffError(rpcError.message) : '');
-                  if (!rpcError)
-                    setSelected({ ...selected, next_follow_up_at: when.toISOString() });
+                  if (!rpcError) setSelected({ ...selected, next_follow_up_at: when });
                 }}
               />
             </div>
@@ -634,11 +642,15 @@ export function AdminLeadsPage() {
               />
               <div className="flex flex-wrap items-center gap-2">
                 {(
-                  [
-                    ['call', 'Log call', callResult, 'secondary'],
-                    ['whatsapp', 'Log WhatsApp', whatsappResult, 'secondary'],
-                    ['note', 'Save as note', noteResult, 'ghost'],
-                  ] as const
+                  (privacyLead
+                    ? [['note', 'Save as note', noteResult, 'ghost']]
+                    : [
+                        ['call', 'Log call', callResult, 'secondary'],
+                        ['whatsapp', 'Log WhatsApp', whatsappResult, 'secondary'],
+                        ['note', 'Save as note', noteResult, 'ghost'],
+                      ]) as ReadonlyArray<
+                    readonly ['call' | 'whatsapp' | 'note', string, typeof callResult, 'secondary' | 'ghost']
+                  >
                 ).map(([kind, label, result, variant]) => (
                   <span key={kind} className="inline-flex items-center gap-2">
                     <Button
@@ -646,7 +658,8 @@ export function AdminLeadsPage() {
                       variant={variant}
                       className={kind === 'note' ? 'min-h-9 px-3 text-xs' : ''}
                       loading={busy === kind}
-                      disabled={noteBody.trim().length < 1 || Boolean(busy)}
+                      disabled={!noteReady || Boolean(busy)}
+                      title={!noteReady ? 'Type a note first' : undefined}
                       onClick={() =>
                         void run(kind, async () => {
                           if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
@@ -687,10 +700,16 @@ export function AdminLeadsPage() {
                     <ActionNote text={result.text} tone={result.tone} />
                   </span>
                 ))}
+                {!noteReady ? <span className="text-xs text-ink-60">Type a note first</span> : null}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {['distributor', 'partner'].includes(selected.type) ? (
+              {privacyLead ? (
+                <a className="text-sm font-semibold text-leaf underline" href="#/admin/privacy">
+                  Handle this in Privacy requests
+                </a>
+              ) : null}
+              {!privacyLead && ['distributor', 'partner'].includes(selected.type) ? (
                 <span className="inline-flex items-center gap-1">
                   <Button
                     type="button"
@@ -715,7 +734,8 @@ export function AdminLeadsPage() {
                   <InfoTip helpKey="leads.convert" />
                 </span>
               ) : null}
-              {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
+              {!privacyLead &&
+              ['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
                 selected.type,
               ) ? (
                 <span className="inline-flex items-center gap-1">
@@ -727,14 +747,14 @@ export function AdminLeadsPage() {
                   </a>
                   <InfoTip helpKey="leads.quote" />
                 </span>
-              ) : (
+              ) : !privacyLead ? (
                 <span className="inline-flex items-center gap-1">
                   <Button type="button" variant="secondary" disabled>
                     Create quote
                   </Button>
                   <InfoTip helpKey="leads.quote" />
                 </span>
-              )}
+              ) : null}
               <Button
                 type="button"
                 variant="secondary"
@@ -837,8 +857,8 @@ export function AdminLeadsPage() {
                 <dl className="text-sm">
                   {answers.map(([key, value]) => (
                     <div key={key} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
-                      <dt>{humanKey(key)}</dt>
-                      <dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
+                      <dt>{answerKeyLabel(key)}</dt>
+                      <dd>{answerValueLabel(value)}</dd>
                     </div>
                   ))}
                 </dl>

@@ -4,6 +4,8 @@ import {
   consentSentence,
   hideLeadMessage,
   placeOfSupplySentence,
+  answerKeyLabel,
+  answerValueLabel,
   sourcePageLabel,
   utmRows,
 } from './adminLabels';
@@ -16,6 +18,8 @@ describe('admin labels', () => {
     expect(sourcePageLabel('/partner/distributor')).toBe('Dealer form');
     expect(sourcePageLabel('/demo-seed')).toBe('Demo data');
     expect(sourcePageLabel('/unknown-page')).toBe('unknown-page');
+    expect(sourcePageLabel('/privacy')).toBe('Privacy request');
+    expect(sourcePageLabel('privacy')).toBe('Privacy request');
     expect(hideLeadMessage('demo-seed', '/demo-seed')).toBe(true);
     expect(hideLeadMessage('/demo-seed', '/demo-seed')).toBe(true);
     expect(hideLeadMessage('Please call', '/contact')).toBe(false);
@@ -31,6 +35,12 @@ describe('admin labels', () => {
       { label: 'Campaign', value: 'mango' },
       { label: 'Ref', value: 'WA' },
     ]);
+  });
+
+  it('capitalises answer labels and privacy request values', () => {
+    expect(answerKeyLabel('request_type')).toBe('Request type');
+    expect(answerValueLabel('erasure')).toBe('Erasure (delete my data)');
+    expect(answerValueLabel('access')).toBe('Access (see my data)');
   });
 
   it('writes a consent sentence and an approval sentence', () => {

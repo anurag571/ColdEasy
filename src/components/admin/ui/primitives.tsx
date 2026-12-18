@@ -157,7 +157,7 @@ export function Button({
 }) {
   const look = {
     primary: 'bg-leaf text-white hover:bg-[#3b612d]',
-    secondary: 'border border-ink/20 bg-white text-ink hover:bg-sand',
+    secondary: 'border border-solid border-ink/20 bg-white text-ink hover:bg-sand',
     ghost: 'text-ink hover:bg-sand',
     danger: 'bg-chilli text-white hover:bg-[#c91f1f]',
   }[variant];
@@ -167,7 +167,7 @@ export function Button({
       {...rest}
       type={type ?? 'button'}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 ${look} ${className}`}
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-60 ${look} ${className}`}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
       {children}
