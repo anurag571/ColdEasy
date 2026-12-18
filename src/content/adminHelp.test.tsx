@@ -15,6 +15,8 @@ const saved = vi.hoisted(() => ({
   links: [] as { coupon_id: string; product_id: string }[],
   settings: null as Record<string, unknown> | null,
   invoked: '',
+  rebuilds: 0,
+  holdRebuild: null as Promise<void> | null,
 }));
 
 const COUPON_ID = '11111111-1111-1111-1111-111111111111';
@@ -67,7 +69,10 @@ vi.mock('../lib/supabase', () => ({
       }
       if (table === 'site_rebuilds') {
         const self = chain([]);
-        self.insert = async () => ({ error: null });
+        self.insert = async () => {
+          saved.rebuilds += 1;
+          return { error: null };
+        };
         return self;
       }
       if (table === 'coupon_products') {
@@ -84,6 +89,7 @@ vi.mock('../lib/supabase', () => ({
     functions: {
       invoke: async (name: string) => {
         saved.invoked = name;
+        if (saved.holdRebuild) await saved.holdRebuild;
         return { data: { ok: true, triggered: true }, error: null };
       },
     },
@@ -361,6 +367,8 @@ describe('coupon form help', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Mango cooler' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'First order only' }));
     expect(screen.getByText(/Rs 500 off/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'MANGO10' } });
+    fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: 'Mango launch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     const shown = (name: string) =>
       screen.getByText(name, { selector: 'dt' }).parentElement?.textContent ?? '';
@@ -390,12 +398,35 @@ describe('coupon form help', () => {
     expect(screen.getByRole('tooltip').textContent).toContain(
       'Up to 15% you can activate yourself; above that the owner must activate',
     );
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'MANGO20' } });
+    fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: 'Mango launch' } });
     fireEvent.change(screen.getByLabelText('Percent'), { target: { value: '20' } });
     expect(screen.getByText('Above 15% the owner must activate.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send to owner' }));
     await waitFor(() => expect(saved.row?.status).toBe('draft'));
     expect(saved.row?.percent_bps).toBe(2000);
     expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+  });
+
+  it('keeps an empty campaign off the database', async () => {
+    await openNewCoupon();
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'MANGO10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(screen.getByLabelText('Campaign').getAttribute('aria-required')).toBe('true');
+    expect(await screen.findByText('Campaign name is needed (2 to 80 characters).')).toBeTruthy();
+    expect(screen.getByText('Fix 1 field above')).toBeTruthy();
+    expect(document.activeElement).toBe(document.getElementById('coupon-campaign'));
+    expect(saved.row).toBeNull();
+  });
+
+  it('shows a percent above 50 on the field', async () => {
+    await openNewCoupon();
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'MANGO10' } });
+    fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: 'Mango launch' } });
+    fireEvent.change(screen.getByLabelText('Percent'), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Percent must be from 1 to 50.')).toBeTruthy();
+    expect(saved.row).toBeNull();
   });
 });
 
@@ -404,6 +435,8 @@ describe('shop settings', () => {
     auth.role = 'owner';
     saved.settings = null;
     saved.invoked = '';
+    saved.rebuilds = 0;
+    saved.holdRebuild = null;
     window.history.pushState({}, '', '/#/admin/settings/shop');
   });
 
@@ -412,28 +445,54 @@ describe('shop settings', () => {
   it('confirms before online checkout and saves it with the preview button', async () => {
     render(<AdminShopSettingsPage />);
     await screen.findByDisplayValue('7');
-    const checkout = () => screen.getByRole('switch', { name: 'Online checkout' }) as HTMLInputElement;
-    expect(checkout().checked).toBe(false);
+    const checkout = () => screen.getByRole('switch', { name: 'Online checkout' });
+    expect(checkout().getAttribute('aria-checked')).toBe('false');
     fireEvent.click(checkout());
     expect(screen.getByRole('dialog', { name: 'Turn online checkout on?' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(checkout().checked).toBe(false);
+    expect(checkout().getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(checkout());
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
-    expect(checkout().checked).toBe(true);
+    expect(checkout().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('On: customers can pay on the site')).toBeTruthy();
+    expect(screen.getByText('Not saved yet')).toBeTruthy();
     fireEvent.click(checkout());
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(checkout().checked).toBe(false);
+    expect(checkout().getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByText('Not saved yet')).toBeNull();
     fireEvent.click(checkout());
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(screen.getByText(/can't pay online/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Update Google & share previews now' }));
     await waitFor(() => expect(saved.invoked).toBe('site-rebuild'));
+    expect(screen.getByText('Search listing updates in about 10 minutes.')).toBeTruthy();
+    expect(saved.rebuilds).toBe(1);
     expect(
       screen.getByText('Happens on its own within 10 minutes after a price or product change.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() => expect(saved.settings?.checkout_enabled).toBe(true));
+    expect(screen.queryByText('Not saved yet')).toBeNull();
+  });
+
+  it('queues one preview update when the button is clicked twice', async () => {
+    let release: () => void = () => {};
+    saved.holdRebuild = new Promise((resolve) => {
+      release = resolve;
+    });
+    render(<AdminShopSettingsPage />);
+    await screen.findByDisplayValue('7');
+    const button = screen.getByRole('button', { name: 'Update Google & share previews now' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(saved.rebuilds).toBe(1);
+    expect(
+      (screen.getByRole('button', { name: 'Queuing update...' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    release();
+    await waitFor(() => expect(saved.invoked).toBe('site-rebuild'));
+    expect(saved.rebuilds).toBe(1);
+    expect(screen.getByText('Search listing updates in about 10 minutes.')).toBeTruthy();
   });
 });
