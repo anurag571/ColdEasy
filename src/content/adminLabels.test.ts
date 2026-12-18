@@ -6,6 +6,7 @@ import {
   placeOfSupplySentence,
   answerKeyLabel,
   answerValueLabel,
+  dataRequestTypeLabel,
   sourcePageLabel,
   utmRows,
 } from './adminLabels';
@@ -54,5 +55,11 @@ describe('admin labels', () => {
       'Quote above Rs 5,00,000 needs the owner',
     );
     expect(placeOfSupplySentence('36', 'ship_to')).toBe('Place of supply: Telangana (ship-to address)');
+  });
+
+  it('names privacy request types in words', () => {
+    expect(dataRequestTypeLabel('erasure')).toBe('Erasure');
+    expect(dataRequestTypeLabel('access')).toBe('Access');
+    expect(dataRequestTypeLabel('withdraw_consent')).toBe('Withdraw consent');
   });
 });

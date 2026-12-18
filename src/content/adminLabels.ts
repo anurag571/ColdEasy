@@ -184,3 +184,17 @@ const NOTE_KINDS: Record<string, string> = {
 export function noteKindLabel(kind: string): string {
   return NOTE_KINDS[kind] ?? humanKey(kind);
 }
+
+const DATA_REQUEST_TYPES: Record<string, string> = {
+  access: 'Access',
+  correction: 'Correction',
+  erasure: 'Erasure',
+  withdraw_consent: 'Withdraw consent',
+  grievance: 'Grievance',
+  other: 'Other',
+};
+
+/** Staff-facing privacy request type, for example "Erasure". */
+export function dataRequestTypeLabel(type: string): string {
+  return DATA_REQUEST_TYPES[type] ?? humanKey(type);
+}
