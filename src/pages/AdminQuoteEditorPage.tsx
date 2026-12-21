@@ -12,7 +12,8 @@ import {
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { GSTIN_STATE, INDIAN_STATES } from '../lib/indianStates';
-import { gstSplit, inclFromExclPaise, taxablePaise, amountInWords } from '../lib/quoteMoney';
+import { gstSplit, inclFromExclPaise, paiseFromRupeeInput, rupeesInputFromPaise, taxablePaise, amountInWords } from '../lib/quoteMoney';
+import { CustomerTypeChip } from '../components/admin/CustomerTypeChip';
 import { callQuoteDesk, deskFailure, SIGN_IN_CHECK_FAILED } from '../lib/quoteDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -38,7 +39,17 @@ type Variant = {
   gst_rate_bps: number | null;
   hsn_code: string | null;
   is_default?: boolean;
+  variant_label?: string | null;
+  product_name?: string;
 };
+
+function variantProductName(variant: Variant | undefined): string {
+  if (!variant) return '';
+  const name = variant.product_name?.trim() || '';
+  const label = variant.variant_label?.trim() || '';
+  if (name && label) return `${name} · ${label}`;
+  return name || label;
+}
 type FieldErrors = Partial<
   Record<'orgName' | 'state' | 'siteLine' | 'siteCity' | 'siteState' | 'sitePin' | 'lines', string>
 >;
@@ -141,6 +152,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [placeRule, setPlaceRule] = useState('ship_to');
   const [reviewAbove, setReviewAbove] = useState(50_000_000);
   const [contactLabel, setContactLabel] = useState('');
+  const [contactSegment, setContactSegment] = useState('');
   const role = session.status === 'ready' ? session.role : '';
   const actionNote = useActionNote();
 
@@ -179,10 +191,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     if (!supabase || session.status !== 'ready') return;
     supabase
       .from('product_variants')
-      .select('id, sku, product_id, price_paise, stock_qty, gst_rate_bps, hsn_code, is_default')
+      .select('id, sku, product_id, price_paise, stock_qty, gst_rate_bps, hsn_code, is_default, variant_label, products(name)')
       .is('archived_at', null)
       .then(({ data }) => {
-        const next = (data ?? []) as Variant[];
+        const next = ((data ?? []) as Array<Variant & { products?: { name?: string } | null }>).map((row) => ({
+          ...row,
+          product_name: row.products?.name ?? '',
+        }));
         setVariants(next);
         if (productParam && (!quoteNo || quoteNo === 'new')) {
           const variant = next.find((item) => item.product_id === productParam && item.is_default) ?? next.find((item) => item.product_id === productParam);
@@ -197,7 +212,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
                       list_unit_price_incl_paise: variant.price_paise,
                       gst_rate_bps: variant.gst_rate_bps ?? 1800,
                       hsn_sac_code: variant.hsn_code ?? '',
-                      description: variant.sku,
+                      description: variantProductName(variant),
                     }
                   : line,
               ),
@@ -350,19 +365,22 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   useEffect(() => {
     if (!supabase || !contactId) {
       setContactLabel('');
+      setContactSegment('');
       return;
     }
     supabase
       .from('contacts')
-      .select('name, mobile_e164')
+      .select('name, mobile_e164, segment')
       .eq('id', contactId)
       .maybeSingle()
       .then(({ data }) => {
         if (!data) {
           setContactLabel('Contact on file');
+          setContactSegment('');
           return;
         }
         setContactLabel([data.name, data.mobile_e164].filter(Boolean).join(' · ') || 'Contact on file');
+        setContactSegment(data.segment ?? '');
       });
   }, [contactId]);
 
@@ -621,6 +639,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               readOnly
             />
           </label>
+          {contactLabel ? <CustomerTypeChip segment={contactSegment} /> : null}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
@@ -838,7 +857,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
                               list_unit_price_incl_paise: price,
                               gst_rate_bps: variant?.gst_rate_bps ?? 1800,
                               hsn_sac_code: variant?.hsn_code ?? '',
-                              description: variant?.sku ?? '',
+                              description: variantProductName(variant),
                             }
                           : item,
                       ),
@@ -848,7 +867,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
                   <option value="">Product</option>
                   {variants.map((variant) => (
                     <option key={variant.id} value={variant.id}>
-                      {variant.sku} · stock {variant.stock_qty} ·{' '}
+                      {variantProductName(variant) || 'Product'} ·{' '}
                       {formatInrFromPaise(variant.price_paise ?? 0)}
                     </option>
                   ))}
@@ -891,18 +910,28 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               />
               <input
                 type="number"
-                placeholder={line.price_excl ? 'Price before GST' : 'Price including GST'}
-                value={line.unit_price_incl_paise}
+                step="0.01"
+                min="0"
+                aria-label={line.price_excl ? 'Price in rupees before GST' : 'Price in rupees including GST'}
+                placeholder={line.price_excl ? 'Price in rupees before GST' : 'Price in rupees including GST'}
+                value={rupeesInputFromPaise(line.unit_price_incl_paise)}
                 onChange={(event) =>
                   setLines(
                     lines.map((item, i) =>
                       i === index
-                        ? { ...item, unit_price_incl_paise: Number(event.target.value) }
+                        ? { ...item, unit_price_incl_paise: paiseFromRupeeInput(event.target.value) }
                         : item,
                     ),
                   )
                 }
               />
+              {line.kind === 'catalogue' && line.variant_id ? (
+                <p className="text-sm font-semibold md:col-span-6">
+                  {variantProductName(variants.find((item) => item.id === line.variant_id)) || 'Product'}
+                  {' · '}
+                  {formatInrFromPaise(line.unit_price_incl_paise)}
+                </p>
+              ) : null}
               <label className="text-xs">
                 <input
                   type="checkbox"

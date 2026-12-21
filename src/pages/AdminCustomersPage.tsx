@@ -62,6 +62,7 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   const [staffName, setStaffName] = useState('');
   const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
   const [marketingOnly, setMarketingOnly] = useState(true);
+  const [exportNote, setExportNote] = useState('');
   const toast = useAdminToast();
   const role = session.status === 'ready' ? session.role : '';
   const canMakeDealer = role === 'owner' || role === 'operations';
@@ -188,7 +189,13 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
     });
     if (!result.ok) throw new Error(result.error ?? 'The export could not be made.');
     const payload = result.result && typeof result.result === 'object' ? (result.result as { left_out?: number }) : {};
-    return customerExportTable(rowsFromExport(result.result), marketingOnly ? Number(payload.left_out ?? 0) : 0);
+    const leftOut = marketingOnly ? Number(payload.left_out ?? 0) : 0;
+    setExportNote(
+      leftOut > 0
+        ? `Left out ${leftOut} ${leftOut === 1 ? 'person' : 'people'} who did not agree to marketing messages.`
+        : '',
+    );
+    return customerExportTable(rowsFromExport(result.result), leftOut);
   }
 
   const loadMessage = "Couldn't load this customer. Try again.";
@@ -226,6 +233,7 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
           ) : null
         }
       >
+        {exportNote ? <p className="mb-3 text-sm" role="status">{exportNote}</p> : null}
         {!contactId && !orgId && (
           <div className="list-screen">
             <ListFilters

@@ -190,6 +190,7 @@ export function AdminQuotesPage() {
               quote_no: row.quote_no,
               version: row.version,
               org_name: row.org_name,
+              customer_segment: row.customer_segment,
               org_type: row.org_type,
               org_state: row.org_state,
               total_paise: row.total_paise,

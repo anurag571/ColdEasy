@@ -31,8 +31,10 @@ const TONES: Record<CustomerSegment, string> = {
 };
 
 export function customerSegmentLabel(code: unknown): string {
-  const key = String(code ?? '');
-  return key in LABELS ? LABELS[key as CustomerSegment] : '';
+  const key = String(code ?? '').trim();
+  if (key in LABELS) return LABELS[key as CustomerSegment];
+  const known = Object.values(LABELS).find((label) => label === key);
+  return known ?? '';
 }
 
 export function customerSegmentTone(code: unknown): string {

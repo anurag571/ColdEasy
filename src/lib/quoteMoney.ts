@@ -56,6 +56,19 @@ export function inclFromExclPaise(exclPaise: number, rateBps: number): number {
   return Math.round((exclPaise * (10000 + rateBps)) / 10000);
 }
 
+/** Staff type rupees. Quotes still store paise. */
+export function rupeesInputFromPaise(paise: number): string {
+  if (!Number.isFinite(paise)) return '';
+  const rupees = paise / 100;
+  return Number.isInteger(rupees) ? String(rupees) : rupees.toFixed(2);
+}
+
+export function paiseFromRupeeInput(value: string): number {
+  const rupees = Number(value);
+  if (!Number.isFinite(rupees) || rupees < 0) return 0;
+  return Math.round(rupees * 100);
+}
+
 export function gstSplit(gstPaise: number, placeOfSupply: string): { cgst: number; sgst: number; igst: number } {
   if (placeOfSupply === '36') {
     const cgst = Math.floor(gstPaise / 2);
