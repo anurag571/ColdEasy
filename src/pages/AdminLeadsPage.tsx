@@ -629,7 +629,12 @@ export function AdminLeadsPage() {
               <>
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-heading font-semibold">{String(row.ref_no)}</span>
-                  <StatusBadge code={String(row.status)} />
+                  <span className="inline-flex items-center gap-2">
+                    <StatusBadge code={String(row.status)} />
+                    {row.overdue ? (
+                      <span className="text-xs font-semibold text-chilli">Overdue</span>
+                    ) : null}
+                  </span>
                 </div>
                 <p className="mt-1">{String(row.nameLabel)}</p>
                 <p className="text-ink-60">{leadTypeLabel(String(row.type))}</p>
@@ -638,8 +643,9 @@ export function AdminLeadsPage() {
             )}
             rows={rows.map((row) => {
               const overdue =
-                row.status === 'new' &&
-                new Date(row.created_at).getTime() < Date.now() - 24 * 60 * 60 * 1000;
+                Boolean(row.next_follow_up_at) &&
+                String(row.next_follow_up_at) < istDayStartIso(istToday()) &&
+                !['won', 'lost', 'spam'].includes(row.status);
               return {
                 key: row.id,
                 ref_no: row.ref_no,

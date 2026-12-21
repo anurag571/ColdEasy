@@ -13,19 +13,19 @@ import { formatIst, orderLabel } from '../lib/format';
 import { downloadListCsv, downloadListExcel, labelledFilters, rowsFromExport } from '../lib/listDownload';
 import { asRpcList, canExportPersonal, staffDisplayName } from '../lib/listRpc';
 import { callOrderDesk } from '../lib/orderDesk';
-import { istDayEndExclusiveIso, istDayStartIso, useListFilters } from '../lib/useListFilters';
+import { istDayEndExclusiveIso, istDayStartIso, useListFilters, writeListFilters } from '../lib/useListFilters';
 import { useAdminSession } from '../lib/useAdminSession';
 import { INDIAN_STATES } from '../lib/indianStates';
 import type { ExportTable } from '../lib/exportTable';
 
-const TABS = [
+const QUEUES = [
   ['to_pay', 'To pay'],
   ['to_pack', 'To pack'],
   ['to_ship', 'To ship'],
   ['in_transit', 'In transit'],
   ['done', 'Done'],
-  ['all', 'All'],
 ] as const;
+const QUEUE_IDS = new Set<string>(QUEUES.map(([id]) => id));
 
 const FILTER_KEYS = ['q', 'status', 'channel', 'payment', 'state', 'from', 'to', 'tab'] as const;
 
@@ -62,7 +62,9 @@ export function AdminOrdersPage() {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
   const filters = useListFilters(FILTER_KEYS, '#/admin/orders');
-  const tab = filters.values.tab || (filters.hasFilters ? 'all' : 'to_pay');
+  const tab = filters.values.status ? 'all' : filters.values.tab || 'all';
+  const statusControl =
+    filters.values.status || (filters.values.tab && QUEUE_IDS.has(filters.values.tab) ? filters.values.tab : '');
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -177,23 +179,6 @@ export function AdminOrdersPage() {
             <InfoTip helpKey="orders.status" />
             <InfoTip helpKey="orders.paid" />
           </div>
-          <div
-            className="mb-3 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm"
-            role="group"
-            aria-label="Order tabs"
-          >
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={tab === id}
-                className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`}
-                onClick={() => filters.setFilter('tab', id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           <ListFilters
             searchPlaceholder="Order number, name, mobile, or tracking"
             searchValue={filters.searchDraft}
@@ -203,7 +188,10 @@ export function AdminOrdersPage() {
                 kind: 'select',
                 key: 'status',
                 label: 'Status',
-                options: ORDER_STATUSES.map((value) => ({ value, label: orderLabel(value) })),
+                options: [
+                  ...QUEUES.map(([value, label]) => ({ value, label })),
+                  ...ORDER_STATUSES.map((value) => ({ value, label: orderLabel(value) })),
+                ],
               },
               {
                 kind: 'select',
@@ -233,8 +221,18 @@ export function AdminOrdersPage() {
               },
               { kind: 'dateRange' },
             ]}
-            values={filters.values}
-            onChange={filters.setFilter}
+            values={{ ...filters.values, status: statusControl }}
+            onChange={(key, value) => {
+              if (key !== 'status') {
+                filters.setFilter(key, value);
+                return;
+              }
+              if (QUEUE_IDS.has(value)) {
+                writeListFilters('#/admin/orders', { ...filters.values, status: '', tab: value });
+                return;
+              }
+              writeListFilters('#/admin/orders', { ...filters.values, status: value, tab: value ? 'all' : '' });
+            }}
             onClear={filters.clear}
             shown={rows.length}
             total={total}
@@ -318,7 +316,7 @@ export function AdminOrdersPage() {
             state: 'State',
             from: 'From',
             to: 'To',
-            tab: 'Tab',
+            tab: 'Queue',
           })}
           staffName={staffName}
           table={printTable}
