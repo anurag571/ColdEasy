@@ -2600,6 +2600,10 @@ export type Database = {
         Args: { p_actor: string; p_razorpay_id: string; p_refund: string };
         Returns: undefined;
       };
+      admin_audit_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       admin_audit_search: {
         Args: {
           p_actor: string;
@@ -2630,10 +2634,19 @@ export type Database = {
       admin_convert_lead_to_dealer: { Args: { p_actor: string; p_lead: string }; Returns: string };
       admin_coupon_detail: { Args: { p_id: string }; Returns: Json };
       admin_coupon_list: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_coupon_list_filtered: { Args: { p_filters: Json }; Returns: Json };
       admin_create_dealer: { Args: { p: Json; p_actor: string }; Returns: Json };
       admin_create_manual_order: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_create_product: { Args: { p: Json }; Returns: string };
       admin_customer_360: { Args: { p_actor: string; p_contact: string }; Returns: Json };
+      admin_customer_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
+      admin_dealer_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       admin_ensure_dealer_contact: {
         Args: { p_actor: string; p_mobile: string; p_name: string; p_org: string };
         Returns: string;
@@ -2645,12 +2658,15 @@ export type Database = {
       };
       admin_export_contact_data: { Args: { p_contact_id: string }; Returns: Json };
       admin_export_contacts: { Args: Record<PropertyKey, never>; Returns: Json };
-      admin_export_dealers: { Args: { p_actor: string }; Returns: Json };
-      admin_export_leads: { Args: { p_from: string; p_to: string; p_type: string }; Returns: Json };
+      admin_export_customers: { Args: { p_actor: string; p_filters?: Json }; Returns: Json };
+      admin_export_dealers: { Args: { p_actor: string; p_filters?: Json }; Returns: Json };
+      admin_export_leads: { Args: { p_actor: string; p_filters?: Json }; Returns: Json };
       admin_export_orders: {
-        Args: { p_actor: string; p_from: string; p_to: string };
+        Args: { p_actor: string; p_filters?: Json; p_from?: string; p_to?: string };
         Returns: Json;
       };
+      admin_export_payments: { Args: { p_actor: string; p_filters?: Json }; Returns: Json };
+      admin_export_quotes: { Args: { p_actor: string; p_filters?: Json }; Returns: Json };
       admin_inventory: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2666,6 +2682,7 @@ export type Database = {
           variant_label: string;
         }[];
       };
+      admin_inventory_list: { Args: { p_filters: Json }; Returns: Json };
       admin_link_contact: {
         Args: {
           p_actor: string;
@@ -2697,16 +2714,31 @@ export type Database = {
       admin_order_list: {
         Args: {
           p_actor: string;
+          p_channel?: string;
+          p_from?: string;
           p_limit: number;
           p_offset: number;
+          p_payment?: string;
           p_search: string;
+          p_state?: string;
+          p_status?: string;
           p_tab: string;
+          p_to?: string;
         };
         Returns: Json;
       };
       admin_organisation_360: { Args: { p_actor: string; p_org: string }; Returns: Json };
+      admin_payment_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       admin_prepare_online_refund: { Args: { p_actor: string; p_refund: string }; Returns: Json };
+      admin_product_list: { Args: { p_filters: Json }; Returns: Json };
       admin_quote_from_lead: { Args: { p_actor: string; p_lead: string }; Returns: string };
+      admin_quote_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
       admin_record_payment: { Args: { p: Json; p_actor: string }; Returns: string };
       admin_record_refund: {
         Args: { p: Json; p_actor: string; p_refund: string };
@@ -2765,6 +2797,10 @@ export type Database = {
           order_no: string;
           reason: string;
         }[];
+      };
+      admin_stock_history_list: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
       };
       admin_submit_quote: {
         Args: { p_actor: string; p_id: string };

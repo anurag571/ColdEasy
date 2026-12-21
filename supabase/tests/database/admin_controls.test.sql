@@ -175,9 +175,9 @@ select ok(
   'operations can find their own price change'
 );
 
-select pg_temp.act_as('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.act_as_service();
 select is(
-  jsonb_array_length(public.admin_export_leads(null, null, null)),
+  jsonb_array_length(public.admin_export_leads('00000000-0000-0000-0000-0000000000b1', '{}'::jsonb) -> 'rows'),
   (select count(*)::int from leads),
   'the owner export returns every lead'
 );
@@ -187,14 +187,14 @@ select is(
   'a lead export writes the row count'
 );
 select ok(
-  (select (public.admin_export_leads(null, null, null) -> 0 ->> 'mobile') ~ '^\+91'),
+  (select (public.admin_export_leads('00000000-0000-0000-0000-0000000000b1', '{}'::jsonb) -> 'rows' -> 0 ->> 'mobile') ~ '^\+91'),
   'the owner export includes the full mobile'
 );
-select pg_temp.act_as('00000000-0000-0000-0000-0000000000b2');
 select ok(
-  (select (public.admin_export_leads(null, null, null) -> 0 ->> 'mobile') like '%******%'),
+  (select (public.admin_export_leads('00000000-0000-0000-0000-0000000000b2', '{}'::jsonb) -> 'rows' -> 0 ->> 'mobile') like '%******%'),
   'operations see a masked mobile'
 );
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b2');
 select throws_ok(
   $$select public.admin_export_contacts()$$,
   '42501', 'Only the owner can export contacts',

@@ -17,7 +17,7 @@ export function AdminPage({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 md:pb-8">
+    <div className="admin-page mx-auto w-full max-w-6xl px-4 py-6 pb-32">
       <PageHeader title={title} help={help} actions={actions} />
       {pageKey ? <PageHelp pageKey={pageKey} /> : null}
       {children}

@@ -1,14 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
-import { PlainFields } from '../components/admin/ui/PlainFields';
-import { Button, Card } from '../components/admin/ui/primitives';
+import { Card } from '../components/admin/ui/primitives';
+import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
+import { ListFilters } from '../components/admin/ui/ListFilters';
+import { PrintList } from '../components/admin/ui/PrintList';
 import { useRememberAdminReturn } from '../lib/adminReturn';
-import { plainStaffError } from '../content/adminErrors';
-import { guardMessage } from '../lib/staffCopy';
-import { supabase } from '../lib/supabase';
+import { auditExportTable, RECORD_FILTER_OPTIONS } from '../lib/adminListExports';
+import { formatIst, orderLabel } from '../lib/format';
+import { downloadListCsv, downloadListExcel, labelledFilters } from '../lib/listDownload';
+import { callListRpc, staffDisplayName } from '../lib/listRpc';
 import { useAdminSession } from '../lib/useAdminSession';
+import { useListFilters } from '../lib/useListFilters';
+import type { ExportTable } from '../lib/exportTable';
 
 type Row = {
   actor_name: string | null;
@@ -16,69 +21,94 @@ type Row = {
   table_name: string;
   row_id: string;
   action: string;
-  changed_columns: string[];
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
   at: string;
 };
+
+const FILTER_KEYS = ['q', 'action', 'table', 'from', 'to'] as const;
+
+function recordLabel(table: string): string {
+  return RECORD_FILTER_OPTIONS.find((item) => item.value === table)?.label ?? 'Record';
+}
 
 export function AdminAuditPage() {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
-  const [table, setTable] = useState('product_variants');
-  const [rowId, setRowId] = useState('');
+  const filters = useListFilters(FILTER_KEYS, '#/admin/audit');
   const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState(0);
+  const [printTable, setPrintTable] = useState<ExportTable | null>(null);
+  const [staffName, setStaffName] = useState('');
   const toast = useAdminToast();
 
-  async function search() {
-    if (!supabase) return;
-    const { data, error: rpcError } = await supabase.rpc('admin_audit_search', {
-      p_table: table || null,
-      p_actor: null,
-      p_from: null,
-      p_to: null,
-      p_row_id: rowId || null,
-      p_limit: 50,
-      p_offset: 0,
+  useEffect(() => {
+    if (session.status !== 'ready') return;
+    void callListRpc('admin_audit_list', { p_filters: filters.values, p_limit: 50, p_offset: 0 }).then((result) => {
+      if (!result.ok) {
+        toast(result.error, 'error');
+        setRows([]);
+        setTotal(0);
+        return;
+      }
+      setRows(result.list.rows as unknown as Row[]);
+      setTotal(result.list.total);
     });
-    if (rpcError) {
-      toast(plainStaffError(guardMessage(rpcError.message)), 'error');
-      return;
-    }
-    setRows((data ?? []) as Row[]);
-  }
+    void staffDisplayName(session.userId).then(setStaffName);
+  }, [session, filters.values, toast]);
 
-  const owner = session.status === 'ready' && (session.role === 'owner' || session.role === 'developer');
+  async function exportRows(): Promise<ExportTable> {
+    const result = await callListRpc('admin_audit_list', { p_filters: filters.values, p_limit: 5000, p_offset: 0 });
+    if (!result.ok) throw new Error(result.error);
+    return auditExportTable(result.list.rows);
+  }
 
   return (
     <AdminLayout>
-      <AdminPage title="Audit" help="What changed, who did it, and the columns before and after.">
-        <div className="mb-4 flex flex-wrap gap-2">
-          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={table} onChange={(event) => setTable(event.target.value)} placeholder="Table" />
-          <input className="rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm" value={rowId} onChange={(event) => setRowId(event.target.value)} placeholder="Row id" />
-          <Button variant="primary" type="button" onClick={search}>Search</Button>
-          {owner && <Button variant="secondary" type="button" onClick={search}>Export logged on the server</Button>}
+      <AdminPage
+        title="Audit"
+        help="What changed, who did it, and the columns before and after."
+        actions={
+          <DownloadMenu
+            rowCount={total}
+            onExcel={async () => { await downloadListExcel('audit', await exportRows()); }}
+            onCsv={async () => { downloadListCsv('audit', await exportRows()); }}
+            onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
+          />
+        }
+      >
+        <div className="list-screen">
+          <ListFilters
+            searchPlaceholder="Staff or record"
+            searchValue={filters.searchDraft}
+            onSearch={filters.setSearchDraft}
+            controls={[
+              { kind: 'select', key: 'action', label: 'Action', options: [
+                { value: 'insert', label: 'Added' },
+                { value: 'update', label: 'Updated' },
+                { value: 'delete', label: 'Removed' },
+              ] },
+              { kind: 'select', key: 'table', label: 'Record type', options: RECORD_FILTER_OPTIONS },
+              { kind: 'dateRange' },
+            ]}
+            values={filters.values}
+            onChange={filters.setFilter}
+            onClear={filters.clear}
+            shown={rows.length}
+            total={total}
+            noun="audit rows"
+          />
+          <ul className="space-y-3">
+            {rows.map((row) => (
+              <li key={`${row.at}-${row.row_id}-${row.action}`}>
+                <Card>
+                  <p>
+                    {formatIst(row.at)} · {row.actor_name ?? 'Unknown'} · {recordLabel(row.table_name)} · {orderLabel(row.action.toLowerCase())}
+                  </p>
+                </Card>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <li key={`${row.at}-${row.row_id}-${row.action}`}>
-              <Card>
-                <p>{row.at} · {row.actor_name ?? 'Unknown'} ({row.actor_role}) · {row.table_name} · {row.action}</p>
-                <p className="text-ink-60">{row.changed_columns.join(', ') || 'No column diff'}</p>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-60">Before</p>
-                    <PlainFields value={row.before} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-ink-60">After</p>
-                    <PlainFields value={row.after} />
-                  </div>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+        <PrintList title="Audit" filters={labelledFilters(filters.values, { q: 'Search', action: 'Action', table: 'Record type', from: 'From', to: 'To' })} staffName={staffName} table={printTable} />
       </AdminPage>
     </AdminLayout>
   );

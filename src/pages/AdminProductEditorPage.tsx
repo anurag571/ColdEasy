@@ -4,6 +4,7 @@ import { AdminPage } from '../components/admin/AdminBits';
 import { FieldHint } from '../components/admin/ui/FieldHint';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { useAdminToast } from '../components/admin/ui/Toast';
+import { RowControls } from '../components/admin/ui/RowControls';
 import { Field } from '../components/admin/ui/primitives';
 import { ProductPhotosTab, type ProductPhoto } from '../components/admin/ProductPhotosTab';
 import { useRememberAdminReturn } from '../lib/adminReturn';
@@ -621,7 +622,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           />
         )}
         {tab === 'specs' && (
-          <div className="space-y-3">
+          <div className="space-y-3 pb-64">
             {['measurements', 'features_specs', 'materials_care'].map((section) => (
               <section key={section}>
                 <h3 className="text-xs font-bold uppercase">{section.replaceAll('_', ' ')}</h3>
@@ -658,40 +659,27 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
                             setDirty(true);
                           }}
                         />
-                        <span className="flex gap-1">
-                          <button
-                            type="button"
-                            className="rounded-full border px-2 text-xs"
-                            onClick={() => {
-                              setSpecs((current) => moveSpec(current, index, -1));
-                              setDirty(true);
-                            }}
-                          >
-                            Up
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-full border px-2 text-xs"
-                            onClick={() => {
-                              setSpecs((current) => moveSpec(current, index, 1));
-                              setDirty(true);
-                            }}
-                          >
-                            Down
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-full border px-2 text-xs"
-                            onClick={() => {
-                              setSpecs((current) =>
-                                current.filter((_, itemIndex) => itemIndex !== index),
-                              );
-                              setDirty(true);
-                            }}
-                          >
-                            Delete
-                          </button>
-                        </span>
+                        <RowControls
+                          index={index}
+                          count={specs.length}
+                          onMove={(direction) => {
+                            setSpecs((current) => moveSpec(current, index, direction));
+                            setDirty(true);
+                          }}
+                          onRemove={() => {
+                            const removed = specs[index];
+                            const at = index;
+                            setSpecs((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                            setDirty(true);
+                            toast.undo('Row removed. Undo', () => {
+                              setSpecs((current) => {
+                                const next = current.slice();
+                                next.splice(at, 0, removed);
+                                return next;
+                              });
+                            });
+                          }}
+                        />
                       </div>
                     ),
                 )}
@@ -710,7 +698,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           </div>
         )}
         {tab === 'highlights' && (
-          <div className="space-y-2">
+          <div className="space-y-2 pb-64">
             {highlights.map((row, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <input
@@ -741,40 +729,27 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
                     setDirty(true);
                   }}
                 />
-                <span className="flex gap-1">
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setHighlights((current) => moveSpec(current, index, -1));
-                      setDirty(true);
-                    }}
-                  >
-                    Up
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setHighlights((current) => moveSpec(current, index, 1));
-                      setDirty(true);
-                    }}
-                  >
-                    Down
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setHighlights((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      );
-                      setDirty(true);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </span>
+                <RowControls
+                  index={index}
+                  count={highlights.length}
+                  onMove={(direction) => {
+                    setHighlights((current) => moveSpec(current, index, direction));
+                    setDirty(true);
+                  }}
+                  onRemove={() => {
+                    const removed = highlights[index];
+                    const at = index;
+                    setHighlights((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                    setDirty(true);
+                    toast.undo('Row removed. Undo', () => {
+                      setHighlights((current) => {
+                        const next = current.slice();
+                        next.splice(at, 0, removed);
+                        return next;
+                      });
+                    });
+                  }}
+                />
               </div>
             ))}
             <button
@@ -790,7 +765,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           </div>
         )}
         {tab === 'faqs' && (
-          <div className="space-y-2">
+          <div className="space-y-2 pb-64">
             {faqs.map((row, index) => (
               <div key={index} className="grid gap-2">
                 <input
@@ -819,38 +794,27 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
                     setDirty(true);
                   }}
                 />
-                <span className="flex gap-1">
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setFaqs((current) => moveSpec(current, index, -1));
-                      setDirty(true);
-                    }}
-                  >
-                    Up
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setFaqs((current) => moveSpec(current, index, 1));
-                      setDirty(true);
-                    }}
-                  >
-                    Down
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border px-2 text-xs"
-                    onClick={() => {
-                      setFaqs((current) => current.filter((_, itemIndex) => itemIndex !== index));
-                      setDirty(true);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </span>
+                <RowControls
+                  index={index}
+                  count={faqs.length}
+                  onMove={(direction) => {
+                    setFaqs((current) => moveSpec(current, index, direction));
+                    setDirty(true);
+                  }}
+                  onRemove={() => {
+                    const removed = faqs[index];
+                    const at = index;
+                    setFaqs((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                    setDirty(true);
+                    toast.undo('Row removed. Undo', () => {
+                      setFaqs((current) => {
+                        const next = current.slice();
+                        next.splice(at, 0, removed);
+                        return next;
+                      });
+                    });
+                  }}
+                />
               </div>
             ))}
             <button
@@ -877,7 +841,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           </ul>
         )}
         {rebuild && <p className="mt-1 text-xs text-ink-60">Last site rebuild {rebuild}</p>}
-        <div className="sticky bottom-16 mt-4 flex flex-wrap gap-2 bg-sand py-2">
+        <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap gap-2 bg-sand py-2">
           <button
             type="button"
             className="rounded-full bg-leaf px-4 py-2 text-sm font-semibold text-white"

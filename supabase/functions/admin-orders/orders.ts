@@ -8,7 +8,7 @@ type Action = {
 };
 
 const ACTIONS: Record<string, Action> = {
-  list: { rpc: 'admin_order_list', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_tab: body.tab ?? 'all', p_search: body.search ?? '', p_limit: body.limit ?? 25, p_offset: body.offset ?? 0 }) },
+  list: { rpc: 'admin_order_list', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_tab: body.tab ?? 'all', p_search: body.search ?? '', p_limit: body.limit ?? 25, p_offset: body.offset ?? 0, p_status: body.status ?? null, p_channel: body.channel ?? null, p_payment: body.payment ?? null, p_state: body.state ?? null, p_from: body.from ?? null, p_to: body.to ?? null }) },
   detail: { rpc: 'admin_order_detail', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no }) },
   create_manual: { rpc: 'admin_create_manual_order', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.order }) },
   pack: { rpc: 'admin_mark_packed', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no }) },
@@ -18,7 +18,7 @@ const ACTIONS: Record<string, Action> = {
   request_refund: { rpc: 'admin_request_refund', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no, p_payment: body.payment_id, p_amount: body.amount_paise, p_reason_id: body.reason_id, p_note: body.note ?? '' }) },
   record_refund: { rpc: 'admin_record_refund', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_refund: body.refund_id, p: body.refund }) },
   note: { rpc: 'admin_add_order_note', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no, p_body: body.body ?? '', p_visible: body.visible_to_customer === true }) },
-  export: { rpc: 'admin_export_orders', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_from: body.from, p_to: body.to }) },
+  export: { rpc: 'admin_export_orders', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_from: body.from ?? null, p_to: body.to ?? null, p_filters: body.filters ?? {} }) },
 };
 
 export type RefundCall = {

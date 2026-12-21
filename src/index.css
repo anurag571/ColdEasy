@@ -1221,4 +1221,15 @@ html.dark .admin-shell[data-admin-theme='light'] .hover\:bg-sand:hover {
 
 @media print {
   .no-print { display: none !important; }
+  .admin-shell aside,
+  .admin-shell nav,
+  .admin-shell header,
+  .list-screen { display: none !important; }
+  body.printing-list .admin-page > *:not(.print-list) { display: none !important; }
+  .print-list { display: block !important; }
+  .print-list table { width: 100%; border-collapse: collapse; }
+  .print-list thead { display: table-header-group; }
+  .print-list th, .print-list td { border: 1px solid #251A10; padding: 4px 6px; text-align: left; font-size: 11px; }
+  .print-list-footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 10px; }
+  @page { size: landscape; margin: 12mm; }
 }

@@ -663,7 +663,7 @@ export function AdminDealerPage({ organisationId }: { organisationId: string }) 
                     onChange={(event) => setNote(event.target.value)}
                   />
                 </Field>
-                <Button type="submit">Add note</Button>
+                <Button type="submit" variant="primary">Add note</Button>
               </form>
             )}
             <Timeline

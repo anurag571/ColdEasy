@@ -224,7 +224,7 @@ function Shell({ children }: { children: ReactNode }) {
   const trail = crumbs(hash, productName);
 
   return (
-    <div className={`min-h-screen md:grid ${collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[15rem_1fr]'}`}>
+    <div className={`admin-shell min-h-screen md:grid ${collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[15rem_1fr]'}`}>
       <aside className="no-print hidden bg-[#251A10] px-2 py-4 text-[#FCFBF1] md:block">
         <div className={`flex items-center gap-2 px-2 ${collapsed ? 'justify-center' : ''}`}>
           {collapsed ? null : (

@@ -31,6 +31,16 @@ import {
 import { formatInrFromPaise, formatIst, orderLabel } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
+import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
+import { ListFilters } from '../components/admin/ui/ListFilters';
+import { PrintList } from '../components/admin/ui/PrintList';
+import { couponExportTable } from '../lib/adminListExports';
+import { downloadListCsv, downloadListExcel, labelledFilters } from '../lib/listDownload';
+import { callListRpc, staffDisplayName } from '../lib/listRpc';
+import { useListFilters } from '../lib/useListFilters';
+import type { ExportTable } from '../lib/exportTable';
+
+const COUPON_FILTER_KEYS = ['q', 'status', 'kind', 'ending'] as const;
 
 type CouponRow = {
   id: string;
@@ -103,18 +113,34 @@ export function AdminCouponsPage() {
 
 function CouponList({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<CouponRow[]>([]);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
+  const [printTable, setPrintTable] = useState<ExportTable | null>(null);
+  const [staffName, setStaffName] = useState('');
+  const filters = useListFilters(COUPON_FILTER_KEYS, '#/admin/coupons');
+  const session = useAdminSession();
 
   useEffect(() => {
-    if (!supabase) return;
-    supabase.rpc('admin_coupon_list').then(({ data, error: rpcError }) => {
-      if (rpcError) {
-        setError(plainStaffError(rpcError.message, rpcError.code));
+    void callListRpc('admin_coupon_list_filtered', { p_filters: filters.values }).then((result) => {
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-      setRows((data ?? []) as CouponRow[]);
+      setError('');
+      setRows(result.list.rows as unknown as CouponRow[]);
+      setTotal(result.list.total);
     });
-  }, []);
+  }, [filters.values]);
+
+  useEffect(() => {
+    if (session.status === 'ready') void staffDisplayName(session.userId).then(setStaffName);
+  }, [session]);
+
+  async function exportRows(): Promise<ExportTable> {
+    const result = await callListRpc('admin_coupon_list_filtered', { p_filters: filters.values });
+    if (!result.ok) throw new Error(result.error);
+    return couponExportTable(result.list.rows);
+  }
 
   return (
     <AdminPage
@@ -122,19 +148,52 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
       pageKey="coupons"
       help="Codes for social campaigns. The buyer sends the code. The discount is worked out on the server."
       actions={
-        canWrite ? (
-          <a
-            href="#/admin/coupons/new"
-            className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
-          >
-            New code
-          </a>
-        ) : null
+        <span className="flex flex-wrap gap-2">
+          {canWrite ? (
+            <a
+              href="#/admin/coupons/new"
+              className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+            >
+              New code
+            </a>
+          ) : null}
+          <DownloadMenu
+            rowCount={total}
+            onExcel={async () => { await downloadListExcel('coupons', await exportRows()); }}
+            onCsv={async () => { downloadListCsv('coupons', await exportRows()); }}
+            onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
+          />
+        </span>
       }
     >
+      <div className="list-screen">
+      <ListFilters
+        searchPlaceholder="Code"
+        searchValue={filters.searchDraft}
+        onSearch={filters.setSearchDraft}
+        controls={[
+          { kind: 'select', key: 'status', label: 'Status', options: [
+            { value: 'draft', label: 'Draft' },
+            { value: 'active', label: 'Active' },
+            { value: 'ended', label: 'Ended' },
+          ] },
+          { kind: 'select', key: 'kind', label: 'Type', options: [
+            { value: 'percent', label: 'Percent' },
+            { value: 'flat', label: 'Flat rupees' },
+          ] },
+          { kind: 'checkbox', key: 'ending', label: 'Ends within 7 days' },
+        ]}
+        values={filters.values}
+        onChange={filters.setFilter}
+        onClear={filters.clear}
+        shown={rows.length}
+        total={total}
+        noun="coupons"
+        empty={<EmptyState>No codes yet.</EmptyState>}
+      />
       {error ? <p className="mb-3 text-sm text-chilli">{error}</p> : null}
       {rows.length === 0 ? (
-        <EmptyState>No codes yet.</EmptyState>
+        null
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
@@ -169,6 +228,8 @@ function CouponList({ canWrite }: { canWrite: boolean }) {
           </table>
         </div>
       )}
+      </div>
+      <PrintList title="Coupons" filters={labelledFilters(filters.values, { q: 'Search', status: 'Status', kind: 'Type', ending: 'Ends within 7 days' })} staffName={staffName} table={printTable} />
     </AdminPage>
   );
 }

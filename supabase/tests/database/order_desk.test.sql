@@ -418,7 +418,7 @@ select throws_ok(
 update shop_settings set manual_order_max_paise = 100000000 where id = 1;
 
 select is(
-  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 25, 0)) row
+  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 25, 0) -> 'rows') row
     where row->>'order_no' = (select order_no from orders where ship_line1 = '2 Phone Lane')),
   0::bigint,
   'a delivered order is not sitting in To pack'
@@ -434,19 +434,19 @@ insert into orders (
   ('00000000-0000-0000-0000-000000000b11', 'part_paid', 'web', 'advance', 'Desk Buyer', 'Web Advance', 'Patna', 'Bihar', '800001', 1000, 1000, 500),
   ('00000000-0000-0000-0000-000000000b11', 'verifying', 'web', 'full_payment', 'Desk Buyer', 'Bank Lane', 'Patna', 'Bihar', '800001', 1000, 1000, 0);
 select is(
-  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 100, 0)) row
+  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 100, 0) -> 'rows') row
     where row->>'order_no' = (select order_no from orders where ship_line1 = 'Advance Lane')),
   1::bigint,
   'an advance part-paid order is in To pack'
 );
 select is(
-  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pay', null, 100, 0)) row
+  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pay', null, 100, 0) -> 'rows') row
     where row->>'order_no' = (select order_no from orders where ship_line1 = 'Hold Lane')),
   1::bigint,
   'a full-payment part-paid order stays in To pay'
 );
 select is(
-  (select (row->>'bank_wait')::boolean from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pay', null, 100, 0)) row
+  (select (row->>'bank_wait')::boolean from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pay', null, 100, 0) -> 'rows') row
     where row->>'order_no' = (select order_no from orders where ship_line1 = 'Bank Lane')),
   true,
   'a web order waiting on the bank is marked in To pay'
@@ -457,7 +457,7 @@ select throws_ok(
   'staff cannot change a web order that is still with the bank'
 );
 select is(
-  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 100, 0)) row
+  (select count(*) from jsonb_array_elements(public.admin_order_list('00000000-0000-0000-0000-000000000b01', 'to_pack', null, 100, 0) -> 'rows') row
     where row->>'order_no' = (select order_no from orders where ship_line1 = 'Web Advance')),
   0::bigint,
   'a web order does not pack on an advance'
