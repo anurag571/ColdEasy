@@ -8,7 +8,7 @@ type Action = {
 };
 
 const ACTIONS: Record<string, Action> = {
-  list: { rpc: 'admin_order_list', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_tab: body.tab ?? 'all', p_search: body.search ?? '', p_limit: body.limit ?? 25, p_offset: body.offset ?? 0, p_status: body.status ?? null, p_channel: body.channel ?? null, p_payment: body.payment ?? null, p_state: body.state ?? null, p_from: body.from ?? null, p_to: body.to ?? null }) },
+  list: { rpc: 'admin_order_list', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_tab: body.tab ?? 'all', p_search: body.search ?? '', p_limit: listLimit(body.limit), p_offset: listOffset(body.offset), p_status: body.status ?? null, p_channel: body.channel ?? null, p_payment: body.payment ?? null, p_state: body.state ?? null, p_from: body.from ?? null, p_to: body.to ?? null }) },
   detail: { rpc: 'admin_order_detail', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no }) },
   create_manual: { rpc: 'admin_create_manual_order', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p: body.order }) },
   pack: { rpc: 'admin_mark_packed', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_order_no: body.order_no }) },
@@ -33,6 +33,16 @@ export function razorpayRefundCall(paymentId: string, amountPaise: number, recei
     authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
     body: { amount: amountPaise, receipt, notes: { order_no: orderNo } },
   };
+}
+
+function listLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return 25;
+  return Math.min(100, Math.max(1, value));
+}
+
+function listOffset(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return 0;
+  return Math.max(0, value);
 }
 
 export function dispatchMessage(input: { orderNo: string; courier: string; tracking: string; link: string }): string {

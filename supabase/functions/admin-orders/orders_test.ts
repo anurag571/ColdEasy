@@ -25,6 +25,29 @@ Deno.test('aal1 and inactive staff are refused', async () => {
   useAllowedOriginsForTests(undefined);
 });
 
+Deno.test('a support list call with limit 5000 returns at most 100 rows', async () => {
+  useAllowedOriginsForTests('http://localhost:3000');
+  let seenLimit: unknown;
+  let seenOffset: unknown;
+  const deps: OrderDeps = {
+    caller: async () => caller('support'),
+    call: async (rpc, args) => {
+      seenLimit = args.p_limit;
+      seenOffset = args.p_offset;
+      const limit = Number(args.p_limit);
+      const rows = Array.from({ length: Number.isFinite(limit) ? Math.max(0, limit) : 0 }, (_, i) => ({ order_no: `CE-${i}` }));
+      return { rows, total: 5000 };
+    },
+  };
+  const response = await handleOrders(post({ action: 'list', limit: 5000, offset: -4.5 }), deps);
+  assertEquals(response.status, 200);
+  const payload = await response.json() as { result?: { rows?: unknown[] } };
+  assertEquals((payload.result?.rows?.length ?? 0) <= 100, true);
+  assertEquals(seenLimit, 100);
+  assertEquals(seenOffset, 0);
+  useAllowedOriginsForTests(undefined);
+});
+
 Deno.test('dispatch email is idempotent and contains no address or phone', async () => {
   useAllowedOriginsForTests('http://localhost:3000');
   let sends = 0;
