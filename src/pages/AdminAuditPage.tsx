@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
+import { PlainFields } from '../components/admin/ui/PlainFields';
 import { Button, Card } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { plainStaffError } from '../content/adminErrors';
 import { guardMessage } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -40,7 +42,7 @@ export function AdminAuditPage() {
       p_offset: 0,
     });
     if (rpcError) {
-      toast(guardMessage(rpcError.message), 'error');
+      toast(plainStaffError(guardMessage(rpcError.message)), 'error');
       return;
     }
     setRows((data ?? []) as Row[]);
@@ -63,7 +65,16 @@ export function AdminAuditPage() {
               <Card>
                 <p>{row.at} · {row.actor_name ?? 'Unknown'} ({row.actor_role}) · {row.table_name} · {row.action}</p>
                 <p className="text-ink-60">{row.changed_columns.join(', ') || 'No column diff'}</p>
-                <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify({ before: row.before, after: row.after }, null, 2)}</pre>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-semibold text-ink-60">Before</p>
+                    <PlainFields value={row.before} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-ink-60">After</p>
+                    <PlainFields value={row.after} />
+                  </div>
+                </div>
               </Card>
             </li>
           ))}

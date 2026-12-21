@@ -1,3 +1,5 @@
+import { plainStaffError } from '../content/adminErrors';
+
 /** Plain words for a database guard refusal. */
 export function guardMessage(raw: string): string {
   const text = raw.replace(/^.*ERROR:\s*/i, '').trim();
@@ -22,7 +24,7 @@ export function guardMessage(raw: string): string {
   if (text.includes('A lost lead needs a reason')) {
     return 'A lost lead needs a reason.';
   }
-  return text || 'That did not save. Try again.';
+  return plainStaffError(text || 'That did not save. Try again.');
 }
 
 export function seoCounter(value: string, limit: number): { used: number; limit: number; over: boolean } {

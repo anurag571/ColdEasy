@@ -4,6 +4,7 @@ import { PasswordField, UsernameField } from '../components/admin/PasswordField'
 import { AdminLayout, signOutStaff } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
+import { plainStaffError } from '../content/adminErrors';
 import { needsReauthentication, passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -63,7 +64,7 @@ export function AdminProfilePage() {
         setNonce('');
         setRefocusNonce(true);
       }
-      setNotice({ tone: 'error', text: passwordServerError(error.message) });
+      setNotice({ tone: 'error', text: plainStaffError(passwordServerError(error.message)) });
       setBusy(false);
       return;
     }

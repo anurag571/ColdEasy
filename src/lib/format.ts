@@ -2,6 +2,7 @@ const ist = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
   day: 'numeric',
   month: 'short',
+  year: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   hour12: true,
@@ -106,11 +107,32 @@ export const ORDER_LABELS: Record<string, string> = {
   active: 'Active',
   suspended: 'Suspended',
   terminated: 'Terminated',
+  paused: 'Paused',
+  ended: 'Ended',
+  reserved: 'Reserved',
+  redeemed: 'Redeemed',
+  released: 'Released',
+  pending: 'Pending',
+  sending: 'Sending',
+  skipped: 'Skipped',
+  throttled: 'Held',
+  triggered: 'Triggered',
+  not_due: 'Not due',
+  queued: 'Queued',
+  synced: 'Synced',
+  retrying: 'Retrying',
+  needs_attention: 'Needs attention',
 };
+
+function wordsFromCode(code: string): string {
+  const spaced = code.replace(/_/g, ' ').trim();
+  if (!spaced) return '';
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 export function orderLabel(code: string): string {
   if (!code) return '';
-  return ORDER_LABELS[code] ?? code;
+  return ORDER_LABELS[code] ?? wordsFromCode(code);
 }
 
 const CHANNEL_LABELS: Record<string, string> = {

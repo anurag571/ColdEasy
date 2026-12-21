@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { Field, StatusBadge } from '../components/admin/ui/primitives';
+import { Button, Field, StatusBadge } from '../components/admin/ui/primitives';
+import { ActionNote, useActionNote, useBusyLock } from '../components/admin/ui/ActionFeedback';
+import {
+  approvalReasonSentence,
+  ORG_TYPE_OPTIONS,
+  placeOfSupplySentence,
+} from '../content/adminLabels';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { formatInrFromPaise } from '../lib/format';
 import { GSTIN_STATE, INDIAN_STATES } from '../lib/indianStates';
@@ -113,7 +119,6 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [notes, setNotes] = useState('');
   const [discountBand, setDiscountBand] = useState(1000);
   const [versions, setVersions] = useState<{ version: number; status: string }[]>([]);
-  const [version, setVersion] = useState(1);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [dealerPrices, setDealerPrices] = useState<
     Record<string, { pricePaise: number; tierName: string }>
@@ -126,13 +131,20 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   const [message, setMessage] = useState('');
   const [tone, setTone] = useState<Tone>('error');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  const lock = useBusyLock();
+  const busy = lock.busy;
   const [place, setPlace] = useState('');
+  const [placeRule, setPlaceRule] = useState('ship_to');
+  const [reviewAbove, setReviewAbove] = useState(50_000_000);
+  const [contactLabel, setContactLabel] = useState('');
   const role = session.status === 'ready' ? session.role : '';
+  const actionNote = useActionNote();
 
   function notice(text: string, next: Tone) {
     setMessage(text);
     setTone(next);
+    if (next === 'error') actionNote.fail(text);
+    else actionNote.succeed(text);
   }
 
   function chooseOrgState(next: string) {
@@ -171,7 +183,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     supabase
       .from('shop_settings')
       .select(
-        'quote_discount_band_bps, quote_validity_days, quote_default_terms, quote_default_advance_bps',
+        'quote_discount_band_bps, quote_validity_days, quote_default_terms, quote_default_advance_bps, quote_owner_review_above_paise',
       )
       .eq('id', 1)
       .maybeSingle()
@@ -181,6 +193,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         setValidityDays(data.quote_validity_days);
         setAdvancePercent(Math.round(data.quote_default_advance_bps / 100));
         setTerms((current) => current || data.quote_default_terms || '');
+        if (data.quote_owner_review_above_paise) setReviewAbove(data.quote_owner_review_above_paise);
       });
     if (orgParam && (!quoteNo || quoteNo === 'new')) {
       supabase
@@ -266,9 +279,9 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           setContactId(data.contact_id);
           setSiteId(data.site_id ?? '');
           setPlace(data.place_of_supply_state_code);
+          setPlaceRule(data.place_of_supply_rule);
           setUseBillTo(data.place_of_supply_rule === 'bill_to');
           setReasons(data.approval_reasons ?? []);
-          setVersion(data.version);
           setPaymentTerms(data.payment_terms);
           setAdvancePercent(Math.round(data.advance_bps / 100));
           setNetDays(data.net_days == null ? '' : String(data.net_days));
@@ -308,6 +321,25 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     }
   }, [session.status, leadId, orgParam, quoteNo]);
 
+  useEffect(() => {
+    if (!supabase || !contactId) {
+      setContactLabel('');
+      return;
+    }
+    supabase
+      .from('contacts')
+      .select('name, mobile_e164')
+      .eq('id', contactId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) {
+          setContactLabel('Contact on file');
+          return;
+        }
+        setContactLabel([data.name, data.mobile_e164].filter(Boolean).join(' · ') || 'Contact on file');
+      });
+  }, [contactId]);
+
   const totals = useMemo(() => {
     const rows = lines.map((line) => {
       const unit = line.price_excl
@@ -323,15 +355,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   }, [lines, place]);
 
   async function run(id: string, work: () => Promise<void>) {
-    if (busy) return;
-    setBusy(id);
-    try {
-      await work();
-    } catch {
-      notice(SIGN_IN_CHECK_FAILED, 'error');
-    } finally {
-      setBusy(null);
-    }
+    await lock.run(id, async () => {
+      try {
+        await work();
+      } catch {
+        notice(SIGN_IN_CHECK_FAILED, 'error');
+      }
+    });
   }
 
   async function persistOrganisation(): Promise<string | null> {
@@ -371,7 +401,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
       return;
     }
     const saved = await persistOrganisation();
-    if (saved) notice('Organisation saved.', 'success');
+    if (saved) notice('Organisation saved', 'success');
   }
 
   async function save() {
@@ -456,7 +486,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     });
     if (!saved.ok) return notice(deskFailure(saved.error), 'error');
     setQuoteId(String(saved.result ?? quoteId));
-    notice('Saved.', 'success');
+    notice('Saved', 'success');
     if (!quoteNo || quoteNo === 'new') window.location.hash = '#/admin/quotes';
   }
 
@@ -466,7 +496,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
       notice(deskFailure(result.error), 'error');
       return;
     }
-    notice('Done.', 'success');
+    notice(action === 'send' ? 'Quote sent' : 'Saved', 'success');
     window.location.reload();
   }
 
@@ -485,7 +515,10 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
         <Status message={message} tone={tone} className="mb-3" />
         {reasons.length > 0 && (
           <p className="mb-3 rounded-xl bg-marigold/20 p-3 text-sm">
-            Needs owner approval: {reasons.join(', ')}
+            Needs owner approval:{' '}
+            {reasons
+              .map((code) => approvalReasonSentence(code, discountBand, reviewAbove))
+              .join(' ')}
           </p>
         )}
         <div className="grid gap-3 md:grid-cols-2">
@@ -509,18 +542,10 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               value={orgType}
               onChange={(event) => setOrgType(event.target.value)}
             >
-              {[
-                'fpo',
-                'ngo',
-                'csr',
-                'company',
-                'government',
-                'distributor',
-                'dealer',
-                'institution',
-                'other',
-              ].map((item) => (
-                <option key={item}>{item}</option>
+              {ORG_TYPE_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
               ))}
             </select>
           </label>
@@ -566,19 +591,23 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
             Contact
             <input
               className="mt-1 w-full rounded-xl border px-3 py-2"
-              value={contactId}
-              onChange={(event) => setContactId(event.target.value)}
+              value={contactLabel}
+              readOnly
             />
           </label>
         </div>
-        <button
-          type="button"
-          className="mt-3 rounded-full border px-4 py-2 text-sm"
-          disabled={Boolean(busy)}
-          onClick={() => void run('save-org', saveOrganisation)}
-        >
-          {busyLabel('save-org', 'Save organisation')}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            loading={busy === 'save-org'}
+            disabled={Boolean(busy)}
+            onClick={() => void run('save-org', saveOrganisation)}
+          >
+            {busyLabel('save-org', 'Save organisation')}
+          </Button>
+          {busy !== 'save-org' ? <ActionNote text={actionNote.text} tone={actionNote.tone} /> : null}
+        </div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <label className="text-sm">
             Ship-to state
@@ -739,6 +768,9 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           </label>
           <InfoTip helpKey="quotes.place" />
         </div>
+        {place ? (
+          <p className="mt-2 text-sm">{placeOfSupplySentence(place, useBillTo ? 'bill_to' : placeRule)}</p>
+        ) : null}
         <div
           id="quote-lines"
           className={`mt-4 space-y-3 ${fieldErrors.lines ? 'rounded-2xl border border-chilli p-3' : ''}`}
@@ -833,7 +865,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               />
               <input
                 type="number"
-                placeholder={line.price_excl ? 'Ex-GST paise' : 'Incl paise'}
+                placeholder={line.price_excl ? 'Price before GST' : 'Price including GST'}
                 value={line.unit_price_incl_paise}
                 onChange={(event) =>
                   setLines(
@@ -909,13 +941,13 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               </div>
             </div>
           ))}
-          <button
+          <Button
             type="button"
-            className="text-sm underline"
+            variant="ghost"
             onClick={() => setLines([...lines, emptyLine()])}
           >
             Add line
-          </button>
+          </Button>
           {fieldErrors.lines && <p className="text-xs text-chilli">{fieldErrors.lines}</p>}
         </div>
         <p className="mt-4 text-sm">
@@ -935,61 +967,67 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           data-testid="quote-actions"
           className="sticky bottom-16 z-10 mt-6 flex flex-wrap items-center gap-2 border-t border-ink/8 bg-white px-2 py-3 md:bottom-0"
         >
-          <button
+          <Button
             type="button"
-            className="min-h-11 rounded-full bg-ink px-4 text-sm text-cream"
+            variant="primary"
+            loading={busy === 'save'}
             disabled={Boolean(busy)}
             onClick={() => void run('save', save)}
           >
             {busyLabel('save', 'Save')}
-          </button>
+          </Button>
           {quoteId && status === 'draft' && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'submit'}
               disabled={Boolean(busy)}
               onClick={() => void run('submit', () => act('submit'))}
             >
               {busyLabel('submit', 'Submit', true)}
-            </button>
+            </Button>
           )}
           {quoteId && status === 'pending_approval' && role === 'owner' && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full bg-leaf px-4 text-sm text-white"
+              variant="primary"
+              loading={busy === 'approve'}
               disabled={Boolean(busy)}
               onClick={() => void run('approve', () => act('approve'))}
             >
               {busyLabel('approve', 'Approve')}
-            </button>
+            </Button>
           )}
           {quoteId && status === 'pending_approval' && role === 'owner' && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'reject'}
               disabled={Boolean(busy)}
               onClick={() => {
                 const reason = window.prompt('Why is this quotation rejected?');
                 if (reason) void run('reject', () => act('reject_quote', { reason }));
               }}
             >
-              Reject
-            </button>
+              {busy === 'reject' ? 'Saving...' : 'Reject'}
+            </Button>
           )}
           {quoteId && (status === 'draft' || status === 'approved') && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'send'}
               disabled={Boolean(busy)}
               onClick={() => void run('send', () => act('send'))}
             >
               {busyLabel('send', 'Mark sent', true)}
-            </button>
+            </Button>
           )}
           {quoteId && status === 'sent' && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'send_email'}
               disabled={Boolean(busy)}
               onClick={() =>
                 void run('send_email', async () => {
@@ -1002,23 +1040,21 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
               }
             >
               {busyLabel('send_email', 'Send email', true)}
-            </button>
+            </Button>
           )}
           {token && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
               disabled={Boolean(busy)}
               onClick={() =>
                 void navigator.clipboard
-                  .writeText(
-                    `Quotation ${quoteNo} version ${version}\n${window.location.origin}/quote/${token}\nThis is not a tax invoice.`,
-                  )
-                  .then(() => notice('WhatsApp message copied.', 'success'))
+                  .writeText(`${window.location.origin}/quote/${token}`)
+                  .then(() => notice('Customer link copied.', 'success'))
               }
             >
-              Copy WhatsApp
-            </button>
+              Copy customer link
+            </Button>
           )}
           {token && (
             <a
@@ -1029,37 +1065,40 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
             </a>
           )}
           {quoteId && status === 'sent' && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'revise'}
               disabled={Boolean(busy)}
               onClick={() => void run('revise', () => act('revise'))}
             >
-              Revise
-            </button>
+              {busy === 'revise' ? 'Saving...' : 'Revise'}
+            </Button>
           )}
           {quoteId && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'lost'}
               disabled={Boolean(busy)}
               onClick={() => {
                 const reason = window.prompt('Why was this quotation lost?');
                 if (reason) void run('lost', () => act('lost', { reason }));
               }}
             >
-              Mark lost
-            </button>
+              {busy === 'lost' ? 'Saving...' : 'Mark lost'}
+            </Button>
           )}
           {quoteId && (
-            <button
+            <Button
               type="button"
-              className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+              variant="secondary"
+              loading={busy === 'cancel'}
               disabled={Boolean(busy)}
               onClick={() => void run('cancel', () => act('cancel'))}
             >
-              Cancel
-            </button>
+              {busy === 'cancel' ? 'Saving...' : 'Cancel'}
+            </Button>
           )}
           <Status message={message} tone={tone} />
         </div>

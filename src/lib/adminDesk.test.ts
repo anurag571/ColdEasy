@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { followUpQuickPicks, highlightError, lostReasonError, moveSpec, specSavePayload } from './adminDesk';
+import {
+  followUpInputValue,
+  followUpIsoFromInput,
+  followUpQuickPicks,
+  highlightError,
+  lostReasonError,
+  moveSpec,
+  specSavePayload,
+} from './adminDesk';
 
 describe('followUpQuickPicks', () => {
   it('uses 10:00 IST for tomorrow, three days, and next Monday', () => {
@@ -8,6 +16,13 @@ describe('followUpQuickPicks', () => {
     expect(picks.tomorrow.toISOString()).toBe('2026-12-06T04:30:00.000Z');
     expect(picks.in3Days.toISOString()).toBe('2026-12-08T04:30:00.000Z');
     expect(picks.nextMonday.toISOString()).toBe('2026-12-07T04:30:00.000Z');
+  });
+});
+
+describe('followUpInputValue', () => {
+  it('prefills a datetime-local field in India time', () => {
+    expect(followUpInputValue('2026-12-22T04:30:00.000Z')).toBe('2026-12-22T10:00');
+    expect(followUpIsoFromInput('2026-12-22T10:00')).toBe('2026-12-22T04:30:00.000Z');
   });
 });
 

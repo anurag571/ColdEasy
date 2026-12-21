@@ -6,6 +6,7 @@ import { useAdminToast } from '../components/admin/ui/Toast';
 import { Button, DataTable, Field, StatusBadge } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { callDealerDesk } from '../lib/dealerDesk';
+import { plainStaffError } from '../content/adminErrors';
 import { INDIAN_STATES } from '../lib/indianStates';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -60,7 +61,7 @@ export function AdminDealersPage() {
       .from('dealer_register')
       .select('*')
       .then(({ data, error }) => {
-        if (error) toast(error.message, 'error');
+        if (error) toast(plainStaffError(error.message, error.code), 'error');
         setRows((data ?? []) as DealerRow[]);
       });
   }, [session.status, toast]);

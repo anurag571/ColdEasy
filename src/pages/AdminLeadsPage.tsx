@@ -1,16 +1,34 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
+import { ActionNote, useActionNote, useBusyLock } from '../components/admin/ui/ActionFeedback';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import {
+  answerKeyLabel,
+  answerValueLabel,
+  consentSentence,
+  hideLeadMessage,
+  noteKindLabel,
+  sourcePageLabel,
+  utmRows,
+} from '../content/adminLabels';
+import { plainStaffError } from '../content/adminErrors';
 import { callDealerDesk } from '../lib/dealerDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
-import { followUpQuickPicks, lostReasonError, relativeTime } from '../lib/adminDesk';
-import { formatIst, leadTypeLabel } from '../lib/format';
+import {
+  followUpInputValue,
+  followUpIsoFromInput,
+  followUpQuickPicks,
+  lostReasonError,
+  relativeTime,
+} from '../lib/adminDesk';
+import { formatIst, leadTypeLabel, orderLabel } from '../lib/format';
 import { guardMessage } from '../lib/staffCopy';
+import { backToAdminList, revealAdminTarget } from '../lib/adminReveal';
 import { waLink } from '../lib/wa';
 
 const TYPES = [
@@ -74,12 +92,12 @@ type AlertRow = {
   attempts: number;
 };
 
-function humanKey(key: string): string {
-  return key.replace(/_/g, ' ');
-}
-
 function hashRef(): string {
   return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('ref') ?? '';
+}
+
+function staffError(raw: string): string {
+  return plainStaffError(guardMessage(raw));
 }
 
 function LeadMessages({ error, statusError }: { error: string; statusError: string }) {
@@ -94,7 +112,7 @@ function LeadMessages({ error, statusError }: { error: string; statusError: stri
 }
 
 function alertCopy(row: AlertRow | null): string {
-  if (!row || row.status === 'skipped') return 'No alert for this type';
+  if (!row || row.status === 'skipped') return 'No team alert is sent for this kind of lead.';
   if (row.status === 'sent')
     return `Team alerted ${row.sent_at ? formatIst(row.sent_at) : ''}`.trim();
   if (row.status === 'throttled') return 'Alert held during a spike';
@@ -124,8 +142,16 @@ export function AdminLeadsPage() {
   const [staff, setStaff] = useState<StaffName[]>([]);
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [noteBody, setNoteBody] = useState('');
-  const [noteKind, setNoteKind] = useState('note');
   const [lostDraft, setLostDraft] = useState('');
+  const [revealTick, setRevealTick] = useState(0);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const openedRef = useRef('');
+  const rowsRef = useRef<LeadRow[]>([]);
+  rowsRef.current = rows;
+  const callResult = useActionNote();
+  const whatsappResult = useActionNote();
+  const noteResult = useActionNote();
+  const { busy, run } = useBusyLock();
 
   const load = useCallback(async () => {
     if (!supabase || session.status !== 'ready') return;
@@ -159,7 +185,7 @@ export function AdminLeadsPage() {
     if (mobileQuery) query = query.ilike('contact.mobile_e164', `%${digits}%`);
     const { data, error: queryError, count: total } = await query;
     if (queryError) {
-      setError(queryError.message);
+      setError(plainStaffError(queryError.message, queryError.code));
       setRows([]);
       return;
     }
@@ -167,12 +193,45 @@ export function AdminLeadsPage() {
     setRows(list);
     setCount(total ?? list.length);
     const wanted = hashRef().toUpperCase();
-    if (wanted) setSelected(list.find((row) => row.ref_no === wanted) ?? list[0] ?? null);
+    if (wanted && openedRef.current !== wanted) {
+      const match = list.find((row) => row.ref_no === wanted) ?? list[0] ?? null;
+      setSelected(match);
+      if (match) {
+        openedRef.current = wanted;
+        setRevealTick((tick) => tick + 1);
+      }
+    }
   }, [desk, overdueOnly, page, search, session, status, type]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const sync = () => {
+      const wanted = hashRef().toUpperCase();
+      if (!wanted) return;
+      const match = rowsRef.current.find((row) => row.ref_no === wanted);
+      if (match) {
+        openedRef.current = wanted;
+        setSelected(match);
+        setRevealTick((tick) => tick + 1);
+        return;
+      }
+      openedRef.current = '';
+      setSearch(wanted);
+    };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!revealTick || !selected?.id) return;
+    const frame = window.requestAnimationFrame(() => {
+      revealAdminTarget(detailHeading.current, true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [revealTick, selected?.id]);
 
   useRememberAdminReturn(session.status);
 
@@ -254,7 +313,7 @@ export function AdminLeadsPage() {
       p_lost_reason: reason,
     });
     if (updateError) {
-      setStatusError(guardMessage(updateError.message));
+      setStatusError(staffError(updateError.message));
       return;
     }
     await load();
@@ -286,16 +345,23 @@ export function AdminLeadsPage() {
     );
   }
 
+  const answers = Object.entries(selected?.answers ?? {});
+  const cameFrom = utmRows(selected?.utm);
+  const showMessage = selected ? !hideLeadMessage(selected.message, selected.source_page) : false;
+  const privacyLead = selected?.type === 'privacy';
+  const noteReady = noteBody.trim().length > 0;
+
   return (
     <AdminLayout>
       <LeadMessages error={error} statusError={statusError} />
       <AdminPage title="Leads" pageKey="leads" help={`${count} matching`}>
         <div className="mb-3 flex flex-wrap gap-2">
           {(['all', 'mine', 'due', 'unassigned'] as const).map((item) => (
-            <button
+            <Button
               key={item}
               type="button"
-              className={`rounded-full px-3 py-1 text-sm ${desk === item ? 'bg-ink text-cream' : 'border border-ink/15'}`}
+              variant={desk === item ? 'primary' : 'secondary'}
+              className="min-h-9 px-3 py-1"
               onClick={() => {
                 setPage(0);
                 setDesk(item);
@@ -308,7 +374,7 @@ export function AdminLeadsPage() {
                   : item === 'due'
                     ? 'Follow-ups due'
                     : 'Unassigned'}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -342,7 +408,7 @@ export function AdminLeadsPage() {
               <option value="all">All except spam</option>
               {STATUSES.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {orderLabel(item)}
                 </option>
               ))}
             </select>
@@ -356,17 +422,18 @@ export function AdminLeadsPage() {
               setSearch(event.target.value);
             }}
           />
-          <button
+          <Button
             type="button"
+            variant="secondary"
             aria-pressed={overdueOnly}
-            className={`rounded-full border px-3 py-2 text-sm ${overdueOnly ? 'border-leaf bg-leaf/10' : 'border-ink/15 bg-white'}`}
+            className={overdueOnly ? 'border-leaf bg-leaf/10' : ''}
             onClick={() => {
               setPage(0);
               setOverdueOnly((value) => !value);
             }}
           >
             Waiting over 24h
-          </button>
+          </Button>
         </div>
         <DataTable
           zebra
@@ -445,32 +512,50 @@ export function AdminLeadsPage() {
               place: [row.district, row.state].filter(Boolean).join(', ') || '—',
               productName: row.product?.name ?? '—',
               rowClass: overdue ? 'bg-chilli-light' : '',
-              onClick: () => setSelected(row),
+              selected: selected?.id === row.id,
+              anchorId: row.id,
+              onClick: () => {
+                setSelected(row);
+                setRevealTick((tick) => tick + 1);
+              },
             };
           })}
         />
         <div className="mt-4 flex gap-2">
-          <button
+          <Button
             type="button"
-            className="rounded-full border px-3 py-1 text-xs"
+            variant="secondary"
             disabled={page === 0}
             onClick={() => setPage((value) => value - 1)}
           >
             Previous
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="rounded-full border px-3 py-1 text-xs"
+            variant="secondary"
             disabled={(page + 1) * 25 >= count}
             onClick={() => setPage((value) => value + 1)}
           >
             Next
-          </button>
+          </Button>
         </div>
         {selected && (
-          <section className="mt-6 rounded-3xl border border-ink/10 bg-white p-5">
+          <section className="mt-6 scroll-mt-28 rounded-3xl border border-ink/10 bg-white p-5">
+            <button
+              type="button"
+              className="mb-3 text-sm font-semibold text-leaf underline"
+              onClick={() => backToAdminList(selected.id)}
+            >
+              Back to list
+            </button>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading text-lg font-bold">{selected.ref_no}</h2>
+              <h2
+                ref={detailHeading}
+                tabIndex={-1}
+                className="scroll-mt-28 font-heading text-lg font-bold outline-none focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-leaf"
+              >
+                {selected.ref_no}
+              </h2>
               <div className="flex items-center gap-1">
                 <InfoTip helpKey="leads.status" />
                 <select
@@ -480,7 +565,7 @@ export function AdminLeadsPage() {
                 >
                   {STATUSES.map((item) => (
                     <option key={item} value={item}>
-                      {item}
+                      {orderLabel(item)}
                     </option>
                   ))}
                 </select>
@@ -495,23 +580,24 @@ export function AdminLeadsPage() {
                 onChange={(event) => setLostDraft(event.target.value)}
               />
             </label>
-            <button
+            <Button
               type="button"
-              className="mt-2 rounded-full border px-3 py-1 text-xs"
-              onClick={() => changeStatus(selected.id, 'lost')}
+              variant="secondary"
+              className="mt-2"
+              loading={busy === 'lost'}
+              onClick={() => void run('lost', () => changeStatus(selected.id, 'lost'))}
             >
-              Mark lost
-            </button>
+              {busy === 'lost' ? 'Saving...' : 'Mark lost'}
+            </Button>
             {session.status === 'ready' &&
               session.role !== 'support' &&
               session.role !== 'marketing' && (
                 <>
-                  <div className="mt-3 flex items-center gap-1">
-                    <span className="text-sm">Owner</span>
-                    <InfoTip helpKey="leads.owner" />
-                  </div>
-                  <label className="block text-sm">
-                    Owner
+                  <label className="mt-3 block text-sm">
+                    <span className="inline-flex items-center gap-1">
+                      Owner
+                      <InfoTip helpKey="leads.owner" />
+                    </span>
                     <select
                       className="mt-1 rounded-full border px-3 py-2"
                       value={selected.owner_id ?? ''}
@@ -522,7 +608,7 @@ export function AdminLeadsPage() {
                           p_lead_id: selected.id,
                           p_owner_id: ownerId,
                         });
-                        if (rpcError) setStatusError(guardMessage(rpcError.message));
+                        if (rpcError) setStatusError(staffError(rpcError.message));
                         else setSelected({ ...selected, owner_id: ownerId });
                       }}
                     >
@@ -542,45 +628,48 @@ export function AdminLeadsPage() {
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['Tomorrow 10:00', 'In 3 days', 'Next Monday 10:00'] as const).map((label) => (
-                <button
+                <Button
                   key={label}
                   type="button"
-                  className="rounded-full border px-3 py-1 text-xs"
-                  onClick={async () => {
-                    if (!supabase) return;
-                    const picks = followUpQuickPicks(new Date());
-                    const when =
-                      label === 'Tomorrow 10:00'
-                        ? picks.tomorrow
-                        : label === 'In 3 days'
-                          ? picks.in3Days
-                          : picks.nextMonday;
-                    const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
-                      p_lead_id: selected.id,
-                      p_at: when.toISOString(),
-                    });
-                    setStatusError(rpcError ? guardMessage(rpcError.message) : '');
-                    if (!rpcError)
-                      setSelected({ ...selected, next_follow_up_at: when.toISOString() });
-                  }}
+                  variant="secondary"
+                  loading={busy === label}
+                  onClick={() =>
+                    void run(label, async () => {
+                      if (!supabase) return;
+                      const picks = followUpQuickPicks(new Date());
+                      const when =
+                        label === 'Tomorrow 10:00'
+                          ? picks.tomorrow
+                          : label === 'In 3 days'
+                            ? picks.in3Days
+                            : picks.nextMonday;
+                      const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
+                        p_lead_id: selected.id,
+                        p_at: when.toISOString(),
+                      });
+                      setStatusError(rpcError ? staffError(rpcError.message) : '');
+                      if (!rpcError)
+                        setSelected({ ...selected, next_follow_up_at: when.toISOString() });
+                    })
+                  }
                 >
-                  {label}
-                </button>
+                  {busy === label ? 'Saving...' : label}
+                </Button>
               ))}
               <input
                 aria-label="Follow-up time"
                 className="rounded-full border px-3 py-1 text-xs"
                 type="datetime-local"
+                value={followUpInputValue(selected.next_follow_up_at)}
                 onChange={async (event) => {
                   if (!supabase || !event.target.value) return;
-                  const when = new Date(event.target.value);
+                  const when = followUpIsoFromInput(event.target.value);
                   const { error: rpcError } = await supabase.rpc('admin_set_follow_up', {
                     p_lead_id: selected.id,
-                    p_at: when.toISOString(),
+                    p_at: when,
                   });
-                  setStatusError(rpcError ? guardMessage(rpcError.message) : '');
-                  if (!rpcError)
-                    setSelected({ ...selected, next_follow_up_at: when.toISOString() });
+                  setStatusError(rpcError ? staffError(rpcError.message) : '');
+                  if (!rpcError) setSelected({ ...selected, next_follow_up_at: when });
                 }}
               />
             </div>
@@ -594,10 +683,10 @@ export function AdminLeadsPage() {
             <div className="mt-4 space-y-2">
               {notes.map((note) => (
                 <article key={note.id} className="rounded-2xl bg-sand p-3 text-sm">
-                  <p className="text-xs uppercase text-ink-60">
-                    {note.kind} ·{' '}
+                  <p className="text-xs text-ink-60">
+                    {noteKindLabel(note.kind)} ·{' '}
                     {staff.find((person) => person.id === note.actor_id)?.full_name ?? 'Staff'} ·{' '}
-                    <span title={formatIst(note.created_at)}>{relativeTime(note.created_at)}</span>
+                    {formatIst(note.created_at)} ({relativeTime(note.created_at)})
                   </p>
                   <p>{note.body}</p>
                 </article>
@@ -608,142 +697,157 @@ export function AdminLeadsPage() {
                 value={noteBody}
                 onChange={(event) => setNoteBody(event.target.value)}
               />
-              <div className="flex flex-wrap gap-2">
-                <select
-                  className="rounded-full border px-3 py-1 text-xs"
-                  value={noteKind}
-                  onChange={(event) => setNoteKind(event.target.value)}
-                >
-                  {['note', 'call', 'whatsapp', 'email', 'visit'].map((kind) => (
-                    <option key={kind}>{kind}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-xs"
-                  onClick={() => {
-                    setNoteKind('call');
-                  }}
-                >
-                  Log call
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-xs"
-                  onClick={() => {
-                    setNoteKind('whatsapp');
-                  }}
-                >
-                  Log WhatsApp
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full bg-leaf px-3 py-1 text-xs font-semibold text-white"
-                  onClick={async () => {
-                    if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
-                      return;
-                    const actorId = session.userId;
-                    const { error: insertError } = await supabase
-                      .from('lead_notes')
-                      .insert({
-                        lead_id: selected.id,
-                        body: noteBody.trim(),
-                        kind: noteKind,
-                        actor_id: actorId,
-                      });
-                    if (insertError) {
-                      setStatusError(guardMessage(insertError.message));
-                      return;
-                    }
-                    setNoteBody('');
-                    await load();
-                    const { data } = await supabase
-                      .from('lead_notes')
-                      .select('id, body, kind, created_at, actor_id')
-                      .eq('lead_id', selected.id)
-                      .order('created_at', { ascending: false });
-                    setNotes((data ?? []) as unknown as NoteRow[]);
-                    const { data: fresh } = await supabase
-                      .from('leads')
-                      .select('status')
-                      .eq('id', selected.id)
-                      .single();
-                    if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
-                  }}
-                >
-                  Save note
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  (privacyLead
+                    ? [['note', 'Save as note', noteResult, 'ghost']]
+                    : [
+                        ['call', 'Log call', callResult, 'secondary'],
+                        ['whatsapp', 'Log WhatsApp', whatsappResult, 'secondary'],
+                        ['note', 'Save as note', noteResult, 'ghost'],
+                      ]) as ReadonlyArray<
+                    readonly ['call' | 'whatsapp' | 'note', string, typeof callResult, 'secondary' | 'ghost']
+                  >
+                ).map(([kind, label, result, variant]) => (
+                  <span key={kind} className="inline-flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={variant}
+                      className={kind === 'note' ? 'min-h-9 px-3 text-xs' : ''}
+                      loading={busy === kind}
+                      disabled={!noteReady || Boolean(busy)}
+                      title={!noteReady ? 'Type a note first' : undefined}
+                      onClick={() =>
+                        void run(kind, async () => {
+                          if (!supabase || session.status !== 'ready' || noteBody.trim().length < 1)
+                            return;
+                          result.clear();
+                          const { error: insertError } = await supabase.from('lead_notes').insert({
+                            lead_id: selected.id,
+                            body: noteBody.trim(),
+                            kind,
+                            actor_id: session.userId,
+                          });
+                          if (insertError) {
+                            const text = staffError(insertError.message);
+                            setStatusError(text);
+                            result.fail(text);
+                            return;
+                          }
+                          setNoteBody('');
+                          await load();
+                          const { data } = await supabase
+                            .from('lead_notes')
+                            .select('id, body, kind, created_at, actor_id')
+                            .eq('lead_id', selected.id)
+                            .order('created_at', { ascending: false });
+                          setNotes((data ?? []) as unknown as NoteRow[]);
+                          const { data: fresh } = await supabase
+                            .from('leads')
+                            .select('status')
+                            .eq('id', selected.id)
+                            .single();
+                          if (fresh) setSelected({ ...selected, status: fresh.status as LeadStatus });
+                          result.succeed('Added');
+                        })
+                      }
+                    >
+                      {busy === kind ? 'Saving...' : label}
+                    </Button>
+                    <ActionNote text={result.text} tone={result.tone} />
+                  </span>
+                ))}
+                {!noteReady ? <span className="text-xs text-ink-60">Type a note first</span> : null}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <InfoTip helpKey="leads.convert" />
-              <InfoTip helpKey="leads.quote" />
-              {['distributor', 'partner'].includes(selected.type) ? (
-                <button
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-xs"
-                  onClick={() => {
-                    void callDealerDesk({ action: 'convert_lead', lead_id: selected.id }).then(
-                      (result) => {
+              {privacyLead ? (
+                <a className="text-sm font-semibold text-leaf underline" href="#/admin/privacy">
+                  Handle this in Privacy requests
+                </a>
+              ) : null}
+              {!privacyLead && ['distributor', 'partner'].includes(selected.type) ? (
+                <span className="inline-flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={busy === 'convert'}
+                    onClick={() =>
+                      void run('convert', async () => {
+                        const result = await callDealerDesk({
+                          action: 'convert_lead',
+                          lead_id: selected.id,
+                        });
                         if (!result.ok) {
-                          setStatusError(result.error ?? 'That lead could not be converted.');
+                          setStatusError(plainStaffError(result.error ?? 'That lead could not be converted.'));
                           return;
                         }
                         window.location.hash = `#/admin/dealers/${String(result.result)}`;
-                      },
-                    );
-                  }}
-                >
-                  Convert to dealer applicant
-                </button>
+                      })
+                    }
+                  >
+                    {busy === 'convert' ? 'Creating...' : 'Convert to dealer applicant'}
+                  </Button>
+                  <InfoTip helpKey="leads.convert" />
+                </span>
               ) : null}
-              {['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
+              {!privacyLead &&
+              ['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
                 selected.type,
               ) ? (
-                <a
-                  className="rounded-full border px-3 py-1 text-xs"
-                  href={`/#/admin/quotes/new?lead=${selected.id}`}
-                >
-                  Create quote
-                </a>
-              ) : (
-                <button type="button" className="rounded-full border px-3 py-1 text-xs" disabled>
-                  Create quote
-                </button>
-              )}
-              <button
+                <span className="inline-flex items-center gap-1">
+                  <a
+                    className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm font-semibold"
+                    href={`/#/admin/quotes/new?lead=${selected.id}`}
+                  >
+                    Create quote
+                  </a>
+                  <InfoTip helpKey="leads.quote" />
+                </span>
+              ) : !privacyLead ? (
+                <span className="inline-flex items-center gap-1">
+                  <Button type="button" variant="secondary" disabled>
+                    Create quote
+                  </Button>
+                  <InfoTip helpKey="leads.quote" />
+                </span>
+              ) : null}
+              <Button
                 type="button"
-                className="rounded-full border px-3 py-1 text-xs"
-                onClick={async () => {
-                  if (!supabase) return;
-                  const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {
-                    p_from: null,
-                    p_to: null,
-                    p_type: null,
-                  });
-                  if (rpcError || !Array.isArray(data)) {
-                    setStatusError(rpcError ? guardMessage(rpcError.message) : 'Export failed');
-                    return;
-                  }
-                  const rows = data as Record<string, unknown>[];
-                  const keys = rows[0] ? Object.keys(rows[0]) : [];
-                  const csv = [
-                    keys.join(','),
-                    ...rows.map((row) =>
-                      keys.map((key) => JSON.stringify(row[key] ?? '')).join(','),
-                    ),
-                  ].join('\n');
-                  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-                  const link = document.createElement('a');
-                  link.href = url;
-                  link.download = 'leads.csv';
-                  link.click();
-                  URL.revokeObjectURL(url);
-                  setStatusError('Export logged');
-                }}
+                variant="secondary"
+                loading={busy === 'export'}
+                onClick={() =>
+                  void run('export', async () => {
+                    if (!supabase) return;
+                    const { data, error: rpcError } = await supabase.rpc('admin_export_leads', {
+                      p_from: null,
+                      p_to: null,
+                      p_type: null,
+                    });
+                    if (rpcError || !Array.isArray(data)) {
+                      setStatusError(rpcError ? staffError(rpcError.message) : 'Export failed');
+                      return;
+                    }
+                    const exportRows = data as Record<string, unknown>[];
+                    const keys = exportRows[0] ? Object.keys(exportRows[0]) : [];
+                    const csv = [
+                      keys.join(','),
+                      ...exportRows.map((row) =>
+                        keys.map((key) => JSON.stringify(row[key] ?? '')).join(','),
+                      ),
+                    ].join('\n');
+                    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'leads.csv';
+                    link.click();
+                    URL.revokeObjectURL(url);
+                    setStatusError('Export logged');
+                  })
+                }
               >
-                Export CSV
-              </button>
+                {busy === 'export' ? 'Creating...' : 'Export CSV'}
+              </Button>
             </div>
             <p className="mt-3 text-sm text-ink">{alertCopy(alert)}</p>
             <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
@@ -800,27 +904,45 @@ export function AdminLeadsPage() {
               </div>
               <div>
                 <dt className="text-ink-60">Source</dt>
-                <dd>{selected.source_page || '—'}</dd>
+                <dd>{sourcePageLabel(selected.source_page)}</dd>
               </div>
             </dl>
-            {selected.message && <p className="mt-4 text-sm">{selected.message}</p>}
-            <h3 className="mt-4 text-xs font-bold uppercase">Answers</h3>
-            <dl className="text-sm">
-              {Object.entries(selected.answers ?? {}).map(([key, value]) => (
-                <div key={key} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
-                  <dt>{humanKey(key)}</dt>
-                  <dd>{Array.isArray(value) ? value.join(', ') : String(value)}</dd>
-                </div>
-              ))}
-            </dl>
-            <h3 className="mt-4 text-xs font-bold uppercase">UTM</h3>
-            <pre className="text-xs">{JSON.stringify(selected.utm ?? {}, null, 2)}</pre>
+            {showMessage && <p className="mt-4 text-sm">{selected.message}</p>}
+            {answers.length > 0 ? (
+              <>
+                <h3 className="mt-4 text-xs font-bold uppercase">Answers</h3>
+                <dl className="text-sm">
+                  {answers.map(([key, value]) => (
+                    <div key={key} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
+                      <dt>{answerKeyLabel(key)}</dt>
+                      <dd>{answerValueLabel(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : null}
+            {cameFrom.length > 0 ? (
+              <>
+                <h3 className="mt-4 text-xs font-bold uppercase">Where this lead came from</h3>
+                <dl className="text-sm">
+                  {cameFrom.map((row) => (
+                    <div key={row.label} className="grid grid-cols-2 gap-2 border-t border-ink/10 py-1">
+                      <dt>{row.label}</dt>
+                      <dd>{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : null}
             <h3 className="mt-4 text-xs font-bold uppercase">Consents</h3>
             <ul className="text-sm">
               {consents.map((consent) => (
                 <li key={`${consent.purpose}-${consent.captured_at}`}>
-                  {consent.purpose}: {consent.granted ? 'granted' : 'not granted'} ·{' '}
-                  {consent.notice_version} · {formatIst(consent.captured_at)}
+                  {consentSentence(consent.purpose, consent.granted, consent.captured_at)}
+                  <details className="mt-1 text-xs text-ink-60">
+                    <summary className="cursor-pointer">Details</summary>
+                    <p>Privacy notice version: {consent.notice_version}</p>
+                  </details>
                 </li>
               ))}
               {consents.length === 0 && <li className="text-ink-60">None visible.</li>}

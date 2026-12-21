@@ -10,6 +10,7 @@ import { useRememberAdminReturn } from '../lib/adminReturn';
 import { highlightError, moveSpec, specSavePayload, type SpecDraft } from '../lib/adminDesk';
 import { formatInrFromPaise } from '../lib/format';
 import { GST_RATE_OPTIONS, hsnProblem, publishGaps } from '../lib/productDraft';
+import { plainStaffError } from '../content/adminErrors';
 import { guardMessage, seoCounter, shouldBlockLeave } from '../lib/staffCopy';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -98,7 +99,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
       .maybeSingle()
       .then(({ data, error: queryError }) => {
         if (queryError || !data) {
-          setError(queryError ? guardMessage(queryError.message) : 'Product not found.');
+          setError(queryError ? plainStaffError(guardMessage(queryError.message)) : 'Product not found.');
           return;
         }
         setProduct(data as Product);
@@ -239,7 +240,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           p_specs: specSavePayload(specs),
         });
         if (rpcError) {
-          setError(guardMessage(rpcError.message));
+          setError(plainStaffError(guardMessage(rpcError.message)));
           return;
         }
       } else {
@@ -249,7 +250,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           .eq('product_id', product.id)
           .is('variant_id', null);
         if (deleteError) {
-          setError(guardMessage(deleteError.message));
+          setError(plainStaffError(guardMessage(deleteError.message)));
           return;
         }
         if (specs.length > 0) {
@@ -257,7 +258,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
             .from('product_specs')
             .insert(specSavePayload(specs).map((row) => ({ ...row, product_id: product.id })));
           if (insertError) {
-            setError(guardMessage(insertError.message));
+            setError(plainStaffError(guardMessage(insertError.message)));
             return;
           }
         }
@@ -274,7 +275,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         .eq('product_id', product.id)
         .is('variant_id', null);
       if (deleteError) {
-        setError(guardMessage(deleteError.message));
+        setError(plainStaffError(guardMessage(deleteError.message)));
         return;
       }
       if (highlights.length > 0) {
@@ -289,7 +290,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
             })),
           );
         if (insertError) {
-          setError(guardMessage(insertError.message));
+          setError(plainStaffError(guardMessage(insertError.message)));
           return;
         }
       }
@@ -299,7 +300,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         .delete()
         .eq('product_id', product.id);
       if (deleteError) {
-        setError(guardMessage(deleteError.message));
+        setError(plainStaffError(guardMessage(deleteError.message)));
         return;
       }
       if (faqs.length > 0) {
@@ -313,7 +314,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
           })),
         );
         if (insertError) {
-          setError(guardMessage(insertError.message));
+          setError(plainStaffError(guardMessage(insertError.message)));
           return;
         }
       }
@@ -332,7 +333,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         })
         .eq('id', product.id);
       if (updateError) {
-        setError(guardMessage(updateError.message));
+        setError(plainStaffError(guardMessage(updateError.message)));
         return;
       }
     }
@@ -347,7 +348,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
       .update(patchRow)
       .eq('id', product.id);
     if (updateError) {
-      setError(guardMessage(updateError.message));
+      setError(plainStaffError(guardMessage(updateError.message)));
       return;
     }
     setProduct({
@@ -372,7 +373,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
         p_offset: 0,
       });
       if (rpcError) {
-        setError(guardMessage(rpcError.message));
+        setError(plainStaffError(guardMessage(rpcError.message)));
         return;
       }
       collected.push(
@@ -534,7 +535,7 @@ export function AdminProductEditorPage({ slug }: { slug: string }) {
                         .from('product_variants')
                         .update({ price_paise: next })
                         .eq('id', variant.id);
-                      setError(priceError ? guardMessage(priceError.message) : '');
+                      setError(priceError ? plainStaffError(guardMessage(priceError.message)) : '');
                       if (!priceError)
                         setSaved(
                           'Live on the site now. Search listing updates in about 10 minutes.',
@@ -971,7 +972,7 @@ function VariantTaxFields({
       })
       .eq('id', variant.id);
     if (error) {
-      onError(guardMessage(error.message));
+      onError(plainStaffError(guardMessage(error.message)));
       return;
     }
     onError('');
@@ -1078,7 +1079,7 @@ function AddVariantForm({
       },
     });
     if (error) {
-      onError(guardMessage(error.message));
+      onError(plainStaffError(guardMessage(error.message)));
       return;
     }
     onError('');

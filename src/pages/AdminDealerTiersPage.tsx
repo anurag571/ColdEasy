@@ -4,6 +4,7 @@ import { AdminPage } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { Button, Card, Field } from '../components/admin/ui/primitives';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { plainStaffError } from '../content/adminErrors';
 import { callDealerDesk } from '../lib/dealerDesk';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
@@ -21,7 +22,7 @@ export function AdminDealerTiersPage() {
   function load() {
     if (!supabase) return;
     supabase.from('dealer_price_tiers').select('id, name, discount_bps, is_active').order('name').then(({ data, error }) => {
-      if (error) toast(error.message, 'error');
+      if (error) toast(plainStaffError(error.message, error.code), 'error');
       setTiers((data ?? []) as Tier[]);
     });
   }
@@ -29,7 +30,7 @@ export function AdminDealerTiersPage() {
   useEffect(() => {
     if (!supabase || session.status !== 'ready') return;
     supabase.from('dealer_price_tiers').select('id, name, discount_bps, is_active').order('name').then(({ data, error }) => {
-      if (error) toast(error.message, 'error');
+      if (error) toast(plainStaffError(error.message, error.code), 'error');
       setTiers((data ?? []) as Tier[]);
     });
   }, [session.status, toast]);

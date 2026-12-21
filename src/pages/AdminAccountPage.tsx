@@ -7,6 +7,7 @@ import { clearAdminReturn, takeAdminReturn } from '../lib/adminReturn';
 import { Logo } from '../components/Logo';
 import { PageHelp } from '../components/admin/ui/PageHelp';
 import { PasswordField, UsernameField } from '../components/admin/PasswordField';
+import { plainStaffError } from '../content/adminErrors';
 import { passwordRuleError, passwordServerError } from '../lib/passwordRules';
 import { navigate } from '../lib/router';
 
@@ -106,7 +107,9 @@ export const AdminAccountPage: React.FC = () => {
       if (error || !enrolled) {
         setNotice({
           tone: 'error',
-          text: error?.message ?? 'Could not start authenticator set-up.',
+          text: error?.message
+            ? plainStaffError(error.message)
+            : 'Could not start authenticator set-up.',
         });
         return setStep({ kind: 'signed_out' });
       }
@@ -179,7 +182,7 @@ export const AdminAccountPage: React.FC = () => {
       const { error } = await supabase!.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/#/admin`,
       });
-      if (error) return error.message;
+      if (error) return plainStaffError(error.message);
       setNotice({
         tone: 'info',
         text: 'If that email belongs to a staff account, a reset link is on its way.',
@@ -195,7 +198,7 @@ export const AdminAccountPage: React.FC = () => {
     if (rule) return setNotice({ tone: 'error', text: rule });
     run(async () => {
       const { error } = await supabase!.auth.updateUser({ password });
-      if (error) return passwordServerError(error.message);
+      if (error) return plainStaffError(passwordServerError(error.message));
       setNeedsPassword(false);
       setPassword('');
       setPassword2('');
