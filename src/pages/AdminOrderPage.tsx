@@ -502,7 +502,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
             >
               {actions.includes('note') && (
                 <button
-                  className="min-h-11 rounded-full border border-ink/20 bg-white px-4 text-sm"
+                  className="min-h-11 rounded-full bg-leaf px-4 text-sm font-semibold text-white"
                   type="button"
                   onClick={() => void run('note', { body: note, visible_to_customer: false })}
                 >
@@ -514,7 +514,7 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
                 type="button"
                 onClick={() => window.print()}
               >
-                Print
+                Print / Save as PDF
               </button>
               {String(order.status) === 'dispatched' && (
                 <button

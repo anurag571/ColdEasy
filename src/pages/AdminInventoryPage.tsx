@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, ConfirmDialog, EmptyState, IstTime, plainStaffError } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { StatusBadge } from '../components/admin/ui/primitives';
+import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
+import { ListFilters } from '../components/admin/ui/ListFilters';
+import { PrintList } from '../components/admin/ui/PrintList';
 import { rememberAdminReturn, useRememberAdminReturn } from '../lib/adminReturn';
+import { historyExportTable, inventoryExportTable } from '../lib/adminListExports';
+import { downloadListCsv, downloadListExcel, labelledFilters } from '../lib/listDownload';
+import { callListRpc, staffDisplayName } from '../lib/listRpc';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
+import { useListFilters } from '../lib/useListFilters';
+import { orderLabel } from '../lib/format';
+import type { ExportTable } from '../lib/exportTable';
+
+const FILTER_KEYS = ['q', 'location', 'low', 'movement', 'from', 'to', 'filter'] as const;
 
 type InventoryRow = {
   product_name: string;
@@ -28,6 +39,7 @@ type HistoryRow = {
   note: string | null;
   actor_name: string | null;
   order_no: string | null;
+  sku?: string;
 };
 
 const REASONS = [
@@ -40,48 +52,62 @@ const REASONS = [
 
 type ReasonId = (typeof REASONS)[number]['id'];
 
-function hashFilter(): 'all' | 'low' | 'wrong' {
-  const value = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('filter');
-  if (value === 'low' || value === 'wrong') return value;
-  return 'all';
-}
-
-function matches(row: InventoryRow, filter: 'all' | 'low' | 'wrong'): boolean {
-  if (filter === 'low') {
-    return row.stock_qty <= row.low_stock_at && row.status !== 'coming_soon' && row.status !== 'enquire_only';
-  }
-  if (filter === 'wrong') return row.stock_qty === 0 && (row.status === 'in_stock' || row.status === 'low_stock');
-  return true;
-}
-
 export function AdminInventoryPage() {
   const session = useAdminSession();
   const canAdjust = session.status === 'ready' && (session.role === 'owner' || session.role === 'operations' || session.role === 'developer');
   const [rows, setRows] = useState<InventoryRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const toast = useAdminToast();
-  const [filter, setFilter] = useState(hashFilter);
+  const filters = useListFilters(FILTER_KEYS, '#/admin/inventory');
+  const filter = (filters.values.filter === 'low' || filters.values.filter === 'wrong' ? filters.values.filter : filters.values.low === '1' ? 'low' : 'all') as 'all' | 'low' | 'wrong';
   const [adjusting, setAdjusting] = useState<InventoryRow | null>(null);
   const [levelFor, setLevelFor] = useState<InventoryRow | null>(null);
   const [historyFor, setHistoryFor] = useState<InventoryRow | null>(null);
+  const [printTable, setPrintTable] = useState<ExportTable | null>(null);
+  const [staffName, setStaffName] = useState('');
 
   useRememberAdminReturn(session.status);
 
   const load = useCallback(async () => {
-    if (!supabase || session.status !== 'ready') return;
-    const { data, error: rpcError } = await supabase.rpc('admin_inventory');
-    if (rpcError) {
-      toast(plainStaffError(rpcError.message), 'error');
+    if (session.status !== 'ready') return;
+    const result = await callListRpc('admin_inventory_list', { p_filters: filters.values });
+    if (!result.ok) {
+      toast(result.error, 'error');
       setRows([]);
+      setTotal(0);
       return;
     }
-    setRows((data ?? []) as InventoryRow[]);
-  }, [session.status, toast]);
+    setRows(result.list.rows as unknown as InventoryRow[]);
+    setTotal(result.list.total);
+    if (filters.values.movement || filters.values.from || filters.values.to) {
+      const history = await callListRpc('admin_stock_history_list', { p_filters: filters.values, p_limit: 50, p_offset: 0 });
+      setHistoryRows(history.ok ? (history.list.rows as unknown as HistoryRow[]) : []);
+    } else {
+      setHistoryRows([]);
+    }
+  }, [session.status, toast, filters.values]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const visible = useMemo(() => rows.filter((row) => matches(row, filter)), [rows, filter]);
+  useEffect(() => {
+    if (session.status === 'ready') void staffDisplayName(session.userId).then(setStaffName);
+  }, [session]);
+
+  const visible = rows;
+
+  async function exportRows(): Promise<ExportTable> {
+    if (filters.values.movement || filters.values.from || filters.values.to) {
+      const history = await callListRpc('admin_stock_history_list', { p_filters: filters.values, p_limit: 5000, p_offset: 0 });
+      if (!history.ok) throw new Error(history.error);
+      return historyExportTable(history.list.rows);
+    }
+    const result = await callListRpc('admin_inventory_list', { p_filters: filters.values });
+    if (!result.ok) throw new Error(result.error);
+    return inventoryExportTable(result.list.rows);
+  }
 
   if (session.status !== 'ready') {
     const message =
@@ -107,19 +133,52 @@ export function AdminInventoryPage() {
       <AdminPage
         title="Inventory"
         help="Stock changes are written to a ledger. The quantity on the product updates only from that ledger."
+        actions={
+          <DownloadMenu
+            rowCount={total}
+            onExcel={async () => { await downloadListExcel('inventory', await exportRows()); }}
+            onCsv={async () => { downloadListCsv('inventory', await exportRows()); }}
+            onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
+          />
+        }
       >
+        <div className="list-screen">
         <div className="mb-4 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm">
           {(['all', 'low', 'wrong'] as const).map((item) => (
             <button
               key={item}
               type="button"
               className={`min-h-11 rounded-full px-3 text-sm ${filter === item ? 'bg-ink text-cream' : 'text-ink'}`}
-              onClick={() => setFilter(item)}
+              onClick={() => filters.setFilter('filter', item === 'all' ? '' : item)}
             >
               {item === 'all' ? 'All' : item === 'low' ? 'Low stock' : 'Wrong status'}
             </button>
           ))}
         </div>
+        <ListFilters
+          searchPlaceholder="Product or SKU"
+          searchValue={filters.searchDraft}
+          onSearch={filters.setSearchDraft}
+          controls={[
+            { kind: 'select', key: 'location', label: 'Location', options: [{ value: 'main', label: 'Main store' }] },
+            { kind: 'checkbox', key: 'low', label: 'Low stock only' },
+            { kind: 'select', key: 'movement', label: 'Movement type', options: [
+              { value: 'received', label: 'Received' },
+              { value: 'return', label: 'Customer return' },
+              { value: 'manual_adjust', label: 'Manual adjustment' },
+              { value: 'damage', label: 'Damage' },
+              { value: 'correction', label: 'Correction' },
+              { value: 'sale', label: 'Sale' },
+            ] },
+            { kind: 'dateRange' },
+          ]}
+          values={filters.values}
+          onChange={filters.setFilter}
+          onClear={filters.clear}
+          shown={visible.length}
+          total={total}
+          noun="inventory rows"
+        />
         {visible.length === 0 ? (
           <EmptyState>{filter === 'all' ? 'No variants yet.' : 'Nothing in this filter.'}</EmptyState>
         ) : (
@@ -153,6 +212,17 @@ export function AdminInventoryPage() {
             </ul>
           </>
         )}
+        {historyRows.length > 0 ? (
+          <ul className="mt-4 space-y-2 text-sm">
+            {historyRows.map((row) => (
+              <li key={row.id} className="rounded-2xl border border-ink/8 bg-white px-4 py-3">
+                {row.sku} · {orderLabel(row.reason)} · {row.delta}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        </div>
+        <PrintList title="Inventory" filters={labelledFilters(filters.values, { q: 'Search', location: 'Location', low: 'Low stock', movement: 'Movement', from: 'From', to: 'To', filter: 'View' })} staffName={staffName} table={printTable} />
       </AdminPage>
       {adjusting && (
         <AdjustDialog

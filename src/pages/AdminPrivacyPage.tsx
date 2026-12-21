@@ -38,6 +38,17 @@ const CHECK_CHIPS = [
 
 const CANNOT_CHANGE = "You can't change this request. Ask the owner.";
 
+function exportKindLabel(kind: string): string {
+  if (kind === 'leads') return 'Leads';
+  if (kind === 'orders') return 'Orders';
+  if (kind === 'dealers') return 'Dealers';
+  if (kind === 'quotes') return 'Quotes';
+  if (kind === 'customers') return 'Customers';
+  if (kind === 'payments') return 'Payments';
+  if (kind === 'contacts') return 'Contacts';
+  return 'Export';
+}
+
 function dueClass(due: string, status: string): string {
   if (status === 'done' || status === 'rejected') return 'text-ink-60';
   const days = (new Date(due).getTime() - Date.now()) / 86400000;
@@ -243,7 +254,7 @@ export function AdminPrivacyPage() {
             <ul className="space-y-1 text-sm">
               {log.map((row) => (
                 <li key={row.at}>
-                  {formatIst(row.at)} · {row.export_kind} · {row.row_count} rows
+                  {formatIst(row.at)} · {exportKindLabel(row.export_kind)} · {row.row_count} rows
                 </li>
               ))}
             </ul>

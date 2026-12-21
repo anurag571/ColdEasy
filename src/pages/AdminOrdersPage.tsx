@@ -1,22 +1,45 @@
-import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
+import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
+import { ListFilters } from '../components/admin/ui/ListFilters';
+import { PrintList } from '../components/admin/ui/PrintList';
 import { useRememberAdminReturn } from '../lib/adminReturn';
-import { formatIst } from '../lib/format';
+import { orderExportTable } from '../lib/adminListExports';
+import { formatIst, orderLabel } from '../lib/format';
+import { downloadListCsv, downloadListExcel, labelledFilters, rowsFromExport } from '../lib/listDownload';
+import { asRpcList, canExportPersonal, staffDisplayName } from '../lib/listRpc';
 import { callOrderDesk } from '../lib/orderDesk';
+import { istDayEndExclusiveIso, istDayStartIso, useListFilters, writeListFilters } from '../lib/useListFilters';
 import { useAdminSession } from '../lib/useAdminSession';
+import { INDIAN_STATES } from '../lib/indianStates';
+import type { ExportTable } from '../lib/exportTable';
 
-const TABS = [
+const QUEUES = [
   ['to_pay', 'To pay'],
   ['to_pack', 'To pack'],
   ['to_ship', 'To ship'],
   ['in_transit', 'In transit'],
   ['done', 'Done'],
-  ['all', 'All'],
+] as const;
+const QUEUE_IDS = new Set<string>(QUEUES.map(([id]) => id));
+
+const FILTER_KEYS = ['q', 'status', 'channel', 'payment', 'state', 'from', 'to', 'tab'] as const;
+
+const ORDER_STATUSES = [
+  'pending_payment',
+  'payment_failed',
+  'verifying',
+  'part_paid',
+  'paid',
+  'packed',
+  'dispatched',
+  'delivered',
+  'cancelled',
+  'refunded',
 ] as const;
 
 type Row = {
@@ -38,73 +61,81 @@ type Row = {
 export function AdminOrdersPage() {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
-  const initial =
-    new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') ?? 'to_pay';
-  const [tab, setTab] = useState(initial);
-  const [search, setSearch] = useState('');
+  const filters = useListFilters(FILTER_KEYS, '#/admin/orders');
+  const tab = filters.values.status ? 'all' : filters.values.tab || 'all';
+  const statusControl =
+    filters.values.status || (filters.values.tab && QUEUE_IDS.has(filters.values.tab) ? filters.values.tab : '');
   const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [printTable, setPrintTable] = useState<ExportTable | null>(null);
+  const [staffName, setStaffName] = useState('');
   const toast = useAdminToast();
   const canCreate =
     session.status === 'ready' && (session.role === 'owner' || session.role === 'operations');
+  const canExport = session.status === 'ready' && canExportPersonal(session.role);
 
-  function load(nextTab = tab, nextSearch = search) {
-    setLoading(true);
-    void callOrderDesk({
+  function listBody() {
+    return {
       action: 'list',
-      tab: nextTab,
-      search: nextSearch,
+      tab,
+      search: filters.values.q ?? '',
       limit: 25,
       offset: 0,
-    }).then((result) => {
+      status: filters.values.status ?? null,
+      channel: filters.values.channel ?? null,
+      payment: filters.values.payment ?? null,
+      state: filters.values.state ?? null,
+      from: filters.values.from ? istDayStartIso(filters.values.from) : null,
+      to: filters.values.to ? istDayEndExclusiveIso(filters.values.to) : null,
+    };
+  }
+
+  function load() {
+    setLoading(true);
+    void callOrderDesk(listBody()).then((result) => {
       setLoading(false);
-      if (!result.ok) toast(result.error ?? 'The list could not be loaded.', 'error');
-      else setRows((result.result as Row[]) ?? []);
+      if (!result.ok) {
+        toast(result.error ?? 'The list could not be loaded.', 'error');
+        return;
+      }
+      const list = asRpcList(result.result);
+      setRows(list.rows as unknown as Row[]);
+      setTotal(list.total);
     });
   }
 
   useEffect(() => {
     if (session.status === 'ready') load();
-    // The list reloads when the tab changes.
+    // Reload when the hash filters or tab change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.status, tab]);
+  }, [session.status, tab, filters.values.q, filters.values.status, filters.values.channel, filters.values.payment, filters.values.state, filters.values.from, filters.values.to]);
 
-  function exportOrders() {
-    const from = new Date();
-    from.setMonth(from.getMonth() - 1);
-    void callOrderDesk({
+  useEffect(() => {
+    if (session.status === 'ready') void staffDisplayName(session.userId).then(setStaffName);
+  }, [session]);
+
+  async function exportRows(): Promise<ExportTable> {
+    const result = await callOrderDesk({
       action: 'export',
-      from: from.toISOString(),
-      to: new Date().toISOString(),
-    }).then((result) => {
-      if (!result.ok) {
-        toast(result.error ?? 'The export could not be made.', 'error');
-        return;
-      }
-      const payload = result.result as { rows: Record<string, unknown>[]; row_count: number };
-      const header = [
-        'order_no',
-        'channel',
-        'status',
-        'created_at',
-        'city',
-        'state',
-        'pincode',
-        'total_paise',
-        'paid_paise',
-      ];
-      const lines = [header.join(',')].concat(
-        (payload.rows ?? []).map((row) => header.map((key) => String(row[key] ?? '')).join(',')),
-      );
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'orders.csv';
-      link.click();
-      URL.revokeObjectURL(url);
-      toast(`Exported ${payload.row_count} orders.`);
+      from: filters.values.from ? istDayStartIso(filters.values.from) : null,
+      to: filters.values.to ? istDayEndExclusiveIso(filters.values.to) : null,
+      filters: {
+        q: filters.values.q ?? '',
+        status: filters.values.status ?? '',
+        channel: filters.values.channel ?? '',
+        payment: filters.values.payment ?? '',
+        state: filters.values.state ?? '',
+        from: filters.values.from ?? '',
+        to: filters.values.to ?? '',
+        tab,
+      },
     });
+    if (!result.ok) throw new Error(result.error ?? 'The export could not be made.');
+    const payload = result.result;
+    const exported = rowsFromExport(payload);
+    toast(`Exported ${exported.length} orders.`);
+    return orderExportTable(exported);
   }
 
   return (
@@ -114,139 +145,181 @@ export function AdminOrdersPage() {
         pageKey="orders"
         help="Quote, phone, and website orders. Twenty-five at a time."
         actions={
-          canCreate ? (
-            <a
-              className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
-              href="/#/admin/orders/new"
-            >
-              New manual order
-            </a>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            {canCreate ? (
+              <a
+                className="rounded-full bg-leaf px-4 py-2 text-sm font-bold text-white"
+                href="/#/admin/orders/new"
+              >
+                New manual order
+              </a>
+            ) : null}
+            {canExport ? (
+              <DownloadMenu
+                rowCount={total}
+                onExcel={async () => {
+                  await downloadListExcel('orders', await exportRows());
+                }}
+                onCsv={async () => {
+                  downloadListCsv('orders', await exportRows());
+                }}
+                onPrint={async () => {
+                  const table = await exportRows();
+                  setPrintTable(table);
+                  window.setTimeout(() => window.print(), 50);
+                }}
+              />
+            ) : null}
+          </div>
         }
       >
-        <div className="mb-3 flex items-center gap-1 text-sm">
-          <span className="font-semibold">Status</span>
-          <InfoTip helpKey="orders.status" />
-          <InfoTip helpKey="orders.paid" />
-        </div>
-        <div
-          className="mb-3 flex w-full min-w-0 max-w-full flex-wrap rounded-full border border-ink/8 bg-white p-1 shadow-sm"
-          role="group"
-          aria-label="Order tabs"
-        >
-          {TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={tab === id}
-              className={`min-h-11 rounded-full px-3 text-sm ${tab === id ? 'bg-ink text-cream' : 'text-ink'}`}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <form
-          className="mb-4 flex min-w-0 flex-wrap items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            load(tab, search);
-          }}
-        >
-          <div className="flex min-w-0 flex-1 items-center rounded-full border border-ink/8 bg-white shadow-sm">
-            <label className="sr-only" htmlFor="order-search">
-              Search by order, quotation, organisation, mobile, or tracking
-            </label>
-            <input
-              id="order-search"
-              className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm"
-              placeholder="Search by order, quotation, organisation, mobile, or tracking"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <button
-              className="grid min-h-11 min-w-11 place-items-center rounded-full text-ink"
-              type="submit"
-              aria-label="Search"
-            >
-              <Search className="h-4 w-4" aria-hidden />
-            </button>
+        <div className="list-screen">
+          <div className="mb-3 flex items-center gap-1 text-sm">
+            <span className="font-semibold">Status</span>
+            <InfoTip helpKey="orders.status" />
+            <InfoTip helpKey="orders.paid" />
           </div>
-          {canCreate ? (
-            <Button variant="secondary" type="button" onClick={exportOrders}>
-              Export the last month
-            </Button>
-          ) : null}
-        </form>
-        <DataTable
-          loading={loading}
-          zebra
-          empty={<EmptyState>Nothing in this tab.</EmptyState>}
-          cards={(row) => (
-            <>
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-heading font-semibold">{String(row.order_no)}</span>
-                <StatusBadge code={String(row.status)} />
-              </div>
-              <p className="mt-1">
-                {String(row.customer_name ?? '')} · {String(row.city)}, {String(row.state)}
-              </p>
-              <p className="mt-1 text-right tabular-nums">
-                <Money paise={Number(row.total)} />
-              </p>
-              <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
-            </>
-          )}
-          columns={[
-            { key: 'order', label: 'Order', render: (row) => String(row.order_no) },
-            {
-              key: 'status',
-              label: 'Status',
-              render: (row) => <StatusBadge code={String(row.status)} />,
-            },
-            {
-              key: 'customer',
-              label: 'Customer',
-              render: (row) => `${row.customer_name ?? ''} · ${row.city}, ${row.state}`,
-            },
-            { key: 'when', label: 'Created', render: (row) => formatIst(String(row.created_at)) },
-            {
-              key: 'total',
-              label: 'Total',
-              align: 'right',
-              render: (row) => <Money paise={Number(row.total)} />,
-            },
-            {
-              key: 'paid',
-              label: 'Paid',
-              align: 'right',
-              render: (row) => <Money paise={Number(row.paid)} />,
-            },
-            {
-              key: 'flags',
-              label: '',
-              render: (row) => (
-                <>
-                  {row.bank_wait ? (
-                    <span className="block text-xs font-semibold text-ink">
-                      Waiting for the bank.
-                    </span>
-                  ) : null}
-                  {row.refund_due ? (
-                    <span className="block text-xs font-semibold text-chilli">Refund due.</span>
-                  ) : null}
-                  <span className="block text-xs text-ink-60">
-                    {String(row.item_summary ?? '')}
-                  </span>
-                </>
-              ),
-            },
-          ]}
-          rows={rows.map((row) => ({
-            ...row,
-            key: row.order_no,
-            href: `/#/admin/orders/${row.order_no}`,
-          }))}
+          <ListFilters
+            searchPlaceholder="Order number, name, mobile, or tracking"
+            searchValue={filters.searchDraft}
+            onSearch={filters.setSearchDraft}
+            controls={[
+              {
+                kind: 'select',
+                key: 'status',
+                label: 'Status',
+                options: [
+                  ...QUEUES.map(([value, label]) => ({ value, label })),
+                  ...ORDER_STATUSES.map((value) => ({ value, label: orderLabel(value) })),
+                ],
+              },
+              {
+                kind: 'select',
+                key: 'channel',
+                label: 'Channel',
+                options: [
+                  { value: 'web', label: 'Website' },
+                  { value: 'quote', label: 'Quote' },
+                  { value: 'manual', label: 'Manual' },
+                ],
+              },
+              {
+                kind: 'select',
+                key: 'payment',
+                label: 'Payment',
+                options: [
+                  { value: 'unpaid', label: 'Unpaid' },
+                  { value: 'part_paid', label: 'Part paid' },
+                  { value: 'paid', label: 'Paid' },
+                ],
+              },
+              {
+                kind: 'select',
+                key: 'state',
+                label: 'State',
+                options: INDIAN_STATES.map((item) => ({ value: item.name, label: item.name })),
+              },
+              { kind: 'dateRange' },
+            ]}
+            values={{ ...filters.values, status: statusControl }}
+            onChange={(key, value) => {
+              if (key !== 'status') {
+                filters.setFilter(key, value);
+                return;
+              }
+              if (QUEUE_IDS.has(value)) {
+                writeListFilters('#/admin/orders', { ...filters.values, status: '', tab: value });
+                return;
+              }
+              writeListFilters('#/admin/orders', { ...filters.values, status: value, tab: value ? 'all' : '' });
+            }}
+            onClear={filters.clear}
+            shown={rows.length}
+            total={total}
+            noun="orders"
+            empty={<EmptyState>Nothing in this tab.</EmptyState>}
+          />
+          <DataTable
+            loading={loading}
+            zebra
+            empty={<EmptyState>Nothing in this tab.</EmptyState>}
+            cards={(row) => (
+              <>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-heading font-semibold">{String(row.order_no)}</span>
+                  <StatusBadge code={String(row.status)} />
+                </div>
+                <p className="mt-1">
+                  {String(row.customer_name ?? '')} · {String(row.city)}, {String(row.state)}
+                </p>
+                <p className="mt-1 text-right tabular-nums">
+                  <Money paise={Number(row.total)} />
+                </p>
+                <p className="text-xs text-ink-60">{formatIst(String(row.created_at))}</p>
+              </>
+            )}
+            columns={[
+              { key: 'order', label: 'Order', render: (row) => String(row.order_no) },
+              {
+                key: 'status',
+                label: 'Status',
+                render: (row) => <StatusBadge code={String(row.status)} />,
+              },
+              {
+                key: 'customer',
+                label: 'Customer',
+                render: (row) => `${row.customer_name ?? ''} · ${row.city}, ${row.state}`,
+              },
+              { key: 'when', label: 'Created', render: (row) => formatIst(String(row.created_at)) },
+              {
+                key: 'total',
+                label: 'Total',
+                align: 'right',
+                render: (row) => <Money paise={Number(row.total)} />,
+              },
+              {
+                key: 'paid',
+                label: 'Paid',
+                align: 'right',
+                render: (row) => <Money paise={Number(row.paid)} />,
+              },
+              {
+                key: 'flags',
+                label: '',
+                render: (row) => (
+                  <>
+                    {row.bank_wait ? (
+                      <span className="block text-xs font-semibold text-ink">Waiting for the bank.</span>
+                    ) : null}
+                    {row.refund_due ? (
+                      <span className="block text-xs font-semibold text-chilli">Refund due.</span>
+                    ) : null}
+                    <span className="block text-xs text-ink-60">{String(row.item_summary ?? '')}</span>
+                  </>
+                ),
+              },
+            ]}
+            rows={rows.map((row) => ({
+              ...row,
+              key: row.order_no,
+              href: `/#/admin/orders/${row.order_no}`,
+            }))}
+          />
+        </div>
+        <PrintList
+          title="Orders"
+          filters={labelledFilters(filters.values, {
+            q: 'Search',
+            status: 'Status',
+            channel: 'Channel',
+            payment: 'Payment',
+            state: 'State',
+            from: 'From',
+            to: 'To',
+            tab: 'Queue',
+          })}
+          staffName={staffName}
+          table={printTable}
         />
       </AdminPage>
     </AdminLayout>

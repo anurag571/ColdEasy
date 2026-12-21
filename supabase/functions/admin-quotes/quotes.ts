@@ -32,6 +32,10 @@ const ACTIONS: Record<string, Action> = {
   reject_payment: { rpc: 'admin_reject_payment', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_payment: body.payment_id, p_reason: body.reason }) },
   customer: { rpc: 'admin_customer_360', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_contact: body.contact_id }) },
   organisation: { rpc: 'admin_organisation_360', roles: ['owner', 'operations', 'support'], args: (actor, body) => ({ p_actor: actor, p_org: body.organisation_id }) },
+  export_quotes: { rpc: 'admin_export_quotes', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
+  export_customers: { rpc: 'admin_export_customers', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
+  export_payments: { rpc: 'admin_export_payments', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
+  export_leads: { rpc: 'admin_export_leads', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
 };
 
 export type QuoteDeps = {

@@ -4,13 +4,25 @@ import { AdminPage } from '../components/admin/AdminBits';
 import { CustomerDetailView } from '../components/admin/CustomerDetailView';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
-import { Button, Card, Skeleton } from '../components/admin/ui/primitives';
+import { Button, Skeleton } from '../components/admin/ui/primitives';
+import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
+import { ListFilters } from '../components/admin/ui/ListFilters';
+import { PrintList } from '../components/admin/ui/PrintList';
 import { useRememberAdminReturn } from '../lib/adminReturn';
+import { customerExportTable } from '../lib/adminListExports';
 import { callDealerDesk } from '../lib/dealerDesk';
 import { callQuoteDesk } from '../lib/quoteDesk';
 import { shownText } from '../lib/customerView';
+import { downloadListCsv, downloadListExcel, labelledFilters, rowsFromExport } from '../lib/listDownload';
+import { callListRpc, canExportPersonal, staffDisplayName } from '../lib/listRpc';
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
+import { useListFilters } from '../lib/useListFilters';
+import { INDIAN_STATES } from '../lib/indianStates';
+import { formatIst } from '../lib/format';
+import type { ExportTable } from '../lib/exportTable';
+
+const FILTER_KEYS = ['q', 'kind', 'state', 'orders', 'from', 'to'] as const;
 
 async function datesById(
   table: 'orders' | 'payments',
@@ -32,11 +44,9 @@ async function datesById(
 export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; orgId?: string }) {
   const session = useAdminSession();
   useRememberAdminReturn(session.status);
-  const [query, setQuery] = useState('');
-  const [contacts, setContacts] = useState<
-    { id: string; name: string | null; mobile_e164: string | null }[]
-  >([]);
-  const [orgs, setOrgs] = useState<{ id: string; name: string; gstin: string | null }[]>([]);
+  const filters = useListFilters(FILTER_KEYS, '#/admin/customers');
+  const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [total, setTotal] = useState(0);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const [orderDates, setOrderDates] = useState<Record<string, string>>({});
   const [paymentDates, setPaymentDates] = useState<Record<string, string>>({});
@@ -45,25 +55,35 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   const [loadTick, setLoadTick] = useState(0);
   const [isDealer, setIsDealer] = useState<boolean | null>(null);
   const [making, setMaking] = useState(false);
+  const [printTable, setPrintTable] = useState<ExportTable | null>(null);
+  const [staffName, setStaffName] = useState('');
   const toast = useAdminToast();
   const role = session.status === 'ready' ? session.role : '';
   const canMakeDealer = role === 'owner' || role === 'operations';
+  const canExport = canExportPersonal(role);
   const detailKind = contactId ? 'contact' : orgId ? 'organisation' : null;
 
   useEffect(() => {
-    if (!supabase || session.status !== 'ready' || contactId || orgId) return;
-    supabase
-      .from('contacts')
-      .select('id, name, mobile_e164')
-      .limit(50)
-      .then(({ data }) => setContacts(data ?? []));
-    supabase
-      .from('organisations')
-      .select('id, name, gstin')
-      .eq('is_archived', false)
-      .limit(50)
-      .then(({ data }) => setOrgs(data ?? []));
-  }, [session.status, contactId, orgId]);
+    if (session.status !== 'ready' || contactId || orgId) return;
+    void callListRpc('admin_customer_list', {
+      p_filters: filters.values,
+      p_limit: 50,
+      p_offset: 0,
+    }).then((result) => {
+      if (!result.ok) {
+        toast(result.error, 'error');
+        setRows([]);
+        setTotal(0);
+        return;
+      }
+      setRows(result.list.rows);
+      setTotal(result.list.total);
+    });
+  }, [session.status, contactId, orgId, filters.values, toast]);
+
+  useEffect(() => {
+    if (session.status === 'ready') void staffDisplayName(session.userId).then(setStaffName);
+  }, [session]);
 
   useEffect(() => {
     if (!detailKind) return;
@@ -81,16 +101,13 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
     void callQuoteDesk(body).then(async (result) => {
       if (cancelled) return;
       if (!result.ok || !result.result || typeof result.result !== 'object') {
-        console.error(result.error ?? 'Customer detail failed');
         setLoadError(true);
         setLoading(false);
         return;
       }
       const next = result.result as Record<string, unknown>;
-      const orders = Array.isArray(next.orders) ? (next.orders as Array<Record<string, unknown>>) : [];
-      const payments = Array.isArray(next.payments)
-        ? (next.payments as Array<Record<string, unknown>>)
-        : [];
+      const orders = Array.isArray(next.orders) ? (next.orders as Record<string, unknown>[]) : [];
+      const payments = Array.isArray(next.payments) ? (next.payments as Record<string, unknown>[]) : [];
       const [nextOrderDates, nextPaymentDates] = await Promise.all([
         datesById(
           'orders',
@@ -152,13 +169,12 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
     window.location.hash = `#/admin/dealers/${orgId}`;
   }
 
-  const needle = query.trim().toLowerCase();
-  const shownContacts = contacts.filter((row) =>
-    `${row.name ?? ''} ${row.mobile_e164 ?? ''}`.toLowerCase().includes(needle),
-  );
-  const shownOrgs = orgs.filter((row) =>
-    `${row.name} ${row.gstin ?? ''}`.toLowerCase().includes(needle),
-  );
+  async function exportRows(): Promise<ExportTable> {
+    const result = await callQuoteDesk({ action: 'export_customers', filters: filters.values });
+    if (!result.ok) throw new Error(result.error ?? 'The export could not be made.');
+    return customerExportTable(rowsFromExport(result.result));
+  }
+
   const loadMessage = "Couldn't load this customer. Try again.";
 
   return (
@@ -174,44 +190,58 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
                 Make dealer
               </Button>
             </span>
+          ) : !contactId && !orgId && canExport ? (
+            <DownloadMenu
+              rowCount={total}
+              onExcel={async () => { await downloadListExcel('customers', await exportRows()); }}
+              onCsv={async () => { downloadListCsv('customers', await exportRows()); }}
+              onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
+            />
           ) : null
         }
       >
         {!contactId && !orgId && (
-          <>
-            <input
-              className="mb-4 w-full rounded-full border border-ink/8 bg-white px-4 py-2 text-sm shadow-sm"
-              placeholder="Name, phone or GSTIN"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+          <div className="list-screen">
+            <ListFilters
+              searchPlaceholder="Name, phone, or GSTIN"
+              searchValue={filters.searchDraft}
+              onSearch={filters.setSearchDraft}
+              controls={[
+                { kind: 'select', key: 'kind', label: 'Type', options: [{ value: 'person', label: 'Person' }, { value: 'organisation', label: 'Organisation' }] },
+                { kind: 'select', key: 'state', label: 'State', options: INDIAN_STATES.map((item) => ({ value: item.name, label: item.name })) },
+                { kind: 'select', key: 'orders', label: 'Has orders', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { kind: 'dateRange' },
+              ]}
+              values={filters.values}
+              onChange={filters.setFilter}
+              onClear={filters.clear}
+              shown={rows.length}
+              total={total}
+              noun="customers"
             />
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card title="People">
-                <ul className="space-y-2">
-                  {shownContacts.map((row) => (
-                    <li key={row.id}>
-                      <a className="underline" href={`/#/admin/customers/contact/${row.id}`}>
-                        {shownText(row.name) || 'Unnamed'}
-                        {shownText(row.mobile_e164) ? ` · ${shownText(row.mobile_e164)}` : ''}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-              <Card title="Organisations">
-                <ul className="space-y-2">
-                  {shownOrgs.map((row) => (
-                    <li key={row.id}>
-                      <a className="underline" href={`/#/admin/customers/org/${row.id}`}>
-                        {row.name}
-                        {shownText(row.gstin) ? ` · ${shownText(row.gstin)}` : ''}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            </div>
-          </>
+            <ul className="space-y-2">
+              {rows.map((row) => {
+                const kind = String(row.kind);
+                const href = kind === 'organisation'
+                  ? `/#/admin/customers/org/${String(row.id)}`
+                  : `/#/admin/customers/contact/${String(row.id)}`;
+                return (
+                  <li key={`${kind}-${String(row.id)}`} className="rounded-2xl border border-ink/8 bg-white px-4 py-3 shadow-sm">
+                    <a className="font-semibold underline" href={href}>
+                      {shownText(row.name) || 'Unnamed'}
+                    </a>
+                    <p className="text-xs text-ink-60">
+                      {kind === 'organisation' ? 'Organisation' : 'Person'}
+                      {shownText(row.phone) ? ` · ${shownText(row.phone)}` : ''}
+                      {shownText(row.gstin) ? ` · ${shownText(row.gstin)}` : ''}
+                      {shownText(row.state) ? ` · ${shownText(row.state)}` : ''}
+                      {row.created_at ? ` · ${formatIst(String(row.created_at))}` : ''}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         {detailKind && loading ? (
           <div className="space-y-3" aria-busy="true" aria-label="Loading customer">
@@ -234,6 +264,14 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
             kind={detailKind}
             orderDates={orderDates}
             paymentDates={paymentDates}
+          />
+        ) : null}
+        {!contactId && !orgId ? (
+          <PrintList
+            title="Customers"
+            filters={labelledFilters(filters.values, { q: 'Search', kind: 'Type', state: 'State', orders: 'Has orders', from: 'From', to: 'To' })}
+            staffName={staffName}
+            table={printTable}
           />
         ) : null}
       </AdminPage>
