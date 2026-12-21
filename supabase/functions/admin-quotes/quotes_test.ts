@@ -28,6 +28,22 @@ function post(body: unknown) {
   });
 }
 
+Deno.test('support cannot set a customer type and the owner can save suggestions', async () => {
+  useAllowedOriginsForTests('http://localhost:3000');
+  const support = deps('support');
+  const refused = await handleQuotes(post({ action: 'set_contact_segment', contact_id: 'c1', segment: 'street_vendor' }), support.deps);
+  assertEquals(refused.status, 403);
+  assertEquals(support.calls, []);
+  const ops = deps('operations');
+  const opsSave = await handleQuotes(post({ action: 'save_segment_suggestions', segment: 'shop_owner', product_ids: [] }), ops.deps);
+  assertEquals(opsSave.status, 403);
+  const owner = deps('owner');
+  const saved = await handleQuotes(post({ action: 'set_contact_segment', contact_id: 'c1', segment: 'street_vendor' }), owner.deps);
+  assertEquals(saved.status, 200);
+  assertEquals(owner.calls, ['admin_set_contact_segment']);
+  useAllowedOriginsForTests(undefined);
+});
+
 Deno.test('support cannot verify a payment and operations cannot either', async () => {
   useAllowedOriginsForTests('http://localhost:3000');
   const support = deps('support');

@@ -12,6 +12,7 @@ describe('navForRole', () => {
       'Alerts',
       'Shop settings',
       'Dealer tiers',
+      'Customer types',
     ]);
   });
 

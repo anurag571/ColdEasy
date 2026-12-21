@@ -246,6 +246,9 @@ export type Database = {
           name: string | null;
           persona: string | null;
           pincode: string | null;
+          segment: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at: string | null;
+          segment_set_by: string | null;
           updated_at: string;
           zoho_contact_id: string | null;
         };
@@ -260,6 +263,9 @@ export type Database = {
           name?: string | null;
           persona?: string | null;
           pincode?: string | null;
+          segment?: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at?: string | null;
+          segment_set_by?: string | null;
           updated_at?: string;
           zoho_contact_id?: string | null;
         };
@@ -273,10 +279,21 @@ export type Database = {
           name?: string | null;
           persona?: string | null;
           pincode?: string | null;
+          segment?: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at?: string | null;
+          segment_set_by?: string | null;
           updated_at?: string;
           zoho_contact_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'contacts_segment_set_by_fkey';
+            columns: ['segment_set_by'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       coupon_products: {
         Row: {
@@ -1471,6 +1488,9 @@ export type Database = {
           owner_id: string | null;
           pan: string | null;
           pincode: string | null;
+          segment: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at: string | null;
+          segment_set_by: string | null;
           state: string;
           state_code: string;
           type: Database['public']['Enums']['org_type'];
@@ -1491,6 +1511,9 @@ export type Database = {
           owner_id?: string | null;
           pan?: string | null;
           pincode?: string | null;
+          segment?: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at?: string | null;
+          segment_set_by?: string | null;
           state: string;
           state_code: string;
           type: Database['public']['Enums']['org_type'];
@@ -1510,6 +1533,9 @@ export type Database = {
           owner_id?: string | null;
           pan?: string | null;
           pincode?: string | null;
+          segment?: Database['public']['Enums']['customer_segment'] | null;
+          segment_set_at?: string | null;
+          segment_set_by?: string | null;
           state?: string;
           state_code?: string;
           type?: Database['public']['Enums']['org_type'];
@@ -1520,6 +1546,13 @@ export type Database = {
           {
             foreignKeyName: 'organisations_owner_id_fkey';
             columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'admin_users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'organisations_segment_set_by_fkey';
+            columns: ['segment_set_by'];
             isOneToOne: false;
             referencedRelation: 'admin_users';
             referencedColumns: ['id'];
@@ -2331,6 +2364,33 @@ export type Database = {
           },
         ];
       };
+      segment_suggestions: {
+        Row: {
+          product_id: string;
+          segment: Database['public']['Enums']['customer_segment'];
+          sort_order: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          product_id: string;
+          segment: Database['public']['Enums']['customer_segment'];
+          sort_order?: number;
+        };
+        Update: {
+          product_id?: string;
+          segment?: Database['public']['Enums']['customer_segment'];
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'segment_suggestions_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       shop_settings: {
         Row: {
           bank_account_name: string | null;
@@ -2776,6 +2836,22 @@ export type Database = {
         Returns: undefined;
       };
       admin_save_quote: { Args: { p: Json; p_actor: string }; Returns: string };
+      admin_save_segment_suggestions: {
+        Args: {
+          p_actor: string;
+          p_product_ids: string[];
+          p_segment: Database['public']['Enums']['customer_segment'];
+        };
+        Returns: Json;
+      };
+      admin_set_contact_segment: {
+        Args: {
+          p_actor: string;
+          p_contact: string;
+          p_segment: Database['public']['Enums']['customer_segment'];
+        };
+        Returns: Json;
+      };
       admin_set_dealer_status: {
         Args: { p_actor: string; p_org: string; p_reason: string; p_status: string };
         Returns: Json;
@@ -2786,6 +2862,14 @@ export type Database = {
         Returns: undefined;
       };
       admin_set_low_stock: { Args: { p_level: number; p_sku: string }; Returns: undefined };
+      admin_set_organisation_segment: {
+        Args: {
+          p_actor: string;
+          p_org: string;
+          p_segment: Database['public']['Enums']['customer_segment'];
+        };
+        Returns: Json;
+      };
       admin_stock_history: {
         Args: { p_limit?: number; p_offset?: number; p_sku: string };
         Returns: {
@@ -2942,6 +3026,8 @@ export type Database = {
       alert_status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'throttled';
       coupon_kind: 'percent' | 'flat';
       coupon_status: 'draft' | 'active' | 'paused' | 'ended';
+      customer_segment:
+        'street_vendor' | 'shop_owner' | 'farmer' | 'fpo' | 'csr_ngo' | 'business' | 'other';
       data_request_status: 'open' | 'verifying_identity' | 'in_progress' | 'done' | 'rejected';
       data_request_type:
         'access' | 'correction' | 'erasure' | 'withdraw_consent' | 'grievance' | 'other';
@@ -3111,6 +3197,15 @@ export const Constants = {
       alert_status: ['pending', 'sending', 'sent', 'failed', 'skipped', 'throttled'],
       coupon_kind: ['percent', 'flat'],
       coupon_status: ['draft', 'active', 'paused', 'ended'],
+      customer_segment: [
+        'street_vendor',
+        'shop_owner',
+        'farmer',
+        'fpo',
+        'csr_ngo',
+        'business',
+        'other',
+      ],
       data_request_status: ['open', 'verifying_identity', 'in_progress', 'done', 'rejected'],
       data_request_type: [
         'access',

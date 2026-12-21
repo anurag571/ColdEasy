@@ -54,6 +54,7 @@ export const ADMIN_NAV: NavItem[] = [
       { label: 'Alerts', hash: '#/admin/settings/alerts', roles: ['owner'], icon: Bell },
       { label: 'Shop settings', hash: '#/admin/settings/shop', roles: ['owner'], icon: Store },
       { label: 'Dealer tiers', hash: '#/admin/settings/dealer-tiers', roles: ['owner'], icon: Store },
+      { label: 'Customer types', hash: '#/admin/settings/customer-types', roles: ['owner'], icon: Users },
     ],
   },
 ];

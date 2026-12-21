@@ -36,6 +36,9 @@ const ACTIONS: Record<string, Action> = {
   export_customers: { rpc: 'admin_export_customers', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
   export_payments: { rpc: 'admin_export_payments', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
   export_leads: { rpc: 'admin_export_leads', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_filters: body.filters ?? {} }) },
+  set_contact_segment: { rpc: 'admin_set_contact_segment', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_contact: body.contact_id, p_segment: body.segment }) },
+  set_organisation_segment: { rpc: 'admin_set_organisation_segment', roles: ['owner', 'operations'], args: (actor, body) => ({ p_actor: actor, p_org: body.organisation_id, p_segment: body.segment }) },
+  save_segment_suggestions: { rpc: 'admin_save_segment_suggestions', roles: ['owner'], args: (actor, body) => ({ p_actor: actor, p_segment: body.segment, p_product_ids: body.product_ids ?? [] }) },
 };
 
 export type QuoteDeps = {
