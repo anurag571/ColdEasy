@@ -1,5 +1,6 @@
 import { channelLabel, leadTypeLabel, orderLabel } from './format';
 import { orgTypeLabel } from '../content/adminLabels';
+import { customerSegmentLabel } from './customerSegment';
 import type { ExportColumn, ExportTable } from './exportTable';
 
 export const ORDER_EXPORT_COLUMNS: ExportColumn[] = [
@@ -43,8 +44,10 @@ export const QUOTE_EXPORT_COLUMNS: ExportColumn[] = [
 ];
 
 export const CUSTOMER_EXPORT_COLUMNS: ExportColumn[] = [
-  { key: 'kind_label', label: 'Type' },
+  { key: 'kind_label', label: 'Kind' },
   { key: 'name', label: 'Name' },
+  { key: 'segment_label', label: 'Customer type' },
+  { key: 'can_message_label', label: 'Can message' },
   { key: 'phone', label: 'Phone' },
   { key: 'gstin', label: 'GSTIN' },
   { key: 'state', label: 'State' },
@@ -155,15 +158,20 @@ export function quoteExportTable(rows: Record<string, unknown>[]): ExportTable {
   };
 }
 
-export function customerExportTable(rows: Record<string, unknown>[]): ExportTable {
-  return {
-    columns: CUSTOMER_EXPORT_COLUMNS,
-    rows: rows.map((row) => ({
-      ...row,
-      kind_label: text(row, 'kind') === 'organisation' ? 'Organisation' : 'Person',
-      orders_label: row.has_orders ? 'Yes' : 'No',
-    })),
-  };
+export function customerExportTable(rows: Record<string, unknown>[], leftOut = 0): ExportTable {
+  const mapped: Record<string, unknown>[] = rows.map((row) => ({
+    ...row,
+    kind_label: text(row, 'kind') === 'organisation' ? 'Organisation' : 'Person',
+    segment_label: customerSegmentLabel(row.segment) || 'Not set',
+    can_message_label: row.can_message ? 'Yes' : 'No',
+    orders_label: row.has_orders ? 'Yes' : 'No',
+  }));
+  if (leftOut > 0) {
+    mapped.push({
+      name: `Left out ${leftOut} ${leftOut === 1 ? 'person' : 'people'} who did not agree to marketing messages.`,
+    });
+  }
+  return { columns: CUSTOMER_EXPORT_COLUMNS, rows: mapped };
 }
 
 export function dealerExportTable(rows: Record<string, unknown>[]): ExportTable {

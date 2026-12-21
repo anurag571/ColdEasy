@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountInWords, gstSplit, inclFromExclPaise, taxablePaise } from './quoteMoney';
+import { amountInWords, gstSplit, inclFromExclPaise, paiseFromRupeeInput, rupeesInputFromPaise, taxablePaise } from './quoteMoney';
 
 describe('quotation money', () => {
   it('matches the database taxable-value rounding', () => {
@@ -13,6 +13,12 @@ describe('quotation money', () => {
     expect(gstSplit(1800, '36')).toEqual({ cgst: 900, sgst: 900, igst: 0 });
     expect(gstSplit(1801, '36')).toEqual({ cgst: 900, sgst: 901, igst: 0 });
     expect(gstSplit(1800, '10')).toEqual({ cgst: 0, sgst: 0, igst: 1800 });
+  });
+
+  it('shows quote line prices in rupees', () => {
+    expect(rupeesInputFromPaise(1299000)).toBe('12990');
+    expect(paiseFromRupeeInput('12990')).toBe(1299000);
+    expect(paiseFromRupeeInput('12.50')).toBe(1250);
   });
 
   it('writes amounts in Indian words', () => {

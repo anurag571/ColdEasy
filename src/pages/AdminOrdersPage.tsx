@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, EmptyState, Money } from '../components/admin/AdminBits';
+import { CustomerTypeChip } from '../components/admin/CustomerTypeChip';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { DataTable, StatusBadge } from '../components/admin/ui/primitives';
@@ -50,6 +51,7 @@ type Row = {
   total: number;
   paid: number;
   customer_name: string | null;
+  customer_segment?: string | null;
   city: string;
   state: string;
   item_summary: string | null;
@@ -249,8 +251,10 @@ export function AdminOrdersPage() {
                   <span className="font-heading font-semibold">{String(row.order_no)}</span>
                   <StatusBadge code={String(row.status)} />
                 </div>
-                <p className="mt-1">
-                  {String(row.customer_name ?? '')} · {String(row.city)}, {String(row.state)}
+                <p className="mt-1 flex flex-wrap items-center gap-2">
+                  {String(row.customer_name ?? '')}
+                  <CustomerTypeChip segment={row.customer_segment} />
+                  <span>· {String(row.city)}, {String(row.state)}</span>
                 </p>
                 <p className="mt-1 text-right tabular-nums">
                   <Money paise={Number(row.total)} />
@@ -268,7 +272,13 @@ export function AdminOrdersPage() {
               {
                 key: 'customer',
                 label: 'Customer',
-                render: (row) => `${row.customer_name ?? ''} · ${row.city}, ${row.state}`,
+                render: (row) => (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {String(row.customer_name ?? '')}
+                    <CustomerTypeChip segment={row.customer_segment} />
+                    <span>· {String(row.city)}, {String(row.state)}</span>
+                  </span>
+                ),
               },
               { key: 'when', label: 'Created', render: (row) => formatIst(String(row.created_at)) },
               {

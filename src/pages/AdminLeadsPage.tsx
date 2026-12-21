@@ -37,6 +37,7 @@ import { leadExportTable } from '../lib/adminListExports';
 import { downloadListCsv, downloadListExcel, labelledFilters, rowsFromExport } from '../lib/listDownload';
 import { canExportPersonal, staffDisplayName } from '../lib/listRpc';
 import { callQuoteDesk } from '../lib/quoteDesk';
+import { CUSTOMER_SEGMENT_OPTIONS, suggestedSegmentFromPersona, type CustomerSegment } from '../lib/customerSegment';
 import { istDayEndExclusiveIso, istDayStartIso, istToday, useListFilters } from '../lib/useListFilters';
 import { INDIAN_STATES } from '../lib/indianStates';
 import type { ExportTable } from '../lib/exportTable';
@@ -77,6 +78,7 @@ type LeadContact = {
   email: string | null;
   persona: string | null;
   pincode: string | null;
+  segment?: string | null;
 } | null;
 
 type LeadRow = {
@@ -165,6 +167,8 @@ export function AdminLeadsPage() {
   const [highlightNote, setHighlightNote] = useState('');
   const [printTable, setPrintTable] = useState<ExportTable | null>(null);
   const [staffName, setStaffName] = useState('');
+  const [quoteTypeOpen, setQuoteTypeOpen] = useState(false);
+  const [quoteType, setQuoteType] = useState<CustomerSegment | ''>('');
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const openedRef = useRef('');
   const rowsRef = useRef<LeadRow[]>([]);
@@ -189,8 +193,8 @@ export function AdminLeadsPage() {
       .from('leads')
       .select(
         mobileQuery || nameQuery
-          ? 'id, ref_no, type, status, created_at, state, district, organisation, quantity, message, answers, utm, source_page, owner_id, next_follow_up_at, lost_reason, product:products(name, slug), contact:contacts!inner(id, name, mobile_e164, email, persona, pincode)'
-          : 'id, ref_no, type, status, created_at, state, district, organisation, quantity, message, answers, utm, source_page, owner_id, next_follow_up_at, lost_reason, product:products(name, slug), contact:contacts(id, name, mobile_e164, email, persona, pincode)',
+          ? 'id, ref_no, type, status, created_at, state, district, organisation, quantity, message, answers, utm, source_page, owner_id, next_follow_up_at, lost_reason, product:products(name, slug), contact:contacts!inner(id, name, mobile_e164, email, persona, pincode, segment)'
+          : 'id, ref_no, type, status, created_at, state, district, organisation, quantity, message, answers, utm, source_page, owner_id, next_follow_up_at, lost_reason, product:products(name, slug), contact:contacts(id, name, mobile_e164, email, persona, pincode, segment)',
         { count: 'exact' },
       )
       .order('created_at', { ascending: false })
@@ -949,14 +953,66 @@ export function AdminLeadsPage() {
                 ['bulk', 'distributor', 'partner', 'product_enquiry', 'contact'].includes(
                   selected.type,
                 ) ? (
-                  <span className="inline-flex items-center gap-1">
-                    <a
-                      className="inline-flex min-h-11 items-center rounded-full border border-ink/20 bg-white px-4 text-sm font-semibold"
-                      href={`/#/admin/quotes/new?lead=${selected.id}`}
-                    >
-                      Create quote
-                    </a>
-                    <InfoTip helpKey="leads.quote" />
+                  <span className="inline-flex flex-col items-start gap-2">
+                    <span className="inline-flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          const saved = selected.contact?.segment ?? '';
+                          setQuoteType((saved || suggestedSegmentFromPersona(selected.contact?.persona)) as CustomerSegment | '');
+                          setQuoteTypeOpen(true);
+                        }}
+                      >
+                        Create quote
+                      </Button>
+                      <InfoTip helpKey="leads.quote" />
+                    </span>
+                    {quoteTypeOpen ? (
+                      <span className="flex flex-wrap items-end gap-2 rounded-2xl border border-ink/8 bg-white p-3">
+                        <label className="text-sm">
+                          Customer type
+                          <select
+                            aria-label="Customer type"
+                            className="mt-1 block min-h-11 rounded-xl border border-ink/15 bg-white px-3 text-sm"
+                            value={quoteType}
+                            onChange={(event) => setQuoteType(event.target.value as CustomerSegment | '')}
+                          >
+                            <option value="">Choose a type</option>
+                            {CUSTOMER_SEGMENT_OPTIONS.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </label>
+                        {!selected.contact?.segment && suggestedSegmentFromPersona(selected.contact?.persona) ? (
+                          <span className="text-xs text-ink-60">Suggested from website form</span>
+                        ) : null}
+                        <Button
+                          type="button"
+                          loading={busy === 'quote-type'}
+                          onClick={() =>
+                            void run('quote-type', async () => {
+                              if (!quoteType || !selected.contact?.id) {
+                                setStatusError('Choose a customer type.');
+                                return;
+                              }
+                              const result = await callQuoteDesk({
+                                action: 'set_contact_segment',
+                                contact_id: selected.contact.id,
+                                segment: quoteType,
+                              });
+                              if (!result.ok) {
+                                setStatusError(plainStaffError(result.error ?? 'That type could not be saved.'));
+                                return;
+                              }
+                              window.location.hash = `#/admin/quotes/new?lead=${selected.id}`;
+                            })
+                          }
+                        >
+                          Save type and create quote
+                        </Button>
+                      </span>
+                    ) : null}
                   </span>
                 ) : !privacyLead ? (
                   <span className="inline-flex items-center gap-1">

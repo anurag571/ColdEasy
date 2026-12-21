@@ -53,6 +53,7 @@ import { AdminAuditPage } from './pages/AdminAuditPage';
 import { AdminPrivacyPage } from './pages/AdminPrivacyPage';
 import { AdminProfilePage } from './pages/AdminProfilePage';
 import { AdminShopSettingsPage } from './pages/AdminShopSettingsPage';
+import { AdminCustomerTypesPage } from './pages/AdminCustomerTypesPage';
 
 import { CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, storefrontRobots, useCatalogue } from './data/useCatalogue';
@@ -146,6 +147,9 @@ function AppContent() {
       }
       if (adminPath === '#/admin/settings/dealer-tiers' || adminPath === '#admin/settings/dealer-tiers') {
         return <AdminDealerTiersPage />;
+      }
+      if (adminPath === '#/admin/settings/customer-types' || adminPath === '#admin/settings/customer-types') {
+        return <AdminCustomerTypesPage />;
       }
       if (adminPath === '#/admin/products' || adminPath === '#admin/products') return <AdminProductsPage />;
       if (adminPath.startsWith('#/admin/products/') || adminPath.startsWith('#admin/products/')) {
