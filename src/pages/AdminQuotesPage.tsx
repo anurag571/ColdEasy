@@ -6,6 +6,7 @@ import { Button, DataTable, StatusBadge } from '../components/admin/ui/primitive
 import { DownloadMenu } from '../components/admin/ui/DownloadMenu';
 import { ListFilters } from '../components/admin/ui/ListFilters';
 import { PrintList } from '../components/admin/ui/PrintList';
+import { CustomerTypeChip } from '../components/admin/CustomerTypeChip';
 import { orgTypeLabel } from '../content/adminLabels';
 import { useRememberAdminReturn } from '../lib/adminReturn';
 import { quoteExportTable } from '../lib/adminListExports';
@@ -28,6 +29,7 @@ type QuoteRow = {
   valid_until: string;
   owner_id: string | null;
   org_name: string | null;
+  customer_segment: string | null;
   org_type: string | null;
   org_state: string | null;
   owner_name: string | null;
@@ -158,7 +160,12 @@ export function AdminQuotesPage() {
             empty={<EmptyState>No quotations in this list.</EmptyState>}
             columns={[
               { key: 'quote', label: 'Quotation', render: (row) => `${row.quote_no} v${row.version}` },
-              { key: 'org', label: 'Organisation', render: (row) => String(row.org_name ?? '') },
+              { key: 'org', label: 'Organisation', render: (row) => (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {String(row.org_name ?? '')}
+                  <CustomerTypeChip segment={row.customer_segment} />
+                </span>
+              ) },
               { key: 'type', label: 'Type', render: (row) => orgTypeLabel(String(row.org_type ?? '')) },
               { key: 'state', label: 'State', render: (row) => String(row.org_state ?? '') },
               { key: 'total', label: 'Total', align: 'right', render: (row) => <Money paise={Number(row.total_paise)} /> },
@@ -172,7 +179,7 @@ export function AdminQuotesPage() {
                   <span className="font-heading font-semibold">{String(row.quote_no)} v{String(row.version)}</span>
                   <StatusBadge code={String(row.status)} />
                 </div>
-                <p className="mt-1">{String(row.org_name ?? '')}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-2">{String(row.org_name ?? '')} <CustomerTypeChip segment={row.customer_segment} /></p>
                 <p className="text-right tabular-nums"><Money paise={Number(row.total_paise)} /></p>
                 <p className="text-xs text-ink-60">{formatIstDay(`${String(row.valid_until)}T00:00:00+05:30`)}</p>
               </>

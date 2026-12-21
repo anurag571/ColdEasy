@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage, Money } from '../components/admin/AdminBits';
+import { CustomerTypeChip } from '../components/admin/CustomerTypeChip';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Card, StatusBadge, Timeline } from '../components/admin/ui/primitives';
@@ -186,8 +187,10 @@ export function AdminOrderPage({ orderNo }: { orderNo: string }) {
               </dl>
             </Card>
             <Card title="Customer">
-              <p>
-                {String(contact.name)} ·{' '}
+              <p className="flex flex-wrap items-center gap-2">
+                {String(contact.name)}
+                <CustomerTypeChip segment={contact.segment} />
+                ·{' '}
                 <a href={`tel:${contact.mobile}`}>{String(contact.mobile ?? '')}</a>
               </p>
               <p>{address}</p>

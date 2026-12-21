@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import { AdminPage } from '../components/admin/AdminBits';
 import { CustomerDetailView } from '../components/admin/CustomerDetailView';
+import { CustomerTypeChip } from '../components/admin/CustomerTypeChip';
+import { CustomerTypePanel } from '../components/admin/CustomerTypePanel';
 import { useAdminToast } from '../components/admin/ui/Toast';
 import { InfoTip } from '../components/admin/ui/InfoTip';
 import { Button, Skeleton } from '../components/admin/ui/primitives';
@@ -18,11 +20,12 @@ import { callListRpc, canExportPersonal, staffDisplayName } from '../lib/listRpc
 import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { useListFilters } from '../lib/useListFilters';
+import { CUSTOMER_SEGMENT_OPTIONS } from '../lib/customerSegment';
 import { INDIAN_STATES } from '../lib/indianStates';
 import { formatIst } from '../lib/format';
 import type { ExportTable } from '../lib/exportTable';
 
-const FILTER_KEYS = ['q', 'kind', 'state', 'orders', 'from', 'to'] as const;
+const FILTER_KEYS = ['q', 'kind', 'segment', 'state', 'orders', 'product', 'bought', 'from', 'to'] as const;
 
 async function datesById(
   table: 'orders' | 'payments',
@@ -57,6 +60,8 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   const [making, setMaking] = useState(false);
   const [printTable, setPrintTable] = useState<ExportTable | null>(null);
   const [staffName, setStaffName] = useState('');
+  const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
+  const [marketingOnly, setMarketingOnly] = useState(true);
   const toast = useAdminToast();
   const role = session.status === 'ready' ? session.role : '';
   const canMakeDealer = role === 'owner' || role === 'operations';
@@ -84,6 +89,13 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   useEffect(() => {
     if (session.status === 'ready') void staffDisplayName(session.userId).then(setStaffName);
   }, [session]);
+
+  useEffect(() => {
+    if (!supabase || session.status !== 'ready' || contactId || orgId) return;
+    supabase.from('products').select('id, name').order('name').then(({ data }) => {
+      setProducts((data ?? []) as { id: string; name: string }[]);
+    });
+  }, [session.status, contactId, orgId]);
 
   useEffect(() => {
     if (!detailKind) return;
@@ -170,9 +182,13 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
   }
 
   async function exportRows(): Promise<ExportTable> {
-    const result = await callQuoteDesk({ action: 'export_customers', filters: filters.values });
+    const result = await callQuoteDesk({
+      action: 'export_customers',
+      filters: { ...filters.values, ...(marketingOnly ? { marketing_only: '1' } : {}) },
+    });
     if (!result.ok) throw new Error(result.error ?? 'The export could not be made.');
-    return customerExportTable(rowsFromExport(result.result));
+    const payload = result.result && typeof result.result === 'object' ? (result.result as { left_out?: number }) : {};
+    return customerExportTable(rowsFromExport(result.result), marketingOnly ? Number(payload.left_out ?? 0) : 0);
   }
 
   const loadMessage = "Couldn't load this customer. Try again.";
@@ -191,12 +207,22 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
               </Button>
             </span>
           ) : !contactId && !orgId && canExport ? (
-            <DownloadMenu
-              rowCount={total}
-              onExcel={async () => { await downloadListExcel('customers', await exportRows()); }}
-              onCsv={async () => { downloadListCsv('customers', await exportRows()); }}
-              onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={marketingOnly}
+                  onChange={(event) => setMarketingOnly(event.target.checked)}
+                />
+                Only people who agreed to marketing messages
+              </label>
+              <DownloadMenu
+                rowCount={total}
+                onExcel={async () => { await downloadListExcel('customers', await exportRows()); }}
+                onCsv={async () => { downloadListCsv('customers', await exportRows()); }}
+                onPrint={async () => { setPrintTable(await exportRows()); window.setTimeout(() => window.print(), 50); }}
+              />
+            </div>
           ) : null
         }
       >
@@ -207,9 +233,12 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
               searchValue={filters.searchDraft}
               onSearch={filters.setSearchDraft}
               controls={[
-                { kind: 'select', key: 'kind', label: 'Type', options: [{ value: 'person', label: 'Person' }, { value: 'organisation', label: 'Organisation' }] },
+                { kind: 'select', key: 'kind', label: 'Kind', options: [{ value: 'person', label: 'Person' }, { value: 'organisation', label: 'Organisation' }] },
+                { kind: 'select', key: 'segment', label: 'Type', options: CUSTOMER_SEGMENT_OPTIONS },
                 { kind: 'select', key: 'state', label: 'State', options: INDIAN_STATES.map((item) => ({ value: item.name, label: item.name })) },
                 { kind: 'select', key: 'orders', label: 'Has orders', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { kind: 'select', key: 'product', label: 'Product', options: products.map((item) => ({ value: item.id, label: item.name })) },
+                { kind: 'select', key: 'bought', label: 'Has not bought', options: [{ value: 'no', label: 'Has not bought' }, { value: 'yes', label: 'Has bought' }] },
                 { kind: 'dateRange' },
               ]}
               values={filters.values}
@@ -230,12 +259,14 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
                     <a className="font-semibold underline" href={href}>
                       {shownText(row.name) || 'Unnamed'}
                     </a>
-                    <p className="text-xs text-ink-60">
-                      {kind === 'organisation' ? 'Organisation' : 'Person'}
-                      {shownText(row.phone) ? ` · ${shownText(row.phone)}` : ''}
-                      {shownText(row.gstin) ? ` · ${shownText(row.gstin)}` : ''}
-                      {shownText(row.state) ? ` · ${shownText(row.state)}` : ''}
-                      {row.created_at ? ` · ${formatIst(String(row.created_at))}` : ''}
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-60">
+                      <CustomerTypeChip segment={row.segment} />
+                      <span>{kind === 'organisation' ? 'Organisation' : 'Person'}</span>
+                      <span>Can message: {row.can_message ? 'Yes' : 'No'}</span>
+                      {shownText(row.phone) ? <span>{shownText(row.phone)}</span> : null}
+                      {shownText(row.gstin) ? <span>{shownText(row.gstin)}</span> : null}
+                      {shownText(row.state) ? <span>{shownText(row.state)}</span> : null}
+                      {row.created_at ? <span>{formatIst(String(row.created_at))}</span> : null}
                     </p>
                   </li>
                 );
@@ -259,17 +290,26 @@ export function AdminCustomersPage({ contactId, orgId }: { contactId?: string; o
           </div>
         ) : null}
         {detailKind && detail && !loading ? (
-          <CustomerDetailView
-            detail={detail}
-            kind={detailKind}
-            orderDates={orderDates}
-            paymentDates={paymentDates}
-          />
+          <div className="space-y-4">
+            <CustomerTypePanel
+              kind={detailKind}
+              recordId={contactId || orgId || ''}
+              detail={detail}
+              canEdit={role === 'owner' || role === 'operations' || role === 'developer'}
+              onSaved={() => setLoadTick((tick) => tick + 1)}
+            />
+            <CustomerDetailView
+              detail={detail}
+              kind={detailKind}
+              orderDates={orderDates}
+              paymentDates={paymentDates}
+            />
+          </div>
         ) : null}
         {!contactId && !orgId ? (
           <PrintList
             title="Customers"
-            filters={labelledFilters(filters.values, { q: 'Search', kind: 'Type', state: 'State', orders: 'Has orders', from: 'From', to: 'To' })}
+            filters={labelledFilters(filters.values, { q: 'Search', kind: 'Kind', segment: 'Type', state: 'State', orders: 'Has orders', product: 'Product', bought: 'Bought', from: 'From', to: 'To' })}
             staffName={staffName}
             table={printTable}
           />

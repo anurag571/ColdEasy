@@ -1,4 +1,5 @@
 import { channelLabel, formatIst, leadTypeLabel, orderLabel } from './format';
+import { customerSegmentLabel } from './customerSegment';
 import {
   downloadCsv,
   downloadExcel,
@@ -12,6 +13,8 @@ function staffFilterValue(key: string, value: string): string {
     return formatIst(`${value}T00:00:00+05:30`).replace(/,.*$/, '');
   }
   if (key === 'q' || key === 'state' || key === 'owner' || key === 'product') return value;
+  if (key === 'segment') return customerSegmentLabel(value) || value;
+  if (key === 'bought') return value === 'no' ? 'Has not bought' : value === 'yes' ? 'Has bought' : value;
   if (value === '1') return 'Yes';
   if (key === 'channel') return channelLabel(value);
   if (key === 'type') return leadTypeLabel(value);

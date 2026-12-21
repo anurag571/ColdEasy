@@ -32,10 +32,12 @@ type Line = {
 type Variant = {
   id: string;
   sku: string;
+  product_id: string;
   price_paise: number | null;
   stock_qty: number;
   gst_rate_bps: number | null;
   hsn_code: string | null;
+  is_default?: boolean;
 };
 type FieldErrors = Partial<
   Record<'orgName' | 'state' | 'siteLine' | 'siteCity' | 'siteState' | 'sitePin' | 'lines', string>
@@ -96,6 +98,8 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
   useRememberAdminReturn(session.status);
   const leadId = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('lead');
   const orgParam = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('org');
+  const contactParam = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('contact');
+  const productParam = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('product');
   const [orgName, setOrgName] = useState('');
   const [orgType, setOrgType] = useState('fpo');
   const [state, setState] = useState('');
@@ -175,10 +179,31 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
     if (!supabase || session.status !== 'ready') return;
     supabase
       .from('product_variants')
-      .select('id, sku, price_paise, stock_qty, gst_rate_bps, hsn_code')
+      .select('id, sku, product_id, price_paise, stock_qty, gst_rate_bps, hsn_code, is_default')
       .is('archived_at', null)
       .then(({ data }) => {
-        setVariants((data ?? []) as Variant[]);
+        const next = (data ?? []) as Variant[];
+        setVariants(next);
+        if (productParam && (!quoteNo || quoteNo === 'new')) {
+          const variant = next.find((item) => item.product_id === productParam && item.is_default) ?? next.find((item) => item.product_id === productParam);
+          if (variant?.price_paise) {
+            setLines((current) =>
+              current.map((line, index) =>
+                index === 0
+                  ? {
+                      ...line,
+                      variant_id: variant.id,
+                      unit_price_incl_paise: variant.price_paise ?? 0,
+                      list_unit_price_incl_paise: variant.price_paise,
+                      gst_rate_bps: variant.gst_rate_bps ?? 1800,
+                      hsn_sac_code: variant.hsn_code ?? '',
+                      description: variant.sku,
+                    }
+                  : line,
+              ),
+            );
+          }
+        }
       });
     supabase
       .from('shop_settings')
@@ -235,6 +260,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           setSitePin(data.pincode ?? '');
         });
     }
+    if (contactParam && (!quoteNo || quoteNo === 'new')) setContactId(contactParam);
     if (leadId) {
       supabase
         .from('leads')
@@ -319,7 +345,7 @@ export function AdminQuoteEditorPage({ quoteNo }: { quoteNo?: string }) {
           }
         });
     }
-  }, [session.status, leadId, orgParam, quoteNo]);
+  }, [session.status, leadId, orgParam, contactParam, productParam, quoteNo]);
 
   useEffect(() => {
     if (!supabase || !contactId) {
