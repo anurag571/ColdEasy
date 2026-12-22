@@ -22,4 +22,11 @@ describe('useListFilters hash query', () => {
     expect(window.location.hash).toBe('#/admin/orders?status=paid&from=2026-12-01');
     expect(readListFilters(['status', 'from'])).toEqual({ status: 'paid', from: '2026-12-01' });
   });
+
+  it('ignores a leftover status key when the page does not read it', () => {
+    window.history.replaceState(null, '', '/#/admin/quotes?status=sent&tab=draft');
+    expect(readListFilters(['q', 'owner', 'valid', 'amount', 'from', 'to', 'tab', 'mine', 'expiring'])).toEqual({
+      tab: 'draft',
+    });
+  });
 });

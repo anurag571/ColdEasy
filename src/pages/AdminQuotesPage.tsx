@@ -18,7 +18,6 @@ import { supabase } from '../lib/supabase';
 import { useAdminSession } from '../lib/useAdminSession';
 import { useListFilters } from '../lib/useListFilters';
 import type { ExportTable } from '../lib/exportTable';
-import { orderLabel } from '../lib/format';
 
 type QuoteRow = {
   id: string;
@@ -45,7 +44,7 @@ const TABS = [
   ['all', 'All'],
 ] as const;
 
-const FILTER_KEYS = ['q', 'status', 'owner', 'valid', 'amount', 'from', 'to', 'tab', 'mine', 'expiring'] as const;
+const FILTER_KEYS = ['q', 'owner', 'valid', 'amount', 'from', 'to', 'tab', 'mine', 'expiring'] as const;
 
 function soon(date: string): boolean {
   const until = new Date(`${date}T00:00:00`);
@@ -79,7 +78,7 @@ export function AdminQuotesPage() {
   useEffect(() => {
     if (session.status !== 'ready') return;
     void callListRpc('admin_quote_list', {
-      p_filters: { ...filters.values, tab },
+      p_filters: { ...filters.values, tab, status: undefined },
       p_limit: 50,
       p_offset: 0,
     }).then((result) => {
@@ -95,7 +94,7 @@ export function AdminQuotesPage() {
   }, [session.status, toast, tab, filters.values]);
 
   async function exportRows(): Promise<ExportTable> {
-    const result = await callQuoteDesk({ action: 'export_quotes', filters: { ...filters.values, tab } });
+    const result = await callQuoteDesk({ action: 'export_quotes', filters: { ...filters.values, tab, status: undefined } });
     if (!result.ok) throw new Error(result.error ?? 'The export could not be made.');
     return quoteExportTable(rowsFromExport(result.result));
   }
@@ -128,7 +127,6 @@ export function AdminQuotesPage() {
           </div>
           <div className="mb-4 flex flex-wrap gap-2 text-sm">
             <a className={`inline-flex min-h-11 items-center rounded-full border border-ink/8 px-3 ${filters.values.mine === '1' ? 'bg-ink text-cream' : 'bg-white shadow-sm'}`} href={`/#/admin/quotes?tab=${tab}&mine=1`}>Mine</a>
-            <a className="inline-flex min-h-11 items-center rounded-full border border-ink/8 bg-white px-3 shadow-sm" href="/#/admin/quotes?tab=pending_approval">Awaiting approval</a>
             <a className={`inline-flex min-h-11 items-center rounded-full border border-ink/8 px-3 ${filters.values.expiring === '1' ? 'bg-ink text-cream' : 'bg-white shadow-sm'}`} href="/#/admin/quotes?tab=sent&expiring=1">Expiring in 3 days</a>
           </div>
           <ListFilters
@@ -136,7 +134,6 @@ export function AdminQuotesPage() {
             searchValue={filters.searchDraft}
             onSearch={filters.setSearchDraft}
             controls={[
-              { kind: 'select', key: 'status', label: 'Status', options: ['draft', 'pending_approval', 'sent', 'accepted', 'ordered', 'expired', 'lost'].map((value) => ({ value, label: orderLabel(value) })) },
               { kind: 'select', key: 'owner', label: 'Created by', options: staff.map((person) => ({ value: person.id, label: person.full_name })) },
               { kind: 'select', key: 'valid', label: 'Valid until', options: [{ value: 'expired', label: 'Expired' }, { value: 'expiring_7', label: 'Expiring in 7 days' }] },
               { kind: 'select', key: 'amount', label: 'Amount', options: [
@@ -201,7 +198,7 @@ export function AdminQuotesPage() {
             }))}
           />
         </div>
-        <PrintList title="Quotes" filters={labelledFilters(filters.values, { q: 'Search', status: 'Status', owner: 'Created by', valid: 'Valid until', amount: 'Amount', from: 'From', to: 'To' })} staffName={staffName} table={printTable} />
+        <PrintList title="Quotes" filters={labelledFilters(filters.values, { q: 'Search', owner: 'Created by', valid: 'Valid until', amount: 'Amount', from: 'From', to: 'To' })} staffName={staffName} table={printTable} />
       </AdminPage>
     </AdminLayout>
   );
