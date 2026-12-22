@@ -41,7 +41,7 @@ export function ListFilters({
 
   const fields = (
     <>
-      <label className="block min-w-0 flex-1 text-sm">
+      <label className="block w-full text-sm md:min-w-[16rem] md:flex-1 md:basis-64">
         <span className="sr-only">Search</span>
         <input
           className="min-h-11 w-full rounded-full border border-ink/15 bg-white px-4 text-sm"
@@ -55,21 +55,21 @@ export function ListFilters({
           const fromKey = control.fromKey ?? 'from';
           const toKey = control.toKey ?? 'to';
           return (
-            <div key={`${fromKey}-${toKey}`} className="flex min-w-0 flex-wrap items-center gap-2">
-              <label className="text-sm">
+            <div key={`${fromKey}-${toKey}`} className="flex shrink-0 flex-wrap items-center gap-2">
+              <label className="shrink-0 text-sm">
                 From
                 <input
                   type="date"
-                  className="ml-2 min-h-11 rounded-xl border border-ink/15 bg-white px-3 text-sm"
+                  className="ml-2 min-h-11 max-w-full rounded-xl border border-ink/15 bg-white px-3 text-sm"
                   value={values[fromKey] ?? ''}
                   onChange={(event) => onChange(fromKey, event.target.value)}
                 />
               </label>
-              <label className="text-sm">
+              <label className="shrink-0 text-sm">
                 To
                 <input
                   type="date"
-                  className="ml-2 min-h-11 rounded-xl border border-ink/15 bg-white px-3 text-sm"
+                  className="ml-2 min-h-11 max-w-full rounded-xl border border-ink/15 bg-white px-3 text-sm"
                   value={values[toKey] ?? ''}
                   onChange={(event) => onChange(toKey, event.target.value)}
                 />
@@ -79,7 +79,7 @@ export function ListFilters({
         }
         if (control.kind === 'checkbox') {
           return (
-            <label key={control.key} className="flex min-h-11 items-center gap-2 text-sm">
+            <label key={control.key} className="flex min-h-11 shrink-0 items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={values[control.key] === '1'}
@@ -90,11 +90,11 @@ export function ListFilters({
           );
         }
         return (
-          <label key={control.key} className="text-sm">
+          <label key={control.key} className="shrink-0 text-sm">
             <span className="sr-only">{control.label}</span>
             <select
               aria-label={control.label}
-              className="min-h-11 rounded-full border border-ink/15 bg-white px-3 text-sm"
+              className="min-h-11 max-w-full rounded-full border border-ink/15 bg-white px-3 text-sm"
               value={values[control.key] ?? ''}
               onChange={(event) => onChange(control.key, event.target.value)}
             >
@@ -109,7 +109,7 @@ export function ListFilters({
         );
       })}
       {active > 0 ? (
-        <button type="button" className="text-sm font-semibold text-leaf underline" onClick={onClear}>
+        <button type="button" className="shrink-0 text-sm font-semibold text-leaf underline" onClick={onClear}>
           Clear filters
         </button>
       ) : null}
@@ -124,7 +124,7 @@ export function ListFilters({
         </Button>
         {extra}
       </div>
-      <div className={`${open ? 'flex' : 'hidden'} flex-col gap-2 md:flex md:flex-row md:flex-wrap md:items-center`}>
+      <div className={`${open ? 'flex' : 'hidden'} min-w-0 flex-col gap-2 md:flex md:flex-row md:flex-wrap md:items-center`}>
         {fields}
         <div className="hidden md:block">{extra}</div>
       </div>
